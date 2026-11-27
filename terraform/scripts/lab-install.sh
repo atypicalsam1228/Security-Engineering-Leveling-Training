@@ -69,19 +69,16 @@ fi
 export AWS_DEFAULT_REGION="$REGION"
 S3="s3://$BUCKET/install"
 
-# Stops 'lab down' before Terraform when cluster resources are still in the lab VPC. Terraform knows
-# nothing about them (the installer created them), so its VPC delete would fail or hang. This happens
-# when the installer's metadata was lost, so 'destroy cluster' had nothing to read.
+# Removes cluster resources still in the lab VPC before Terraform runs. Terraform knows nothing about
+# them (the installer created them), so its VPC delete would fail or hang. This happens when the
+# installer's metadata was lost, so 'destroy cluster' had nothing to read. leak-cleanup.sh deletes
+# them; if some remain after its wait, 'lab down' stops before Terraform.
 leak_check() {
-  local vpc left
+  local vpc
   vpc="$(tfout vpc_id)"
   [ -n "$vpc" ] || return 0
-  left="$( {
-    aws ec2 describe-instances --filters "Name=vpc-id,Values=$vpc" "Name=instance-state-name,Values=pending,running,stopping,stopped"       --query "Reservations[].Instances[?InstanceId!='${BASTION_ID:-none}'].InstanceId" --output text
-    aws elbv2 describe-load-balancers --query "LoadBalancers[?VpcId=='$vpc'].LoadBalancerName" --output text
-  } 2>/dev/null | tr -s '[:space:]' ' ')"
-  [ -z "${left// /}" ] && return 0
-  fail 5 "Cluster resources are still in the lab VPC ($vpc): $left. The installer could not destroy them (its metadata was not saved). Terraform destroy was NOT run. Remove these resources, then run 'lab down' again."
+  bash "$SCRIPT_DIR/leak-cleanup.sh" "$vpc" "${BASTION_ID:-none}" ||
+    fail 5 "Cluster resources are still in the lab VPC ($vpc) and could not be removed. Terraform destroy was NOT run. Remove them by hand, then run 'lab down' again."
 }
 
 read_status() {
@@ -129,7 +126,10 @@ if [ "$MODE" = destroy ]; then
       exit 0
     fi
     case "$STATUS" in
-      destroy-failed*) fail 6 "The bastion could not destroy the cluster (status '$STATUS'). Terraform destroy was NOT run. Read the bastion log, fix the cause or remove the cluster's resources by hand, then run 'lab down' again. $(ssm_hint)" ;;
+      destroy-failed*)
+        say "The bastion could not destroy the cluster (status '$STATUS'). Removing the cluster's resources from the VPC directly."
+        leak_check
+        exit 0 ;;
     esac
     if [ $(( $(date +%s) - START )) -ge $(( DESTROY_TIMEOUT_MIN * 60 )) ]; then
       fail 3 "Cluster destroy did not finish within $DESTROY_TIMEOUT_MIN minutes (status: '$STATUS'). The marker is still in place, so the bastion keeps working. Run 'lab down' again to keep waiting. Terraform destroy was NOT run. If an install was still running, the destroy starts only after it ends."

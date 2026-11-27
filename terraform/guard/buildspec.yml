@@ -47,6 +47,9 @@ phases:
           -backend-config="region=$(jq -r .region "$REG")" \
           -backend-config="kms_key_id=$(jq -r .state_kms_key_arn "$REG")"
 
+        # tf_run clears one stale state lock (older than STALE_LOCK_MIN) left by a killed run.
+        . scripts/tf-lock.sh
+
         # Cluster instances: tag LabId, not the bastion (Role=openshift-install-fips).
         cluster_ids() {
           aws ec2 describe-instances --filters "Name=tag:LabId,Values=$LAB_ID" "Name=instance-state-name,Values=$1" --output json |
@@ -70,10 +73,10 @@ phases:
               # shellcheck disable=SC2086
               aws ec2 wait instance-stopped --instance-ids $ids
             fi
-            terraform apply -input=false -auto-approve -var paused=true
+            tf_run apply -input=false -auto-approve -var paused=true
             ;;
           resume)
-            terraform apply -input=false -auto-approve -var paused=false
+            tf_run apply -input=false -auto-approve -var paused=false
             ids="$(cluster_ids stopped,stopping)"
             if [ -n "$ids" ]; then
               # shellcheck disable=SC2086
@@ -90,7 +93,7 @@ phases:
           destroy)
             # A paused lab has no bastion: recreate it first, the installer destroy runs from it.
             if ! bastion_exists; then
-              terraform apply -input=false -auto-approve -var paused=false
+              tf_run apply -input=false -auto-approve -var paused=false
             fi
             export SWEEP_ACCOUNT_ID="$ACCOUNT_ID"
             bash scripts/sweep.sh --apply --force --lab "$LAB_ID"

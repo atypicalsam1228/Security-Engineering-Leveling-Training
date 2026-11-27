@@ -331,6 +331,7 @@ class Guard:
     project: str
     config: Config
     region: str = ""
+    teardown_labs: frozenset = frozenset()  # empty: the scheduled teardown covers every registered lab
     sent: list = field(default_factory=list)
 
     # -- io
@@ -577,6 +578,92 @@ class Guard:
     def run_all(self, now: dt.datetime) -> dict:
         return {lab: self.run_lab(lab, now) for lab in self._lab_ids()}
 
+    # -- scheduled teardown (EventBridge Scheduler, fixed local time) and its follow-up check
+    def _teardown_ids(self) -> list:
+        return [lab for lab in self._lab_ids() if not self.teardown_labs or lab in self.teardown_labs]
+
+    def run_teardown(self, now: dt.datetime) -> dict:
+        """Destroy every lab in scope now, whatever its idle or keep state. No save is attempted."""
+        return {lab: self._scheduled_destroy(lab, now, "scheduled teardown") for lab in self._teardown_ids()}
+
+    def _scheduled_destroy(self, lab_id: str, now: dt.datetime, reason: str) -> str:
+        state: Optional[LabState] = None
+        try:
+            state = self._load_state(lab_id)
+            reg = self._load_registration(lab_id)
+            if reg is None:
+                return "skipped: no registration"
+            st = effective_state(reg, state)
+            if st.status in ("destroyed", "destroying"):
+                return f"skipped: lab is {st.status}"
+            if st.status in IN_PROGRESS:
+                return f"skipped: {st.status} in progress; the next check retries"
+            action = _act(self.config, "destroy", reason)
+            if action.dry_run:
+                return self._dry_notice(lab_id, st, action, now)
+            self._start_build(lab_id, st, "destroy", now)
+            self.notify(f"[lab-guard] {lab_id}: teardown started", f"Lab {lab_id}: {reason}. Destroy build started.")
+            return f"destroy: {reason}"
+        except Exception as exc:  # noqa: BLE001
+            return self._record_failure(lab_id, state, exc, now)
+
+    def run_verify(self, now: dt.datetime) -> dict:
+        """Retry any lab in scope that is not destroyed, then email what is left running or billing."""
+        labs = {}
+        for lab in self._teardown_ids():
+            if self._lab_status(lab) in ("destroyed", "destroying"):
+                labs[lab] = self._lab_status(lab)
+            else:
+                labs[lab] = f"retry: {self._scheduled_destroy(lab, now, 'teardown check retry')}"
+        leftovers = self._leftovers()
+        self._send_verify_report(labs, leftovers)
+        return {"labs": labs, "leftovers": leftovers}
+
+    def _lab_status(self, lab_id: str) -> str:
+        try:
+            state = self._load_state(lab_id)
+            reg = self._load_registration(lab_id)
+            if reg is None:
+                return "destroyed"  # nothing registered: nothing for the guard to destroy
+            return effective_state(reg, state).status
+        except Exception as exc:  # noqa: BLE001
+            return f"unknown ({type(exc).__name__})"
+
+    def _lab_filter(self) -> list:
+        if self.teardown_labs:
+            return [{"Name": "tag:LabId", "Values": sorted(self.teardown_labs)}]
+        return [{"Name": "tag-key", "Values": ["LabId"]}]
+
+    def _leftovers(self) -> list:
+        """Things tagged LabId that still exist (and so still bill). Volumes made without the tag are not seen."""
+        base = self._lab_filter()
+        found = []
+        live = {"Name": "instance-state-name", "Values": ["pending", "running", "stopping", "stopped"]}
+        for r in self.ec2.describe_instances(Filters=base + [live]).get("Reservations", []):
+            found.extend(f"instance {i['InstanceId']}" for i in r.get("Instances", []))
+        nat = {"Name": "state", "Values": ["pending", "available", "deleting"]}
+        found.extend(f"nat gateway {n['NatGatewayId']}"
+                     for n in self.ec2.describe_nat_gateways(Filter=base + [nat]).get("NatGateways", []))
+        found.extend(f"elastic ip {a['AllocationId']}"
+                     for a in self.ec2.describe_addresses(Filters=base).get("Addresses", []))
+        found.extend(f"volume {v['VolumeId']}"
+                     for v in self.ec2.describe_volumes(Filters=base).get("Volumes", []))
+        return found
+
+    def _send_verify_report(self, labs: dict, leftovers: list) -> None:
+        problems = [lab for lab, s in labs.items() if s not in ("destroyed", "destroying")]
+        lines = [f"{lab}: {status}" for lab, status in sorted(labs.items())] or ["no labs registered"]
+        if leftovers:
+            lines += ["", "Still present:"] + [f"  {item}" for item in leftovers]
+        if not problems and not leftovers and all(s == "destroyed" for s in labs.values()):
+            subject = "[lab-guard] teardown check: all clear"
+        elif problems or leftovers:
+            subject = "[lab-guard] teardown check: ACTION NEEDED"
+            lines += ["", "Run `lab down` for the labs above or remove the listed resources by hand."]
+        else:
+            subject = "[lab-guard] teardown check: still destroying"
+        self.notify(subject, "\n".join(lines))
+
     # -- spend limit
     def run_budget(self, event: Mapping[str, Any], now: dt.datetime) -> dict:
         results = {}
@@ -636,14 +723,28 @@ def make_guard() -> Guard:
         notify_topic=_env("NOTIFY_TOPIC_ARN"), budget_topic=_env("BUDGET_TOPIC_ARN"),
         project=_env("CODEBUILD_PROJECT"), config=config_from_env(os.environ),
         region=os.environ.get("GUARD_REGION", ""),
+        teardown_labs=teardown_labs_from_env(os.environ),
     )
+
+
+def teardown_labs_from_env(env: Mapping[str, str]) -> frozenset:
+    ids = [p.strip() for p in env.get("TEARDOWN_LAB_IDS", "").split(",") if p.strip()]
+    bad = [p for p in ids if not valid_lab_id(p)]
+    if bad:
+        raise RuntimeError(f"TEARDOWN_LAB_IDS has invalid lab ids: {bad}")
+    return frozenset(ids)
 
 
 def handler(event: Any, context: Any) -> dict:
     guard = make_guard()
     now = dt.datetime.now(UTC)
+    scheduled = event.get("action") if isinstance(event, dict) else None
     if isinstance(event, dict) and event.get("Records"):
         result = guard.run_budget(event, now)
+    elif scheduled == "teardown":
+        result = guard.run_teardown(now)
+    elif scheduled == "verify_teardown":
+        result = guard.run_verify(now)
     else:
         result = guard.run_all(now)
     LOG.info(json.dumps({"dry_run": guard.config.dry_run, "result": result}))

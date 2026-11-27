@@ -331,6 +331,12 @@ data "aws_iam_policy_document" "lambda" {
   }
 
   statement {
+    sid       = "ListLeftoversAfterTeardown"
+    actions   = ["ec2:DescribeNatGateways", "ec2:DescribeAddresses", "ec2:DescribeVolumes"]
+    resources = ["*"]
+  }
+
+  statement {
     sid       = "RunSaveDocument"
     actions   = ["ssm:SendCommand"]
     resources = ["arn:aws:ssm:${var.region}::document/AWS-RunShellScript"]
@@ -401,6 +407,7 @@ resource "aws_lambda_function" "guard" {
       PAUSE_DESTROY_DAYS = tostring(var.pause_destroy_days)
       DRY_RUN            = var.dry_run ? "true" : "false"
       SPEND_DESTROY_PCT  = tostring(var.spend_destroy_pct)
+      TEARDOWN_LAB_IDS   = join(",", var.teardown_lab_ids)
     }
   }
 
@@ -423,6 +430,79 @@ resource "aws_lambda_permission" "events" {
   function_name = aws_lambda_function.guard.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.schedule.arn
+}
+
+# ---------------------------------------------------------------- scheduled teardown
+
+# EventBridge Scheduler (not an events rule) because it takes a time zone, so 18:00 stays 18:00 local
+# across daylight saving. "teardown" destroys every lab in scope; one hour later "verify_teardown"
+# retries any lab that is not destroyed and emails what is still running or billing.
+locals {
+  scheduled_actions = var.teardown_enabled ? {
+    teardown        = var.teardown_hour
+    verify_teardown = var.teardown_hour + 1
+  } : {}
+}
+
+data "aws_iam_policy_document" "scheduler_assume" {
+  statement {
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["scheduler.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "aws:SourceAccount"
+      values   = [local.account_id]
+    }
+  }
+}
+
+resource "aws_iam_role" "scheduler" {
+  count              = var.teardown_enabled ? 1 : 0
+  name               = "${local.name}-scheduler"
+  assume_role_policy = data.aws_iam_policy_document.scheduler_assume.json
+}
+
+resource "aws_iam_role_policy" "scheduler" {
+  count = var.teardown_enabled ? 1 : 0
+  name  = "invoke-guard"
+  role  = aws_iam_role.scheduler[0].id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "lambda:InvokeFunction"
+      Resource = aws_lambda_function.guard.arn
+    }]
+  })
+}
+
+resource "aws_scheduler_schedule" "teardown" {
+  for_each = local.scheduled_actions
+
+  name                         = "${local.name}-${replace(each.key, "_", "-")}"
+  schedule_expression          = "cron(0 ${each.value} * * ? *)"
+  schedule_expression_timezone = var.teardown_timezone
+  flexible_time_window {
+    mode = "OFF"
+  }
+
+  target {
+    arn      = aws_lambda_function.guard.arn
+    role_arn = aws_iam_role.scheduler[0].arn
+    input    = jsonencode({ action = each.key })
+
+    retry_policy {
+      maximum_retry_attempts = 3
+    }
+  }
+
+  depends_on = [aws_iam_role_policy.scheduler]
 }
 
 # ---------------------------------------------------------------- CodeBuild

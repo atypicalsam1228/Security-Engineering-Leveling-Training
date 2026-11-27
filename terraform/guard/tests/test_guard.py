@@ -273,11 +273,23 @@ class FakeSNS:
 
 
 class FakeEC2:
-    def __init__(self, ids=("i-bastion",)):
+    def __init__(self, ids=("i-bastion",), nat=(), eips=(), volumes=()):
         self.ids = list(ids)
+        self.nat, self.eips, self.volumes = list(nat), list(eips), list(volumes)
+        self.filters = []
 
     def describe_instances(self, Filters):
+        self.filters.append(Filters)
         return {"Reservations": [{"Instances": [{"InstanceId": i} for i in self.ids]}]}
+
+    def describe_nat_gateways(self, Filter):
+        return {"NatGateways": [{"NatGatewayId": n} for n in self.nat]}
+
+    def describe_addresses(self, Filters):
+        return {"Addresses": [{"AllocationId": a} for a in self.eips]}
+
+    def describe_volumes(self, Filters):
+        return {"Volumes": [{"VolumeId": v} for v in self.volumes]}
 
 
 class FakeSSM:
@@ -578,3 +590,124 @@ def test_config_from_env_defaults_to_dry_run():
     assert guard.config_from_env({}).dry_run is True
     assert guard.config_from_env({"DRY_RUN": "false"}).dry_run is False
     assert guard.config_from_env({"DRY_RUN": "banana"}).dry_run is True
+
+
+# ------------------------------------------------------------ scheduled teardown and check
+
+def teardown_guard(labs=(), **kw):
+    g = make(ec2_ids=(), **kw)
+    g.teardown_labs = frozenset(labs)
+    return g
+
+
+def test_teardown_destroys_an_active_lab_without_a_save():
+    g = teardown_guard()
+    g.s3.put(f"heartbeat/{LAB}", {"ts": mins(1).isoformat()})  # active: idle rules would leave it alone
+    assert g.run_teardown(T0)[LAB].startswith("destroy")
+    assert action_of(g) == ["destroy"] and g.ssm.sent == []
+    assert g.s3.state()["status"] == "destroying"
+    assert "teardown started" in g.sns.messages[0][0]
+
+
+@pytest.mark.parametrize("state", [
+    {"status": "paused", "since": "2030-01-09T00:00:00+00:00", "paused_at": "2030-01-09T00:00:00+00:00"},
+    {"status": "warned", "since": "2030-01-10T11:00:00+00:00"},
+    {"status": "error", "since": "2030-01-10T11:00:00+00:00", "last_error": "x"},
+])
+def test_teardown_destroys_paused_warned_and_error_labs(state):
+    g = teardown_guard()
+    g.s3.put(f"state/{LAB}.json", state)
+    g.run_teardown(T0)
+    assert action_of(g) == ["destroy"] and g.s3.state()["status"] == "destroying"
+
+
+@pytest.mark.parametrize("status", ["destroyed", "destroying", "pausing", "saving", "resuming"])
+def test_teardown_skips_labs_already_gone_or_mid_operation(status):
+    g = teardown_guard()
+    g.s3.put(f"state/{LAB}.json", {"status": status, "since": mins(5).isoformat(), "build_id": "proj:9",
+                                    "command_id": "c", "instance_id": "i-1"})
+    assert g.run_teardown(T0)[LAB].startswith("skipped")
+    assert g.codebuild.started == []
+
+
+def test_teardown_dry_run_changes_nothing():
+    g = teardown_guard(config=DRY)
+    assert g.run_teardown(T0)[LAB].startswith("dry run")
+    assert g.codebuild.started == []
+
+
+def test_teardown_only_covers_labs_in_scope():
+    g = teardown_guard(labs=["other-lab"])
+    assert g.run_teardown(T0) == {}
+    assert g.codebuild.started == []
+    g = teardown_guard(labs=[LAB])
+    assert LAB in g.run_teardown(T0)
+
+
+def test_teardown_failure_is_recorded_not_raised():
+    g = teardown_guard()
+    g.codebuild.start_build = lambda **kw: (_ for _ in ()).throw(RuntimeError("boom"))
+    assert g.run_teardown(T0)[LAB].startswith("error")
+    assert any("error" in s for s, _ in g.sns.messages)
+
+
+def test_verify_all_clear_when_destroyed_and_nothing_left():
+    g = teardown_guard()
+    g.s3.put(f"state/{LAB}.json", {"status": "destroyed", "since": T0.isoformat()})
+    out = g.run_verify(T0)
+    assert out["leftovers"] == [] and "all clear" in g.sns.messages[0][0]
+    assert g.codebuild.started == []
+
+
+def test_verify_retries_a_lab_that_is_not_destroyed_and_asks_for_action():
+    g = teardown_guard()
+    out = g.run_verify(T0)
+    assert action_of(g) == ["destroy"] and out["labs"][LAB].startswith("retry")
+    assert "destroying" in g.s3.state()["status"] or g.s3.state()["status"] == "destroying"
+
+
+def test_verify_reports_leftovers_that_still_bill():
+    g = teardown_guard()
+    g.ec2 = FakeEC2(ids=("i-abc",), nat=("nat-1",), eips=("eipalloc-1",), volumes=("vol-1",))
+    g.s3.put(f"state/{LAB}.json", {"status": "destroyed", "since": T0.isoformat()})
+    out = g.run_verify(T0)
+    assert out["leftovers"] == ["instance i-abc", "nat gateway nat-1", "elastic ip eipalloc-1", "volume vol-1"]
+    subject, body = g.sns.messages[0]
+    assert "ACTION NEEDED" in subject and "nat-1" in body and "vol-1" in body
+
+
+def test_verify_still_destroying_is_not_an_alarm():
+    g = teardown_guard()
+    g.s3.put(f"state/{LAB}.json", {"status": "destroying", "since": mins(10).isoformat(), "build_id": "p:1"})
+    g.run_verify(T0)
+    assert "still destroying" in g.sns.messages[0][0] and g.codebuild.started == []
+
+
+def test_verify_filters_leftovers_to_labs_in_scope():
+    g = teardown_guard(labs=[LAB])
+    g.run_verify(T0)
+    assert {"Name": "tag:LabId", "Values": [LAB]} in g.ec2.filters[-1]
+    g = teardown_guard()
+    g.run_verify(T0)
+    assert {"Name": "tag-key", "Values": ["LabId"]} in g.ec2.filters[-1]
+
+
+def test_teardown_labs_from_env():
+    assert guard.teardown_labs_from_env({}) == frozenset()
+    assert guard.teardown_labs_from_env({"TEARDOWN_LAB_IDS": "eng-l1, eng-l2,"}) == frozenset({"eng-l1", "eng-l2"})
+    with pytest.raises(RuntimeError):
+        guard.teardown_labs_from_env({"TEARDOWN_LAB_IDS": "good,BAD ID"})
+
+
+@pytest.mark.parametrize("event,method", [
+    ({"action": "teardown"}, "run_teardown"), ({"action": "verify_teardown"}, "run_verify"),
+    ({}, "run_all"),
+])
+def test_handler_dispatches_scheduled_actions(monkeypatch, event, method):
+    g = teardown_guard()
+    called = []
+    for name in ("run_teardown", "run_verify", "run_all"):
+        monkeypatch.setattr(g, name, lambda now, name=name: called.append(name) or {})
+    monkeypatch.setattr(guard, "make_guard", lambda: g)
+    guard.handler(event, None)
+    assert called == [method]

@@ -73,6 +73,23 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+# The lab shell writes an idle heartbeat to the guard's bucket so the guard does not pause a lab in use.
+# This is the only AWS access besides SSM, and it can write only the heartbeat markers of the learner labs.
+data "aws_caller_identity" "current" {}
+
+resource "aws_iam_role_policy" "heartbeat" {
+  name = "${var.name}-heartbeat"
+  role = aws_iam_role.bastion.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "s3:PutObject"
+      Resource = "arn:aws:s3:::lab-guard-${data.aws_caller_identity.current.account_id}-${var.region}/heartbeat/eng-l*"
+    }]
+  })
+}
+
 resource "aws_iam_instance_profile" "bastion" {
   name = "${var.name}-profile"
   role = aws_iam_role.bastion.name

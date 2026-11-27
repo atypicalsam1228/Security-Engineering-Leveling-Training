@@ -67,3 +67,13 @@ cd terraform/guard
 python -m pytest -q tests
 terraform init -backend=false && terraform validate && terraform fmt -check
 ```
+
+## Scheduled teardown (daily, fixed local time)
+
+- `teardown_enabled` (default true), `teardown_hour` (default 18), `teardown_timezone` (default `America/Chicago`), `teardown_lab_ids` (default empty = every registered lab, including your own).
+- Two EventBridge Scheduler schedules (they take a time zone, so daylight saving is handled): `lab-guard-teardown` at `teardown_hour` and `lab-guard-verify-teardown` one hour later. Both invoke the guard Lambda with `{"action": "teardown"}` or `{"action": "verify_teardown"}`.
+- `teardown` starts a destroy build for each lab in scope whatever its idle, keep or error state, and does not try to save first. Labs already `destroyed` or `destroying`, or in the middle of a save, pause or resume, are skipped (the check retries them). With `dry_run = true` it only emails.
+- `verify_teardown` retries any lab in scope that is not destroyed, then emails one report: `all clear`, `still destroying` or `ACTION NEEDED`. It lists instances, NAT gateways, Elastic IPs and volumes still tagged `LabId`. Volumes created without the tag are not seen.
+- The destroy build clears installer leftovers (`scripts/leak-cleanup.sh`) and one stale state lock (`scripts/tf-lock.sh`) before it gives up.
+- Not covered: if the Lambda or Scheduler itself is broken, neither email arrives. No email at the expected time means check the Lambda logs.
+- Nothing here has run on AWS.

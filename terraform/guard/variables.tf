@@ -79,3 +79,37 @@ variable "spend_destroy_pct" {
     error_message = "spend_destroy_pct must be between 1 and 1000."
   }
 }
+
+variable "teardown_enabled" {
+  type        = bool
+  default     = true
+  description = "Destroy labs every day at teardown_hour (local time in teardown_timezone), then check at verify_hour that nothing is left."
+}
+
+variable "teardown_hour" {
+  type        = number
+  default     = 18
+  description = "Hour of day (0 to 23, in teardown_timezone) at which labs in scope are destroyed."
+
+  validation {
+    condition     = var.teardown_hour >= 0 && var.teardown_hour <= 22 && var.teardown_hour == floor(var.teardown_hour)
+    error_message = "teardown_hour must be a whole number from 0 to 22 (the check runs one hour later)."
+  }
+}
+
+variable "teardown_timezone" {
+  type        = string
+  default     = "America/Chicago"
+  description = "IANA time zone for teardown_hour. Daylight saving is handled by EventBridge Scheduler."
+}
+
+variable "teardown_lab_ids" {
+  type        = list(string)
+  default     = []
+  description = "Lab ids the scheduled teardown covers. Empty means every lab registered with the guard, including your own."
+
+  validation {
+    condition     = alltrue([for id in var.teardown_lab_ids : can(regex("^[a-z0-9][a-z0-9-]{0,40}$", id))])
+    error_message = "Each teardown_lab_ids entry must be a valid lab id (lowercase letters, digits, hyphens)."
+  }
+}

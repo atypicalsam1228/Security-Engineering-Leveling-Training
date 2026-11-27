@@ -78,24 +78,37 @@ switch ($Action) {
         if (-not $BastionHost) { throw 'Pass -BastionHost <public ip from terraform output>.' }
         if (-not (Test-Path "$Home1\.lab\kubeconfig")) { throw "No kubeconfig for $LabId. Build it first." }
         $dest = "$LabId@$BastionHost"
+        # ssh and scp write harmless notes to stderr (for example a tar header warning). Under Stop that would
+        # end the script, so judge each command by its exit code instead.
+        $ErrorActionPreference = 'Continue'
+        function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)." } }
 
         # 1. The lab tool itself, without build files, tests or caches.
         $tgz = Join-Path $env:TEMP "lab-tool-$LabId.tgz"
         # The generators folder holds the module order that 'lab modules' and 'lab start' read.
-        tar -czf $tgz --exclude=build --exclude=tests --exclude=__pycache__ --exclude='*.egg-info' -C $Project lab generators
+        tar --format ustar -czf $tgz --exclude=.pytest_cache --exclude=build --exclude=tests --exclude=__pycache__ --exclude='*.egg-info' -C $Project lab generators
+        Assert-Ok 'Packing the lab tool'
         scp @SshOpts $tgz "${dest}:lab-tool.tgz"
-        ssh @SshOpts $dest 'rm -rf ~/lab-tool && mkdir ~/lab-tool && tar -xzf ~/lab-tool.tgz -C ~/lab-tool && rm ~/lab-tool.tgz && python3.11 -m pip install --user -e ~/lab-tool/lab && grep -q ".local/bin" ~/.bashrc || echo "export PATH=\$HOME/.local/bin:\$PATH" >> ~/.bashrc'
+        Assert-Ok 'Copying the lab tool'
+        # Windows tar stores folders as read-only, which blocks the install on Linux: make them writable first and again after.
+        # set -e makes any failing step stop the whole command (a plain && chain with || echo hid a failed pip install).
+        $remoteInstall = 'set -e; if [ -d ~/lab-tool ]; then chmod -R u+rwX ~/lab-tool; fi; rm -rf ~/lab-tool; mkdir ~/lab-tool; tar --warning=no-unknown-keyword --delay-directory-restore --no-same-permissions -xzf ~/lab-tool.tgz -C ~/lab-tool; chmod -R u+rwX ~/lab-tool; rm ~/lab-tool.tgz; python3.11 -m pip install --user -e ~/lab-tool/lab; grep -q ".local/bin" ~/.bashrc || echo "export PATH=\$HOME/.local/bin:\$PATH" >> ~/.bashrc'
+        ssh @SshOpts $dest $remoteInstall
+        Assert-Ok 'Installing the lab tool on the access server'
 
         # 2. This learner's lab connection details (never your AWS sign-in).
         ssh @SshOpts $dest 'mkdir -p ~/lab-workspace/.lab && chmod 700 ~/lab-workspace ~/lab-workspace/.lab'
+        Assert-Ok 'Making the learner workspace'
         foreach ($f in 'kubeconfig', 'lab.env', 'ingress-ca.crt', 'ca-bundle.crt', 'modules.json') {
             $p = "$Home1\.lab\$f"
-            if (Test-Path $p) { scp @SshOpts $p "${dest}:lab-workspace/.lab/$f" }
+            if (Test-Path $p) { scp @SshOpts $p "${dest}:lab-workspace/.lab/$f"; Assert-Ok "Copying $f" }
         }
         ssh @SshOpts $dest 'chmod 600 ~/lab-workspace/.lab/kubeconfig ~/lab-workspace/.lab/lab.env'
+        Assert-Ok 'Locking down the connection files'
 
         # 3. Build the tools container once, so the learner does not wait for it.
         ssh @SshOpts $dest '~/.local/bin/lab build-image'
+        Assert-Ok 'Building the tools container'
         Write-Host "Handed over. The learner signs in with: ssh -i <their key> $dest   then runs: lab shell"
     }
     'Down' {

@@ -48,6 +48,8 @@ export AWS_REGION
 export TF_IN_AUTOMATION=1
 export AWS_DEFAULT_REGION="$AWS_REGION"
 TF_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=tf-lock.sh
+. "$(dirname "$0")/tf-lock.sh"
 TODAY="$(date -u +%Y-%m-%d)"
 ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 WAIT_SECONDS="${SWEEP_WAIT_SECONDS:-3600}"
@@ -80,11 +82,25 @@ destroy_cluster() {
   while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     status="$(aws s3 cp "s3://$bucket/install/status" - 2>/dev/null || true)"
     [ "$status" = "destroyed" ] && return 0
+    case "$status" in
+      destroy-failed*) echo "  bastion could not destroy the cluster ($status); removing its resources directly"; return 0 ;;
+    esac
     sleep 30
     waited=$((waited + 30))
   done
-  echo "  cluster destroy did not finish within $WAIT_SECONDS s; not destroying the foundation" >&2
-  return 1
+  echo "  cluster destroy did not finish within $WAIT_SECONDS s; removing its resources directly" >&2
+  return 0
+}
+
+# Installer leftovers in the lab VPC would make the Terraform VPC delete fail, so remove them first.
+# Fails (and so skips destroy_foundation) only if something is still there after leak-cleanup.sh's wait.
+clean_leftovers() {
+  local lab="$1" vpc bastion
+  vpc="$(aws ec2 describe-vpcs --filters "Name=tag:LabId,Values=$lab" --query 'Vpcs[0].VpcId' --output text 2>/dev/null || true)"
+  [ -n "$vpc" ] && [ "$vpc" != "None" ] || return 0
+  bastion="$(aws ec2 describe-instances --filters "Name=tag:LabId,Values=$lab" "Name=tag:Role,Values=openshift-install-fips" \
+    "Name=instance-state-name,Values=pending,running,stopping,stopped" --query 'Reservations[].Instances[].InstanceId' --output text 2>/dev/null | awk '{print $1}')"
+  bash "$(dirname "$0")/leak-cleanup.sh" "$vpc" "${bastion:-none}"
 }
 
 destroy_foundation() {
@@ -98,7 +114,7 @@ destroy_foundation() {
       -backend-config="kms_key_id=$state_key_arn" >/dev/null
     TF_VAR_lab_id="$lab" TF_VAR_region="$AWS_REGION" TF_VAR_destroy_after="$TODAY" \
       TF_VAR_alert_email="sweeper@example.invalid" \
-      terraform destroy -input=false -auto-approve
+      tf_run destroy -input=false -auto-approve
   )
 }
 
@@ -116,7 +132,7 @@ while IFS= read -r -u 3 lab; do
   found=1
   if [ "$FORCE" = 1 ]; then echo "forced: $lab"; else echo "expired: $lab"; fi
   if [ "$APPLY" = 1 ]; then
-    destroy_cluster "$lab" && destroy_foundation "$lab"
+    destroy_cluster "$lab" && clean_leftovers "$lab" && destroy_foundation "$lab"
   fi
 done 3< <(expired_labs)
 
