@@ -1,0 +1,1 @@
+sum(count_over_time({lab_seed="sdr-3", seed_run="RUNID", log_type="audit"} | json | user_username="lab-user7" | objectRef_resource="secrets" | verb=~"get|list" [6h]))

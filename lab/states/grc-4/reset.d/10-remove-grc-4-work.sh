@@ -13,3 +13,6 @@ oc delete secret evidence-signing -n build --ignore-not-found
 oc delete pvc evidence-work -n build --ignore-not-found
 oc delete deployment candidate-app -n demo --ignore-not-found
 oc delete configmap admit-script -n build --ignore-not-found
+if [ -d /workspace ]; then
+  rm -f /workspace/grc-4/intent.txt
+fi

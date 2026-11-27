@@ -1,0 +1,6 @@
+        pattern:
+          spec:
+            =(initContainers):
+              - image: "*${REGISTRY_HOST}/* | *registry.access.redhat.com/*"
+            containers:
+              - image: "*${REGISTRY_HOST}/* | *registry.access.redhat.com/*"

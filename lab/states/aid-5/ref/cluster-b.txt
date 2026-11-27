@@ -1,0 +1,9 @@
+      validate:
+        failureAction: Enforce
+        message: "The agent-runner identity must not be bound cluster-wide."
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.object.subjects[?name=='agent-runner' && namespace=='agents'] || `[]` | length(@) }}"
+                operator: GreaterThan
+                value: 0

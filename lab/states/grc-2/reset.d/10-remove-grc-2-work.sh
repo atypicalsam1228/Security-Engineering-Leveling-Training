@@ -4,3 +4,7 @@
 set -euo pipefail
 oc delete pipelinerun -n build -l tekton.dev/pipeline=collect-evidence --ignore-not-found
 oc delete configmap my-check -n build --ignore-not-found
+oc delete configmap evidence-reference -n build --ignore-not-found
+if [ -d /workspace ]; then
+  rm -f /workspace/grc-2/intent.txt /workspace/grc-2/my_check.py
+fi

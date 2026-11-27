@@ -1,5 +1,6 @@
 """Checks a CronJob file against the GRC-3 spec. Usage: check-cronjob.py FILE
-Prints one line per property and exits 1 if any property fails. It reads the file only; it never contacts the cluster."""
+Prints one line per property, then true when every property passes and false when any fails, and exits 1 if any property fails.
+It reads the file only; it never contacts the cluster."""
 import re
 import sys
 
@@ -39,10 +40,13 @@ def main(path):
         results = problems(doc)
     except (OSError, yaml.YAMLError, KeyError, TypeError, AttributeError) as error:
         print("FAIL file: cannot read the CronJob (" + type(error).__name__ + "): " + str(error).splitlines()[0])
+        print("false")
         return 1
     for name, ok, why in results:
         print(("PASS " if ok else "FAIL ") + name + ("" if ok else ": " + why))
-    return 0 if all(ok for _, ok, _ in results) else 1
+    passed = all(ok for _, ok, _ in results)
+    print("true" if passed else "false")
+    return 0 if passed else 1
 
 
 sys.exit(main(sys.argv[1]))

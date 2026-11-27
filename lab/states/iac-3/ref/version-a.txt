@@ -1,0 +1,9 @@
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: Role
+        metadata:
+          name: iac-reader
+          namespace: iac-lab
+        rules:
+          - apiGroups: [""]
+            resources: [configmaps, pods, services]
+            verbs: [get, list, watch]

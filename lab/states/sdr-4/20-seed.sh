@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NOT YET RUN ON A LIVE CLUSTER. Pushes the incident records straight to Loki (they are for the timeline step, so they
-# skip the learner's labeling stage), then creates ConfigMap sdr4-harness in siem: the test harness, the scenarios, the reference answer answer-secret-read.logql and
+# skip the learner's labeling stage), then creates ConfigMap sdr4-harness in siem: the test harness, the scenarios and
 # the timeline check. The ConfigMap is created last and doubles as the "already seeded" marker. Each seeding labels its records
 # seed_run=<anchor> (the anchor is in the ConfigMap); the module's searches pin to it, so records left from an earlier start are ignored.
 set -euo pipefail
@@ -24,7 +24,7 @@ done
 [ -n "$pod" ] || die "no Running pod with label app=suspect-app in namespace demo (15-suspect.sh creates it)"
 (cd "$here" && python3 seed.py "$anchor" "$pod")
 stage=$(mktemp -d)
-cp "$here"/answer-secret-read.logql "$here"/detect_test.py "$here"/timeline_check.py "$here"/scenarios_sdr4.py "$here"/events_sdr4.py "$here"/evlib.py "$here"/lokilib.py "$here"/replay.py "$stage"/
+cp "$here"/detect_test.py "$here"/timeline_check.py "$here"/scenarios_sdr4.py "$here"/events_sdr4.py "$here"/evlib.py "$here"/lokilib.py "$here"/replay.py "$stage"/
 echo "$anchor" > "$stage/anchor.txt"
 oc create configmap sdr4-harness -n siem --from-file="$stage" --dry-run=client -o yaml | oc apply -f - >/dev/null
 rm -rf "$stage"

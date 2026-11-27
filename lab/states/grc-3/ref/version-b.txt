@@ -1,0 +1,14 @@
+              env:
+                - name: EVIDENCE_DIR
+                  value: /evidence
+                - name: PATH
+                  value: /oc-bin:/opt/app-root/bin:/usr/bin:/bin
+              command: ["/bin/sh", "-c"]
+              args:
+                - curl -s "$GITEA_URL/$GITEA_USER/evidence-scripts/raw/branch/main/collect_evidence.py" -o /tmp/collect_evidence.py && python3 /tmp/collect_evidence.py
+              volumeMounts:
+                - name: evidence
+                  mountPath: /evidence
+                - name: oc-bin
+                  mountPath: /oc-bin
+          serviceAccountName: evidence-runner

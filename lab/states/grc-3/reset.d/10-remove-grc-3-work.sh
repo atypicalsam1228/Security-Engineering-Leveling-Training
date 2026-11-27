@@ -16,3 +16,7 @@ if [ -n "${GITEA_URL:-}" ] && [ -n "${GITEA_TOKEN:-}" ] && [ -n "${GITEA_USER:-}
     case "$GITEA_CODE" in 204 | 404) ;; *) die "could not delete branch $branch (HTTP $GITEA_CODE)" ;; esac
   done
 fi
+oc delete configmap cronjob-reference -n build --ignore-not-found
+if [ -d /workspace ]; then
+  rm -f /workspace/grc-3/intent.txt
+fi

@@ -1,0 +1,2 @@
+    and proc.name in (cat, head, tail)
+    and fd.name startswith /etc/sample-api/

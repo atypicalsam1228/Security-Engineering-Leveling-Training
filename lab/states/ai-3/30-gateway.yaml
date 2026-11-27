@@ -1,0 +1,74 @@
+# The gateway, its Service, the NetworkPolicy that closes the direct path to the stub, as AI-1 leaves them (the probe pod is started by 35-probe.sh). Settings come from the config maps and the Secret made by 20-gateway-config.sh.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: model-gateway
+  namespace: ai-lab
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: model-gateway
+  template:
+    metadata:
+      labels:
+        app: model-gateway
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - name: nginx
+        image: registry.access.redhat.com/ubi9/nginx-124:1
+        command: ["nginx", "-e", "/dev/stderr", "-c", "/etc/gateway/nginx.conf", "-g", "daemon off;"]
+        ports:
+        - containerPort: 8080
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          capabilities:
+            drop: ["ALL"]
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests: {cpu: 50m, memory: 64Mi}
+          limits: {cpu: 200m, memory: 128Mi}
+        volumeMounts:
+        - {name: conf, mountPath: /etc/gateway}
+        - {name: policy, mountPath: /etc/gateway-policy}
+        - {name: auth, mountPath: /etc/gateway-auth}
+        - {name: tmp, mountPath: /tmp}
+      volumes:
+      - {name: conf, configMap: {name: gateway-conf}}
+      - {name: policy, configMap: {name: gateway-policy}}
+      - {name: auth, secret: {secretName: gateway-auth, optional: true}}
+      - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: model-gateway
+  namespace: ai-lab
+spec:
+  selector:
+    app: model-gateway
+  ports:
+  - port: 8080
+    targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: stub-from-gateway-only
+  namespace: ai-lab
+spec:
+  podSelector:
+    matchLabels:
+      app: stub-model
+  policyTypes: ["Ingress"]
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app: model-gateway
+    ports:
+    - {port: 8080, protocol: TCP}

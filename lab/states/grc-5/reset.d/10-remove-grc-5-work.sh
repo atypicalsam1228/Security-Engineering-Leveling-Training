@@ -8,3 +8,6 @@ oc delete job monitor-first monitor-drift -n build --ignore-not-found
 oc delete configmap monitor-scripts monitor-baseline -n build --ignore-not-found
 oc delete pvc monitor-pvc -n build --ignore-not-found
 oc delete rolebinding extra-admin -n demo --ignore-not-found
+if [ -d /workspace ]; then
+  rm -f /workspace/grc-5/intent.txt
+fi

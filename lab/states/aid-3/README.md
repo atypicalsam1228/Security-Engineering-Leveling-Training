@@ -9,7 +9,7 @@ Implemented: the files listed below.
 - 30-gitea-ai-tools-repo.sh creates repo ai-tools with ailog.py (the supplied Loki helper: log_event, push, query) and seed_fixture.py (eight known sign-in events for Step 5) and scope.py (the supplied query scope check for Step 5) on main, protects main with required status context ai-script-review,
   and adds branch bad-summarizer (a summarizer that fails the gate). ailog.py and seed_fixture.py are files in this folder; the AID-4 kit reuses ailog.py.
 - The stub serves logql-good, logql-wrongfield and logql-wide (Step 5 drafts). check_query.py is written by the learner and is not part of the start state.
-- 40-reference-answer.sh stores answers/test_boolean_count.txt in the config map aid3-reference (project build): the reference for the test the learner writes in Step 2 and for the flaw in the drafted shape.py (isinstance accepts true as a count). Opened only after trying.
+- 40-ai-versions.sh copies ref/shape-a.py and ref/shape-b.py to /workspace/aid-3/ai-versions/, outside the repository folder: the two AI-written versions of shape.py the learner chooses between in Step 1. shape-a.py refuses a count of true; shape-b.py is valid and passes the four supplied tests, but accepts a count of true (isinstance treats true as a whole number). The fifth test (tests/test_boolean.py) is supplied in the module and tells them apart.
 - review_gate.py is the review gate: compiles, secret scan, banned calls, required log and parse calls, at least
   4 negative tests, runs unittest. Tested locally with python3.
 

@@ -55,12 +55,12 @@ def test_id_mismatch(gen_dir: Path) -> None:
 @pytest.mark.skipif(not REAL_GEN.exists(), reason="real generators not present")
 def test_real_catalog() -> None:
     catalog = load_catalog(REAL_GEN)
-    assert len(catalog.modules) == 29
+    assert len(catalog.modules) == 32
     assert catalog.modules[0].id == "ENG-0"
 
 
 @pytest.mark.skipif(not REAL_GEN.exists(), reason="real generators not present")
-def test_track_has_29_unique_modules() -> None:
+def test_track_has_32_unique_modules() -> None:
     modules = load_catalog(REAL_GEN).modules
-    assert len(modules) == 29
+    assert len(modules) == 32
     assert len({m.id for m in modules}) == len(modules)

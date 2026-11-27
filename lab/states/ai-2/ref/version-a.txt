@@ -1,0 +1,3 @@
+    actual = hashlib.sha256((folder / manifest["name"]).read_bytes()).hexdigest()
+    if actual != manifest["sha256"]:
+        refuse("the model file does not match the signed hash")

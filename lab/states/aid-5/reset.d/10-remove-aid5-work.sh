@@ -9,3 +9,4 @@ if [ -n "${GRAFANA_URL:-}" ]; then
   uid=$(grafana_get /api/v1/provisioning/alert-rules | jq -r '.[]? | select(.title == "agent-out-of-list") | .uid')
   [ -z "$uid" ] || grafana_send DELETE "/api/v1/provisioning/alert-rules/$uid" '' >/dev/null
 fi
+rm -rf /workspace/aid-5/intent.txt /workspace/aid-5/ai-versions /workspace/aid-5/answers

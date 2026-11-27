@@ -1,0 +1,6 @@
+{"items": [
+  {"metadata": {"name": "payments-api"}, "spec": {"template": {"spec": {"securityContext": {"runAsNonRoot": true}, "containers": [{"name": "app"}]}}}},
+  {"metadata": {"name": "legacy-batch"}, "spec": {"template": {"spec": {"containers": [{"name": "app"}]}}}},
+  {"metadata": {"name": "mixed-sidecar"}, "spec": {"template": {"spec": {"containers": [{"name": "app", "securityContext": {"runAsNonRoot": true}}, {"name": "sidecar"}]}}}},
+  {"metadata": {"name": "all-containers"}, "spec": {"template": {"spec": {"containers": [{"name": "app", "securityContext": {"runAsNonRoot": true}}, {"name": "sidecar", "securityContext": {"runAsNonRoot": true}}]}}}}
+]}
