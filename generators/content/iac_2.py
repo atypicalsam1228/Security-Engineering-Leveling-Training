@@ -87,16 +87,6 @@ ACCESS_HEAD_TF = L(
     "",
 )
 
-# The skeleton the learner types. The blanks are the exercise; the answer file in the start state fills them.
-ROLE_RULE_SKELETON = L(
-    "  rule {",
-    "    api_groups = [___]",
-    "    resources  = [___]",
-    "    verbs      = [___]",
-    "  }",
-    "}",
-)
-
 GATE_CHECKS = L(
     "import json, sys",
     "",
@@ -191,43 +181,49 @@ MODULE = {
             "caption": "In the lab (test) setup, you write the baseline as Terraform files and save a plan; thick lines mark new parts. A gate you wrote checks the plan on your own machine and then in the cluster before a merge, and a drift check later compares the cluster with the files. In production a pipeline with Terraform in its image makes the plan itself, and the git server and pipeline are the organization's approved services.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["plan", "tf"], ["drift", "gate"], ["prot", "main", "pr"], ["guard", "task"]],
+            "font_scale": 2.0,
+            "ranksep": 0.35,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
+            "fixed_layout": True,
             "step_notes": {
                 1: "You clone the repository from Gitea into your lab shell and write the first Terraform file, for the namespace and its resource quota. Nothing is sent to the cluster.",
-                2: "You add the default-deny network policy and the binding, and you write the rule of the minimal role yourself. Terraform saves a plan for all five objects, you test your rule in it, and you turn it into a JSON file, plan.json.",
+                2: "You add the default-deny network policy and the binding, and you state in plain words what the minimal role must allow, then pick the one of two AI-written versions that does exactly that. Terraform saves a plan for all five objects, you test your pick in it, and you turn it into a JSON file, plan.json.",
                 3: "You save the plan gate, a Python script that reads plan.json and fails on a wildcard, a cluster-admin binding, a missing network policy or quota, or an empty input. You run it on your own machine first.",
                 4: "You push the gate to main and protect main, then push a branch with the Terraform files and plan.json. A gate task in the build project fetches plan.json and the gate and posts a pass or fail on the commit. Gitea merges only on a pass, and then you apply the same saved plan to the cluster.",
                 5: "A drift check script in your lab shell asks Terraform whether the cluster still matches the files.",
             },
             "zones": [
-                {"id": "shell", "label": "Lab shell (a container on your computer)", "kind": "boundary"},
-                {"id": "gitea", "icon": "brands/gitea", "label": "Gitea, repo iac-baseline", "kind": "boundary", "labelloc": "b"},
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
-                {"id": "build", "icon": "brands/openshift", "label": "Build project (on the cluster)", "parent": "cluster", "kind": "group"},
-                {"id": "ns", "icon": "brands/openshift", "label": "Namespace iac-lab (on the cluster)", "parent": "cluster", "kind": "group"},
+                {"id": "shell", "label": "Lab shell (a container\non your computer)", "kind": "boundary"},
+                {"id": "gitea", "icon": "brands/gitea", "label": "Gitea, repo\niac-baseline", "kind": "boundary", "labelloc": "b"},
+                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your\nOpenShift cluster, in\nAWS)", "kind": "boundary"},
+                {"id": "build", "icon": "brands/openshift", "label": "Build project (on the\ncluster)", "parent": "cluster", "kind": "group"},
+                {"id": "ns", "icon": "brands/openshift", "label": "Namespace iac-lab (on\nthe cluster)", "parent": "cluster", "kind": "group"},
             ],
             "key": {"brands/terraform": "Terraform file", "brands/python": "Python script", "brands/gnubash": "Shell script", "brands/gitea": "Gitea git server", "brands/tekton": "Tekton task", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
-                {"id": "tf", "icon": "brands/terraform", "title": "Terraform files", "sub": "Terraform files for iac-lab", "zone": "shell", "s": 1},
-                {"id": "plan", "icon": "brands/terraform", "title": "Saved plan", "sub": "Terraform plan good.tfplan and its JSON, plan.json", "zone": "shell", "s": 2},
-                {"id": "gate", "icon": "brands/python", "title": "Plan gate", "sub": "Python script gate.py, run here first", "zone": "shell", "kind": "warn", "s": 3},
-                {"id": "drift", "icon": "brands/gnubash", "title": "Drift check", "sub": "Shell script drift-check.sh, exit 0, 2 or 1", "zone": "shell", "kind": "warn", "s": 5},
-                {"id": "main", "icon": "brands/gitea", "title": "Branch main", "sub": "Gitea branch with the provider file, later the gate", "zone": "gitea", "s": 1},
-                {"id": "pr", "icon": "brands/gitea", "title": "Pull request", "sub": "Gitea pull request from branch add-baseline", "zone": "gitea", "s": 4},
-                {"id": "prot", "icon": "brands/gitea", "title": "Branch protection", "sub": "Gitea rule: needs a passing status", "zone": "gitea", "kind": "ok", "s": 4},
-                {"id": "task", "icon": "brands/tekton", "title": "Gate task", "sub": "Tekton task, started with tkn, checks plan.json", "zone": "build", "kind": "warn", "s": 4},
-                {"id": "objs", "title": "Baseline objects", "sub": "Namespace, quota, default-deny, role and binding", "zone": "ns", "kind": "ok", "s": 4},
+                {"id": "plan", "icon": "brands/terraform", "title": "Saved plan", "sub": "Terraform plan\ngood.tfplan and\nits JSON,\nplan.json", "zone": "shell", "s": 2},
+                {"id": "pr", "icon": "brands/gitea", "title": "Pull request", "sub": "Gitea pull request\nfrom branch\nadd-baseline", "zone": "gitea", "s": 4},
+                {"id": "prot", "icon": "brands/gitea", "title": "Branch protection", "sub": "Gitea rule: needs\na passing status", "zone": "gitea", "kind": "ok", "s": 4},
+                {"id": "tf", "icon": "brands/terraform", "title": "Terraform files", "sub": "Terraform files\nfor iac-lab", "zone": "shell", "s": 1},
+                {"id": "guard", "title": "Baseline objects", "sub": "Namespace, quota,\ndefault-deny, role\nand binding", "zone": "ns", "kind": "ok", "s": 4},
+                {"id": "main", "icon": "brands/gitea", "title": "Branch main", "sub": "Gitea branch with\nthe provider file,\nlater the gate", "zone": "gitea", "s": 1},
+                {"id": "task", "icon": "brands/tekton", "title": "Gate task", "sub": "Tekton task,\nstarted with tkn,\nchecks plan.json", "zone": "build", "kind": "warn", "s": 4},
+                {"id": "gate", "icon": "brands/python", "title": "Plan gate", "sub": "Python script\ngate.py, run here\nfirst", "zone": "shell", "kind": "warn", "s": 3},
+                {"id": "drift", "icon": "brands/gnubash", "title": "Drift check", "sub": "Shell script\ndrift-check.sh,\nexit 0, 2 or 1", "zone": "shell", "kind": "warn", "s": 5},
             ],
             "edges": [
-                {"a": "main", "b": "tf", "label": "Cloned", "s": 1},
-                {"a": "tf", "b": "plan", "label": "Planned into", "s": 2},
-                {"a": "plan", "b": "gate", "label": "Read by", "flat": True, "s": 3},
+                {"a": "tf", "b": "main", "label": "Cloned from", "s": 1},
+                {"a": "tf", "b": "plan", "flat": True, "label": "Planned into", "s": 2},
+                {"a": "plan", "b": "gate", "flat": True, "label": "Read by", "s": 3},
                 {"a": "gate", "b": "main", "label": "Pushed", "s": 4},
                 {"a": "plan", "b": "pr", "n": 1, "label": "Committed", "s": 4},
                 {"a": "pr", "b": "task", "n": 2, "label": "Checked by", "s": 4},
                 {"a": "main", "b": "task", "label": "Gate read by", "s": 4},
                 {"a": "task", "b": "prot", "n": 3, "label": "Posts pass or fail", "kind": "ok", "s": 4},
-                {"a": "plan", "b": "objs", "n": 4, "label": "Applied after merge", "kind": "ok", "s": 4},
-                {"a": "drift", "b": "objs", "label": "Compares with files", "s": 5},
+                {"a": "plan", "b": "guard", "n": 4, "label": "Applied after merge", "kind": "ok", "s": 4},
+                {"a": "drift", "b": "guard", "label": "Compares with files", "s": 5},
             ],
             "why_built": (
                 "You write the Terraform files, run the gate and run Terraform in the lab shell on your laptop, the same workspace as the earlier modules. "
@@ -281,7 +277,7 @@ MODULE = {
     ],
     "requirement": (
         "A regulated system must keep its baseline configuration (the agreed secure settings of a system) under configuration control, change it only through review, and notice when the running system no longer matches it. "
-        "In this module you build the baseline for one namespace (a named section of the cluster) as Terraform, writing the rule of the role yourself (a tool that creates and changes systems from text files): the namespace itself, a resource quota (a cap on what the namespace may use), a default-deny network policy (a rule that blocks all traffic until another rule allows it) and a minimal role and role binding (a list of allowed actions and the link that gives it to an account). "
+        "In this module you build the baseline for one namespace (a named section of the cluster) as Terraform, stating what the role must allow and checking the AI's versions against it (a tool that creates and changes systems from text files): the namespace itself, a resource quota (a cap on what the namespace may use), a default-deny network policy (a rule that blocks all traffic until another rule allows it) and a minimal role and role binding (a list of allowed actions and the link that gives it to an account). "
         "You write a plan gate (a check that fails when a plan breaks a rule), deliver the change through a review gate on Gitea (the git server in your lab) and a Tekton pipeline (an automated sequence of tasks on the cluster), apply the plan that passed, and then check for drift (a difference between the files and what is running)."
     ),
     "requirement_bullets": [
@@ -403,7 +399,7 @@ MODULE = {
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. With >> in place of >, the text is added to the end of an existing file."),
         ("Core group", "The set of built-in kinds of object in Kubernetes, such as pods. A role rule names it with two double quotes and nothing between them."),
         ("API", "A set of web addresses that a program calls to do what a person would do in a web page. Here the Gitea API protects the branch and opens pull requests."),
-        ("Reference answer", "A finished file that the start state placed for you. You compare your work with it only after you tried."),
+        ("AI versions", "Two finished versions of the role rule that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
     ],
     "concepts": [
         {
@@ -564,11 +560,11 @@ MODULE = {
         {
             "title": "Add the default-deny policy, the role and the binding",
             "learn": "Adding the network policy, the binding and the minimal role, and saving plan.json, produces the artifact the gate will check and the saved plan the apply will use.",
-            "takeaway": "The jq check on the role proves the plan would apply get and list on pods and nothing else.",
+            "takeaway": "The jq check on the role proves the plan would apply get and list on pods and nothing else, as your request said.",
             "controls": [
-                {"id": "CM-6 Configuration Settings", "how": "The network policy, the binding and your own role rule put the settings in files, with only get and list on pods. The plan of five objects shows those settings before anything is applied."},
+                {"id": "CM-6 Configuration Settings", "how": "The network policy, the binding and the role version you picked put the settings in files, with only get and list on pods. The plan of five objects shows those settings before anything is applied."},
             ],
-            "why": "The rest of the baseline is a network policy that blocks everything until a reviewed rule allows more (the idea behind SC-7 Boundary Protection), and a role that grants only reading of pods (the idea behind AC-6 Least Privilege). You paste the network policy and the binding, write the rule of the role yourself from its first lines and a short spec, save a plan for all five objects, check your rule in it, and turn the plan into plan.json, the file the gate will read.",
+            "why": "The rest of the baseline is a network policy that blocks everything until a reviewed rule allows more (the idea behind SC-7 Boundary Protection), and a role that grants only reading of pods (the idea behind AC-6 Least Privilege). You paste the network policy and the binding, state in plain words what the role must allow, pick the one of two AI-written versions that does exactly that, save a plan for all five objects, check your pick in it, and turn the plan into plan.json, the file the gate will read.",
             "blocks": [
                 {
                     "code": L(WORKDIR, HD("network.tf", NETWORK_TF)),
@@ -597,17 +593,36 @@ MODULE = {
                     ],
                 },
                 {
-                    "code": L(WORKDIR, "cat >> access.tf <<'EOF'", ROLE_RULE_SKELETON, "EOF"),
-                    "label": "Your turn: write the rule of the role",
-                    "intro": "You will now write the rule of the role yourself, the one part of the module you write. Do not paste this block as it stands: it has three blanks, written ___. Type the lines into the lab shell yourself, and put the right values between the square brackets. A value is a word in double quotes, and several values are separated by commas. The role must let the account read pods, which means get and list on pods, in this namespace. The role must refuse everything else: no other kind of object, no create, update or delete, and no star. Pods belong to the core group (the group of built-in kinds of object), which Terraform writes as two double quotes with nothing between them. The command adds your lines to the end of access.tf. If you make a mistake, run the previous block again to start the file over. Give it about ten minutes, and open the reference answer in the last block of this step only after you have tried.",
-                    "expect": "Example only. Adding to a file prints nothing. The next block checks your work.",
+                    "code": L("cat > /workspace/iac-2/intent.txt <<'EOF'", "<type your request here>", "EOF", "test -s /workspace/iac-2/intent.txt && ! grep -q '<type' /workspace/iac-2/intent.txt && echo ok || echo NOT-YET"),
+                    "label": "Your turn: say what the role must allow",
+                    "intro": "You will now write the request you would give an AI, the one part of the module you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the kind of object the account may use, the actions it may take, and what it must not be allowed to do. The account is the default account of this namespace. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("cat >> access.tf <<'EOF' ... EOF", "Adds the text up to the line EOF to the end of access.tf, after the role's first lines. >> adds to a file and > replaces it.", "Your lines complete the role that the previous block started."),
-                        ("rule { ... }", "One rule: a set of allowed actions on one set of objects. A role is a list of these.", "One rule keeps the role easy to read and easy to check."),
-                        ("api_groups = [___]", "Fill in the group the objects belong to. For pods that is the core group, written as two double quotes.", "A rule names the group, the kind and the actions, so each of the three blanks matters."),
-                        ("resources = [___]", "Fill in the kind of object: pods and nothing else.", "Secrets or any other kind would give the account more than it needs."),
-                        ("verbs = [___]", "Fill in the actions: get and list, and nothing else. Do not write a star.", "A star would let the account do anything, and the gate in Step 3 refuses it."),
-                        ("} (the last line)", "Closes the role resource that the previous block left open.", "Without it Terraform cannot read the file."),
+                        ("cat > /workspace/iac-2/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the repository folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the object, the actions and the limit is the one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": L("cat /workspace/iac-2/ai-versions/version-a.tf", "echo \"----------\"", "cat /workspace/iac-2/ai-versions/version-b.tf"),
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the role rule that an AI wrote from a request like yours. Each version is the end of the file access.tf, the part that says what the role allows. Compare each one with your request, line by line. Look for these as you read: a kind of object you did not name (resources), an action you did not name (verbs), a star, and anything that reaches further than this namespace. Only one version allows exactly what your request says.",
+                    "expect": "Example only. Two short rule blocks print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.tf", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.tf", "Prints the second version.", "Both versions are valid Terraform. The difference is in what they allow, so a formatting check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": L(WORKDIR, "VERSION=a", "cat /workspace/iac-2/ai-versions/version-$VERSION.tf >> access.tf", "tail -n 8 access.tf"),
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now add the version you picked to access.tf. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of access.tf and shows the last lines. If you want to change your pick, run the earlier block that saved the binding and the start of the role to start the file over, then run this one again.",
+                    "expect": "Example only. The last eight lines of access.tf print: a rule block and the closing brace.",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.tf >> access.tf", "Adds the chosen version to the end of access.tf. >> adds to a file and > replaces it.", "The chosen version completes the role that the earlier block started."),
+                        ("tail -n 8 access.tf", "Prints the last eight lines of the file.", "You read back what you deployed into the file."),
                     ],
                 },
                 {
@@ -620,8 +635,8 @@ MODULE = {
                         "jq -r " + ACTIONS + " plan.json",
                         "jq '.resource_changes[] | select(.type == \"kubernetes_role_v1\") | .change.after.rule | length == 1 and (.[0] | .api_groups == [\"\"] and .resources == [\"pods\"] and (.verbs | sort) == [\"get\", \"list\"])' plan.json",
                     ),
-                    "label": "Check your rule and write plan.json",
-                    "intro": "You will now check the files, save a plan for all five objects, write it out as plan.json and test your rule against the spec. Nothing is sent to the cluster. If validate or plan fails right after the paste, a file may be empty (a heredoc pasted twice): look for EMPTY above and write it again. If validate prints an error, read the line number it gives, start access.tf over with the first block of this step and the rule again, and run this block again.",
+                    "label": "Check your pick and write plan.json",
+                    "intro": "You will now check the files, save a plan for all five objects, write it out as plan.json and test your pick against the request. Nothing is sent to the cluster. The last line prints true when the role allows get and list on pods and nothing else, and false when it allows more. The wider version passes every other check in this module, including the gate in Step 3, because it is valid and has no star: only your request tells you it is wider than asked. If the last line prints false, you took the wider version: run the block that saved the binding and the start of the role, pick the other version, and run this block again. If validate or plan fails right after the paste, a file may be empty (a heredoc pasted twice): look for EMPTY above and write it again.",
                     "expect": "Example only. Your output will differ.\nSuccess! The configuration is valid.\n...\nPlan: 5 to add, 0 to change, 0 to destroy.\nSaved the plan to: good.tfplan\ncreate kubernetes_namespace_v1 lab\ncreate kubernetes_network_policy_v1 default_deny\ncreate kubernetes_resource_quota_v1 lab\ncreate kubernetes_role_binding_v1 reader\ncreate kubernetes_role_v1 reader\ntrue",
                     "lines": [
                         ("cd /workspace/iac-2/iac-baseline", "Moves into the repository folder.", "Terraform reads the files in the folder you stand in."),
@@ -630,23 +645,13 @@ MODULE = {
                         ("terraform plan -out good.tfplan", "Saves a plan for the whole folder, now five objects.", "This file is the one you will apply in Step 4, after review. The name says it is the good one."),
                         ("terraform show -json good.tfplan > plan.json", "Writes the saved plan as JSON into the file plan.json.", "The gate reads this file, and so does the gate task in the cluster, which has no Terraform."),
                         ("jq -r ... plan.json", "Lists the action, type and name of each change.", "Five creates and nothing else is what a first plan of this baseline should show."),
-                        ("select(.type == \"kubernetes_role_v1\") | .change.after.rule | length == 1 and (...)", "Picks the role from the plan and tests your rule against the spec: exactly one rule, the core group, pods only, and the verbs get and list (in any order). Prints true or false.", "The plan shows what the cluster would get, so this tests your work as it would arrive. false means a blank is wrong: read the rule again against the spec."),
-                    ],
-                },
-                {
-                    "code": L("diff /workspace/iac-2/answers/access.answer.tf /workspace/iac-2/iac-baseline/access.tf && echo \"your access.tf matches the reference\""),
-                    "label": "Only after you tried: compare with the reference answer",
-                    "intro": "You will now compare your access.tf with the reference answer. Do not run this block until you have tried to write the rule yourself and the check printed true, or you are stuck after about ten minutes. The start state put a finished access.tf in /workspace/iac-2/answers, and the block compares that file with yours. Differences in spacing or in the order of get and list are fine. A line that differs in a value is not fine.",
-                    "expect": "Example only. If your file matches, only the message prints. If not, diff prints the differing lines: a line starting with < is the reference and a line starting with > is yours.\nyour access.tf matches the reference",
-                    "lines": [
-                        ("diff REFERENCE YOURS", "Compares two files line by line and prints the lines that differ. It prints nothing and succeeds when they are the same.", "Shows exactly which line of your rule differs from the known answer."),
-                        ("&& echo ...", "Prints the message only when diff found no differences.", "No message means a difference: read the diff lines, fix your rule, and run the check block again."),
+                        ("select(.type == \"kubernetes_role_v1\") | .change.after.rule | length == 1 and (...)", "Picks the role from the plan and tests it against your request: exactly one rule, the core group, pods only, and the verbs get and list (in any order). Prints true or false.", "The plan shows what the cluster would get, so this tests your pick as it would arrive. false means the version you took allows more than you asked: pick the other one."),
                     ],
                 },
             ],
             "tip": "Read the plan before you move on. The most useful habit in this module is to look at what a plan would do before anything else touches it.",
-            "action": "Run the first two blocks to make network.tf and the start of access.tf, write your rule with the third block, then run the fourth block to check it. Open the last block only after you have tried.",
-            "checkpoint": "The plan shows 5 to add, the list shows five creates, and the last line prints true: your rule allows get and list on pods and nothing else.",
+            "action": "Run the first two blocks to make network.tf and the start of access.tf, write your request, read the two versions, pick one, then run the last block to check your pick.",
+            "checkpoint": "The plan shows 5 to add, the list shows five creates, and the last line prints true: your pick allows get and list on pods and nothing else.",
         },
         {
             "title": "Save the plan gate and run it on the good plan",

@@ -303,13 +303,13 @@ Example only. A file that was written prints ok. The next block uses it.
 **Learning point: Adding the network policy, the binding and the minimal role, and saving plan.json, produces the artifact the gate will check and the saved plan the apply will use.**
 
 - The rest of the baseline is a network policy that blocks everything until a reviewed rule allows more (the idea behind SC-7 Boundary Protection), and a role that grants only reading of pods (the idea behind AC-6 Least Privilege).
-- You paste the network policy and the binding, write the rule of the role yourself from its first lines and a short spec, save a plan for all five objects, check your rule in it, and turn the plan into plan.json, the file the gate will read.
+- You paste the network policy and the binding, state in plain words what the role must allow, pick the one of two AI-written versions that does exactly that, save a plan for all five objects, check your pick in it, and turn the plan into plan.json, the file the gate will read.
 
 What this step adds (thick lines and outlines are new):
 
 ![A baseline reaches the cluster only through a reviewed plan, after step 2](img/IAC-2-step-2.png)
 
-- You add the default-deny network policy and the binding, and you write the rule of the minimal role yourself. Terraform saves a plan for all five objects, you test your rule in it, and you turn it into a JSON file, plan.json.
+- You add the default-deny network policy and the binding, and you state in plain words what the minimal role must allow, then pick the one of two AI-written versions that does exactly that. Terraform saves a plan for all five objects, you test your pick in it, and you turn it into a JSON file, plan.json.
 
 #### 2a. Save the default-deny network policy
 
@@ -403,54 +403,100 @@ Example only. A file that was written prints ok. The next block adds to it.
 | subject { ... } | The one account that receives the role: the default service account of the namespace. | Names exactly who gets the access, so no other account gains it. |
 | kubernetes_role_v1 "reader" { metadata { ... } | Starts the role: its resource, its name pod-reader and its namespace. The resource is left open, with no rule and no closing brace. | This is the pattern you complete. The name pod-reader and the Terraform name reader are what the binding and the tests refer to. |
 
-#### 2c. Your turn: write the rule of the role
+#### 2c. Your turn: say what the role must allow
 
-You will now write the rule of the role yourself, the one part of the module you write.
+You will now write the request you would give an AI, the one part of the module you write.
 
-- Do not paste this block as it stands: it has three blanks, written ___.
-- Type the lines into the lab shell yourself, and put the right values between the square brackets.
-- A value is a word in double quotes, and several values are separated by commas.
-- The role must let the account read pods, which means get and list on pods, in this namespace.
-- The role must refuse everything else: no other kind of object, no create, update or delete, and no star.
-- Pods belong to the core group (the group of built-in kinds of object), which Terraform writes as two double quotes with nothing between them.
-- The command adds your lines to the end of access.tf.
-- If you make a mistake, run the previous block again to start the file over.
-- Give it about ten minutes, and open the reference answer in the last block of this step only after you have tried.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the kind of object the account may use, the actions it may take, and what it must not be allowed to do.
+- The account is the default account of this namespace.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/iac-2/iac-baseline
-cat >> access.tf <<'EOF'
-  rule {
-    api_groups = [___]
-    resources  = [___]
-    verbs      = [___]
-  }
-}
+cat > /workspace/iac-2/intent.txt <<'EOF'
+<type your request here>
 EOF
+test -s /workspace/iac-2/intent.txt && ! grep -q '<type' /workspace/iac-2/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. Adding to a file prints nothing. The next block checks your work.
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat >> access.tf <<'EOF' ... EOF | Adds the text up to the line EOF to the end of access.tf, after the role's first lines. >> adds to a file and > replaces it. | Your lines complete the role that the previous block started. |
-| rule { ... } | One rule: a set of allowed actions on one set of objects. A role is a list of these. | One rule keeps the role easy to read and easy to check. |
-| api_groups = [___] | Fill in the group the objects belong to. For pods that is the core group, written as two double quotes. | A rule names the group, the kind and the actions, so each of the three blanks matters. |
-| resources = [___] | Fill in the kind of object: pods and nothing else. | Secrets or any other kind would give the account more than it needs. |
-| verbs = [___] | Fill in the actions: get and list, and nothing else. Do not write a star. | A star would let the account do anything, and the gate in Step 3 refuses it. |
-| } (the last line) | Closes the role resource that the previous block left open. | Without it Terraform cannot read the file. |
+| cat > /workspace/iac-2/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the repository folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the object, the actions and the limit is the one an AI cannot widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 2d. Check your rule and write plan.json
+#### 2d. Read the two versions the AI wrote
 
-You will now check the files, save a plan for all five objects, write it out as plan.json and test your rule against the spec.
+You will now read the two versions of the role rule that an AI wrote from a request like yours.
+
+- Each version is the end of the file access.tf, the part that says what the role allows.
+- Compare each one with your request, line by line.
+- Look for these as you read: a kind of object you did not name (resources), an action you did not name (verbs), a star, and anything that reaches further than this namespace.
+- Only one version allows exactly what your request says.
+
+```bash
+cat /workspace/iac-2/ai-versions/version-a.tf
+echo "----------"
+cat /workspace/iac-2/ai-versions/version-b.tf
+```
+
+**Expected output:**
+
+```
+Example only. Two short rule blocks print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.tf | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.tf | Prints the second version. | Both versions are valid Terraform. The difference is in what they allow, so a formatting check will not tell them apart. |
+
+#### 2e. Pick the version that matches your request
+
+You will now add the version you picked to access.tf.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command adds that version to the end of access.tf and shows the last lines.
+- If you want to change your pick, run the earlier block that saved the binding and the start of the role to start the file over, then run this one again.
+
+```bash
+cd /workspace/iac-2/iac-baseline
+VERSION=a
+cat /workspace/iac-2/ai-versions/version-$VERSION.tf >> access.tf
+tail -n 8 access.tf
+```
+
+**Expected output:**
+
+```
+Example only. The last eight lines of access.tf print: a rule block and the closing brace.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../version-$VERSION.tf >> access.tf | Adds the chosen version to the end of access.tf. >> adds to a file and > replaces it. | The chosen version completes the role that the earlier block started. |
+| tail -n 8 access.tf | Prints the last eight lines of the file. | You read back what you deployed into the file. |
+
+#### 2f. Check your pick and write plan.json
+
+You will now check the files, save a plan for all five objects, write it out as plan.json and test your pick against the request.
 
 - Nothing is sent to the cluster.
+- The last line prints true when the role allows get and list on pods and nothing else, and false when it allows more.
+- The wider version passes every other check in this module, including the gate in Step 3, because it is valid and has no star: only your request tells you it is wider than asked.
+- If the last line prints false, you took the wider version: run the block that saved the binding and the start of the role, pick the other version, and run this block again.
 - If validate or plan fails right after the paste, a file may be empty (a heredoc pasted twice): look for EMPTY above and write it again.
-- If validate prints an error, read the line number it gives, start access.tf over with the first block of this step and the rule again, and run this block again.
 
 ```bash
 cd /workspace/iac-2/iac-baseline
@@ -486,46 +532,21 @@ true
 | terraform plan -out good.tfplan | Saves a plan for the whole folder, now five objects. | This file is the one you will apply in Step 4, after review. The name says it is the good one. |
 | terraform show -json good.tfplan > plan.json | Writes the saved plan as JSON into the file plan.json. | The gate reads this file, and so does the gate task in the cluster, which has no Terraform. |
 | jq -r ... plan.json | Lists the action, type and name of each change. | Five creates and nothing else is what a first plan of this baseline should show. |
-| select(.type == "kubernetes_role_v1") \| .change.after.rule \| length == 1 and (...) | Picks the role from the plan and tests your rule against the spec: exactly one rule, the core group, pods only, and the verbs get and list (in any order). Prints true or false. | The plan shows what the cluster would get, so this tests your work as it would arrive. false means a blank is wrong: read the rule again against the spec. |
+| select(.type == "kubernetes_role_v1") \| .change.after.rule \| length == 1 and (...) | Picks the role from the plan and tests it against your request: exactly one rule, the core group, pods only, and the verbs get and list (in any order). Prints true or false. | The plan shows what the cluster would get, so this tests your pick as it would arrive. false means the version you took allows more than you asked: pick the other one. |
 
-![Output from a real lab run: Check your rule and write plan.json](img/IAC-2-shot-2d.png)
-
-#### 2e. Only after you tried: compare with the reference answer
-
-You will now compare your access.tf with the reference answer.
-
-- Do not run this block until you have tried to write the rule yourself and the check printed true, or you are stuck after about ten minutes.
-- The start state put a finished access.tf in /workspace/iac-2/answers, and the block compares that file with yours.
-- Differences in spacing or in the order of get and list are fine.
-- A line that differs in a value is not fine.
-
-```bash
-diff /workspace/iac-2/answers/access.answer.tf /workspace/iac-2/iac-baseline/access.tf && echo "your access.tf matches the reference"
-```
-
-**Expected output:**
-
-```
-Example only. If your file matches, only the message prints. If not, diff prints the differing lines: a line starting with < is the reference and a line starting with > is yours.
-your access.tf matches the reference
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| diff REFERENCE YOURS | Compares two files line by line and prints the lines that differ. It prints nothing and succeeds when they are the same. | Shows exactly which line of your rule differs from the known answer. |
-| && echo ... | Prints the message only when diff found no differences. | No message means a difference: read the diff lines, fix your rule, and run the check block again. |
+![Output from a real lab run: Check your pick and write plan.json](img/IAC-2-shot-2f.png)
 
 > **TIP:** Read the plan before you move on. The most useful habit in this module is to look at what a plan would do before anything else touches it.
 
-> **YOUR TURN:** Run the first two blocks to make network.tf and the start of access.tf, write your rule with the third block, then run the fourth block to check it. Open the last block only after you have tried.
+> **YOUR TURN:** Run the first two blocks to make network.tf and the start of access.tf, write your request, read the two versions, pick one, then run the last block to check your pick.
 
-> **CHECKPOINT:** The plan shows 5 to add, the list shows five creates, and the last line prints true: your rule allows get and list on pods and nothing else.
+> **CHECKPOINT:** The plan shows 5 to add, the list shows five creates, and the last line prints true: your pick allows get and list on pods and nothing else.
 
-> **TAKEAWAY:** The jq check on the role proves the plan would apply get and list on pods and nothing else.
+> **TAKEAWAY:** The jq check on the role proves the plan would apply get and list on pods and nothing else, as your request said.
 
 **How this meets the control**
 
-- **CM-6:** The network policy, the binding and your own role rule put the settings in files, with only get and list on pods. The plan of five objects shows those settings before anything is applied.
+- **CM-6:** The network policy, the binding and the role version you picked put the settings in files, with only get and list on pods. The plan of five objects shows those settings before anything is applied.
 
 ### Step 3. Save the plan gate and run it on the good plan (CM-3 Configuration Change Control)
 
@@ -1129,6 +1150,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of the role rule that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked. |
 | Annotation | A note attached to a cluster object that tools can read. Unlike a label, it is not used to pick objects. |
 | Ansible | A tool that changes systems by running a playbook, a list of tasks. |
 | API | A set of web addresses that a program calls to do what a person would do in a web page. Here the Gitea API protects the branch and opens pull requests. |
@@ -1155,6 +1177,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | FedRAMP | The US program that sets security requirements for cloud services used by the federal government. |
 | Git | A tool that records the history of a folder of files. |
 | Gitea | A git server that runs inside the lab. It holds the repository you push to and the rules for its branches. |
+| grep | A command that prints only the lines that match a pattern. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. With >> in place of >, the text is added to the end of an existing file. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |
 | Image | A packaged copy of a program and everything it needs to run. A container starts from an image. |
@@ -1179,7 +1202,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Provider | A plugin that teaches Terraform how to talk to one kind of system. Here the Kubernetes provider talks to your cluster. |
 | Pull request | A proposed change that others review before it joins a branch. |
 | Python | A programming language. The plan gate is a short Python script that needs nothing added to the lab shell. |
-| Reference answer | A finished file that the start state placed for you. You compare your work with it only after you tried. |
 | Registry | A server that stores container images. |
 | Repository | A folder of files whose history git records, kept on a server such as Gitea. |
 | Resource | One object that Terraform manages, such as a namespace or a role. Each resource block in a file describes one. |
@@ -1190,7 +1212,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Rule | A written condition that a tool checks. |
 | Saved plan | A plan written to a file with -out. Applying that file makes exactly those changes and nothing else. |
 | Script | A text file of commands or code that the computer runs from top to bottom. |
-| Secret | A cluster object that holds a sensitive value such as a password or token, kept apart from ordinary settings. |
 | sed | A command that edits text as it passes through, often to replace one string with another. |
 | Selector | A rule that picks objects by their labels. |
 | Service account | An identity that a program (not a person) uses to talk to the cluster. |

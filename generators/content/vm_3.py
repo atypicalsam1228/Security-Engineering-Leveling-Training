@@ -43,20 +43,6 @@ def rank(findings):
     return sorted(findings, key=sort_key)
 '''
 
-SORTKEY_PY = r'''"""The sort rule for findings."""
-
-SEVERITY_ORDER = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
-
-
-def sort_key(item):
-    return (
-        -SEVERITY_ORDER.get(item["severity"], 0),
-        item["score"],
-        item["fix"],
-        item["id"],
-    )
-'''
-
 DEADLINES_PY = r'''"""Due dates and tracking-item titles."""
 import datetime
 
@@ -215,27 +201,33 @@ MODULE = {
             "caption": "This is the lab (test) setup: Trivy scans the repository and writes a report, your script ranks the findings and opens one tracking item for each in Gitea, and a review gate checks the script before it runs. After the developers' fix lands on a branch, a new scan closes the items whose findings are gone. In production the review gate runs in a pipeline on every change and the items live in the team's own tracker. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "rankdir": "TB",
+            "columns": [["trivy", "report", "rank", "script", "gate"], ["repo", "branch", "issues"]],
+            "fixed_layout": True,
+            "font_scale": 1.9,
+            "ranksep": 0.5,
+            "nodesep": 0.25,
+            "max_height_in": 4.8,
             "step_notes": {
                 1: "Trivy in lab shell scans a copy of the main branch of the vm-app repository, cloned from Gitea, and writes a JSON report into your folder in lab shell.",
-                2: "You write the ranking code in your folder in lab shell. It reads the report and puts the findings in order.",
+                2: "You save the ranking code in your folder in lab shell. You state the sort rule in plain words and pick the one of two AI-written versions that follows it. The code reads the report and puts the findings in order.",
                 3: "You write the Gitea code in your folder in lab shell. In the next step it joins the ranking code to Gitea through the triage script.",
                 4: "The review gate in lab shell checks the triage script. When it passes, the script sends one tracking item per finding to the repository vm-app on Gitea.",
                 5: "Trivy scans a copy of the deps-updated branch, cloned from Gitea, and the script closes the tracking items on Gitea whose findings are gone.",
             },
             "zones": [
                 {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
-                {"id": "gitea", "icon": "brands/gitea", "label": "Gitea (the git server in your cluster)", "kind": "boundary"},
+                {"id": "gitea", "icon": "brands/gitea", "label": "Gitea (the git server in your cluster)", "kind": "boundary", "labelloc": "b"},
             ],
             "key": {"brands/trivy": "Trivy scanner", "brands/json": "JSON report file", "brands/python": "Python script", "brands/git": "Git repository or branch", "brands/gitea": "Gitea git server"},
             "nodes": [
-                {"id": "trivy", "icon": "brands/trivy", "title": "Trivy scanner", "sub": "The trivy command, which scans a copy of a branch", "zone": "shell"},
+                {"id": "trivy", "icon": "brands/trivy", "title": "Trivy scanner", "sub": "The trivy command,\nwhich scans a copy of\na branch", "zone": "shell"},
                 {"id": "report", "icon": "brands/json", "title": "Scan report", "sub": "JSON file of findings", "zone": "shell"},
-                {"id": "rank", "icon": "brands/python", "title": "Ranking code", "sub": "Python files rank.py and deadlines.py", "zone": "shell", "s": 2},
-                {"id": "script", "icon": "brands/python", "title": "Triage script", "sub": "Python script triage.py, with gitea_api.py and gitea_items.py", "zone": "shell", "s": 3},
-                {"id": "gate", "icon": "brands/python", "title": "Review gate", "sub": "Supplied Python script review_gate.py, fails on bad work", "zone": "shell", "kind": "warn", "s": 4},
-                {"id": "repo", "icon": "brands/git", "title": "Repository vm-app", "sub": "Git repository on Gitea, branch main", "zone": "gitea"},
-                {"id": "branch", "icon": "brands/git", "title": "Branch deps-updated", "sub": "Git branch with the developers' fix", "zone": "gitea", "s": 5},
-                {"id": "issues", "icon": "brands/gitea", "title": "Tracking items", "sub": "One Gitea issue per finding, opened over the Gitea API", "zone": "gitea", "kind": "ok", "s": 4},
+                {"id": "rank", "icon": "brands/python", "title": "Ranking code", "sub": "Python files rank.py\nand deadlines.py", "zone": "shell", "s": 2},
+                {"id": "script", "icon": "brands/python", "title": "Triage script", "sub": "Python script\ntriage.py, with\ngitea_api.py and\ngitea_items.py", "zone": "shell", "s": 3},
+                {"id": "gate", "icon": "brands/python", "title": "Review gate", "sub": "Supplied Python script\nreview_gate.py, fails\non bad work", "zone": "shell", "kind": "warn", "s": 4},
+                {"id": "repo", "icon": "brands/git", "title": "Repository vm-app", "sub": "Git repository on\nGitea, branch main", "zone": "gitea"},
+                {"id": "branch", "icon": "brands/git", "title": "Branch deps-updated", "sub": "Git branch with the\ndevelopers' fix", "zone": "gitea", "s": 5},
+                {"id": "issues", "icon": "brands/gitea", "title": "Tracking items", "sub": "One Gitea issue per\nfinding, opened over\nthe Gitea API", "zone": "gitea", "kind": "ok", "s": 4},
             ],
             "edges": [
                 {"a": "trivy", "b": "repo", "label": "Scans a clone of", "s": 1},
@@ -305,7 +297,7 @@ MODULE = {
             "control": "RA-5 Vulnerability Monitoring and Scanning",
             "plain": "Analyze the scan results and remediate vulnerabilities within organization-defined response times, based on an assessment of risk.",
             "source": "NIST",
-            "tool": "The Python files rank.py and deadlines.py that you write. Explained in section 2.1.",
+            "tool": "The Python files rank.py and deadlines.py, with the sort rule you pick. Explained in section 2.1.",
             "covered": "Section 3, Steps 1 and 2: read and rank the findings. Section 3, Step 4: a due date is set from the severity. Section 4, Test 1: the due dates are checked.",
             "cite": [
                 {"file": NIST, "quote": "Analyze vulnerability scan reports and results from vulnerability monitoring"},
@@ -394,6 +386,7 @@ MODULE = {
         ("ConfigMap", "A small named record stored in the cluster."),
         ("oc", "The command-line tool for OpenShift. You type oc to ask the cluster questions."),
         ("jq", "A tool that picks one value out of JSON text."),
+        ("AI versions", "Two finished versions of the sort rule that the start state placed for you, as if an AI had written them from your request. Only one orders the findings exactly as you asked."),
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF."),
         ("Project", "A named section of the cluster that keeps workloads apart. OpenShift also calls it a namespace."),
         ("Function", "A named group of lines in a script that you can call by name."),
@@ -526,12 +519,12 @@ MODULE = {
                     "expect": heredoc_expect("rank.py", RANK_PY),
                     "label": 'Create rank.py',
                     "intro": 'You will now paste this block into lab shell to create the file rank.py in your folder, and the check in 2d runs it (this way of making a file is called a heredoc).',
-                    "look_for": ['rank calls sorted with sort_key, the rule you write in the next block but one, so the order of the findings comes from one small function.', 'The check for Results at the top of load_findings raises an error for a report with no Results, so an empty scan cannot pass for a clean one.', 'The found dictionary (a lookup table) uses the CVE ID and the package name together as its key, so a second copy of the same finding replaces the first.', 'from ranking_rule import sort_key loads the rule from the file you write yourself in the block after deadlines.py.'],
+                    "look_for": ['rank calls sorted with sort_key, the rule in ranking_rule.py, which you pick in the block after deadlines.py, so the order of the findings comes from one small function.', 'The check for Results at the top of load_findings raises an error for a report with no Results, so an empty scan cannot pass for a clean one.', 'The found dictionary (a lookup table) uses the CVE ID and the package name together as its key, so a second copy of the same finding replaces the first.', 'from ranking_rule import sort_key loads the rule from the file you pick in the block after deadlines.py.'],
                     "lines": [
                         ("wc -l rank.py", "Counts the lines of the file you just made.", "A quick check that the whole file arrived. The count should match the number in the expected output."),
                         ("cd /workspace/vm-3", "Moves into the working folder of this module.", "The file must land next to the other files, whatever folder you were in before."),
                         ("cat > rank.py <<'EOF' ... EOF", "Writes every line between the two marker lines into the file rank.py. The quotes around EOF keep each dollar sign and backslash exactly as typed.", "Lab shell has no editor, so a block like this is how a file is made. Running it twice just writes the same file again."),
-                        ("from ranking_rule import sort_key", "Loads the sort rule from ranking_rule.py, the file you write in this step.", "The ranking rule is the part you write yourself, so it lives in its own small file."),
+                        ("from ranking_rule import sort_key", "Loads the sort rule from ranking_rule.py, the file you pick in this step.", "The ranking rule is the part you say in words and then choose, so it lives in its own small file."),
                         ("if not report.get(\"Results\")", "Refuses a report that analyzed nothing, with a clear message.", "An empty scan must never look clean, and later it keeps close mode from closing every item."),
                         ("found[(id, package)] = {...}", "Keeps one record per (CVE ID, package). A second copy with the same key replaces the first, which removes duplicates.", "Keeping one record per finding is what makes one tracking item per finding possible."),
                         ("max(scores, default=0.0)", "Takes the highest CVSS score any source gave. A finding with no score counts as 0.0.", "The score is the second sort key, so every finding needs a number."),
@@ -555,33 +548,53 @@ MODULE = {
                     ],
                 },
                 {
-                    "lang": "bash",
-                    "code": heredoc("ranking_rule.py", SORTKEY_PY),
-                    "expect": heredoc_expect("ranking_rule.py", SORTKEY_PY),
-                    "label": 'Your turn: write the sort rule',
-                    "intro": 'You will now write ranking_rule.py, the sort rule, with two gaps on purpose: the score and the fix test are the wrong way round. Run the block once so the file exists. Fix the two lines yourself from the note below this block by running the same command again with your own lines.',
-                    "look_for": ['The first line of the list is already right: the minus sign makes a high severity number sort first.', 'Python sorts a list of values one item at a time, so the second item only matters when the first two findings tie on the first.'],
+                    "code": "cat > /workspace/vm-3/intent.txt <<'EOF'\n<type your request here>\nEOF\ntest -s /workspace/vm-3/intent.txt && ! grep -q '<type' /workspace/vm-3/intent.txt && echo ok || echo NOT-YET",
+                    "label": "Your turn: say how findings must be ranked",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Say what the findings are ordered by, which goes first at each level, and what decides between two findings that tie. The rule in section 2.1 is what the check at the end of this step tests, so say that rule in your own words. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("cat > ranking_rule.py <<'EOF' ... EOF", "Writes the starter into the file. Running the command again with different lines replaces the file.", "This is how you edit without an editor: write the whole file again."),
-                        ("-SEVERITY_ORDER.get(item[\"severity\"], 0)", "Turns the severity word into a number and negates it, so Critical sorts first. This part is already right.", "Sorting goes from small to large, so a minus sign puts the largest first."),
-                        ("item[\"score\"]", "The first gap. As written, the lowest score sorts first.", "Within one severity the rule wants the highest score first."),
-                        ("item[\"fix\"]", "The second gap. As written, a finding with no fix (an empty text) sorts before one with a fix.", "The rule wants a finding that can be fixed now ahead of one that cannot."),
+                        ("cat > /workspace/vm-3/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the code files of this module.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the order at every level is one an AI cannot quietly change."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": "cat /workspace/vm-3/ai-versions/version-a.py\necho \"----------\"\ncat /workspace/vm-3/ai-versions/version-b.py",
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of ranking_rule.py that an AI wrote from a request like yours. Compare each one with your request, line by line, at each level of the order. Only one version puts every level the way your request says.",
+                    "look_for": ['sort_key returns a list of values, and Python compares them one at a time, so the first value matters most and the next one only breaks a tie.', 'A minus sign in front of a number puts the largest first, because sorting goes from small to large.', 'Look at the third value in each version. One of them is not item["fix"] and one is item["fix"] alone. An empty fix text sorts before any version number, so ask yourself which finding that puts first.'],
+                    "expect": "Example only. Two short pieces of code print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python. The difference is in the order they produce, so a code editor will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": "cd /workspace/vm-3\nVERSION=a\ncat /workspace/vm-3/ai-versions/version-$VERSION.py > ranking_rule.py\ncat ranking_rule.py",
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now put the version you picked in place as ranking_rule.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces ranking_rule.py with that version and prints it. If you want to change your pick, set the other letter and run this block again.",
+                    "expect": "Example only. The sort rule prints: SEVERITY_ORDER and the function sort_key with four values.",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.py > ranking_rule.py", "Replaces ranking_rule.py with the chosen version. > starts the file new and >> adds to a file.", "The chosen version becomes the code that the rest of the module uses."),
+                        ("cat ranking_rule.py", "Prints the file.", "You read back what you put in place."),
                     ],
                 },
                 {
                     "code": (
                         "cd /workspace/vm-3 && python3 -c 'import rank; ids = [f[\"id\"][-4:] for f in rank.rank(rank.load_findings(\"fixture-findings.json\"))]; print(ids == [\"1001\", \"1006\", \"1003\", \"1002\", \"1005\", \"1008\", \"1004\", \"1007\"], ids)'"
                     ),
-                    "label": 'Check your sort rule on the supplied fixture',
-                    "intro": 'You will now rank the supplied fixture with your rule. The command prints True when the whole order is right, then the order it produced. Until you fix the two gaps it prints False.',
+                    "label": "Check your pick on the supplied fixture",
+                    "intro": "You will now rank the supplied fixture with the version you picked. The command prints True when the whole order matches the rule in section 2.1, then the order it produced. It prints False when your pick orders something differently from the request. The other version is valid code and passes every other check in this module, so only this check tells them apart. If it prints False, set VERSION to the other letter in the previous block and run both blocks again.",
                     "expect": "Example only.\nTrue ['1001', '1006', '1003', '1002', '1005', '1008', '1004', '1007']",
                     "lines": [
-                        ("python3 -c '...'", "Runs one line of Python. It loads the supplied fixture, ranks it with your rule and prints True if the order matches the rule in section 2.1.", "A check that proves your rule before the gate in Step 4 runs it again on the full script."),
+                        ("python3 -c '...'", "Runs one line of Python. It loads the supplied fixture, ranks it with your pick and prints True if the order matches the rule in section 2.1.", "A check that proves your pick before the gate in Step 4 runs it again on the full script."),
                     ],
                 },
             ],
-            "note": "Your sort_key must rank by severity, then the highest score first, then a finding with a fix before one without, then the CVE ID. Use the first line of the list as your pattern. Reference, only after you have tried: the second line is -item[\"score\"] and the third is not item[\"fix\"], which is False when a fix exists, and False sorts before True.",
-            "action": "Paste the two blocks, write ranking_rule.py yourself, then run the check.",
+            "note": "The rule in section 2.1 is: severity first, then the highest score first, then a finding that has a fix before one that has none, then the CVE ID. If your sentences left one of these out, the version you picked is checked against the rule anyway.",
+            "action": "Paste the two blocks, write your request, read the two versions, pick one, then run the check.",
             "checkpoint": "The check prints True, and the order it lists starts 1001, 1006 (both Critical).",
         },
         {
@@ -868,7 +881,7 @@ MODULE = {
 
 MODULE["portability"] = {
     "bullets": [
-        "The ranking and deadline code you write is plain Python, and trivy fs, git and the Gitea issue calls use standard tools, so they run anywhere Trivy and a Gitea server are reachable.",
+        "The ranking and deadline code is plain Python, and trivy fs, git and the Gitea issue calls use standard tools, so they run anywhere Trivy and a Gitea server are reachable.",
         "Change these lab values first: GITEA_URL, GITEA_USER and GITEA_TOKEN, the repository vm-app and its branches main and deps-updated, and the namespace security-tools.",
         "The tracking calls are the Gitea issues API. Another tracker (GitHub, GitLab, Jira) has its own API, so the create, edit and list calls in the Gitea code must be rewritten for it.",
         "The due dates (15, 30 and 90 days) are the lab's table. Put your own response times in deadlines.py.",

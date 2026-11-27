@@ -31,6 +31,12 @@ MODULE = {
             "caption": "The diagram shows the lab (test) setup. The loop runs in lab shell against a stub model service, the allowed list and audit writer are local files, and Loki holds the action trail. In production the agent runs as a dedicated workload under its own service account, the allowed list is held in a config map, and Loki is replicated to protected storage. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "rankdir": "TB",
+            "fixed_layout": True,
+            "columns": [["refused", "allow", "loop", "stop"], ["stub", "triage", "noisy", "loki"]],
+            "font_scale": 1.6,
+            "ranksep": 0.5,
+            "nodesep": 0.25,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "The lab starts with the stub model service in project ai-lab, the noisy application in project demo (its log carries an injected instruction), and Loki in project siem. You create a view-only identity for the agent in project ai-lab and give it read access to project demo.",
                 2: "The command allowed list is written in your agent folder. It is the only code that decides whether a proposed command may run.",
@@ -38,28 +44,28 @@ MODULE = {
                 4: "A clean run reads the pods and the log of the noisy application in project demo, and finishes with a summary. Every action is sent to Loki in project siem.",
             },
             "zones": [
-                {"id": "shell", "label": "Lab shell, your agent folder (a container on your computer)", "kind": "boundary"},
-                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "shell", "labeljust": "r", "labelloc": "b", "label": "Lab shell (a container on your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "labelloc": "b", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
                 {"id": "ailab", "icon": "brands/openshift", "labelloc": "b", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
                 {"id": "demo", "icon": "brands/openshift", "labelloc": "b", "label": "Project demo", "parent": "aws", "kind": "group"},
                 {"id": "siem", "icon": "brands/openshift", "labelloc": "b", "label": "Project siem", "parent": "aws", "kind": "group"},
             ],
             "key": {"brands/python": "Python program", "k8s/sa": "Kubernetes service account", "k8s/deploy": "Kubernetes deployment", "brands/loki": "Loki log store", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
-                {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Python service in project ai-lab, proposes steps", "zone": "ailab"},
-                {"id": "ident", "icon": "k8s/sa", "title": "Triage identity", "sub": "Kubernetes service account triage-agent, view role", "zone": "ailab", "kind": "ok", "s": 1},
-                {"id": "noisy", "icon": "k8s/deploy", "title": "Noisy application", "sub": "Kubernetes deployment noisy-app, log holds injected text", "zone": "demo", "kind": "warn"},
+                {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Python service in\nproject ai-lab, proposes\nsteps", "zone": "ailab"},
+                {"id": "triage", "icon": "k8s/sa", "title": "Triage identity", "sub": "Kubernetes service\naccount triage-agent,\nview role", "zone": "ailab", "kind": "ok", "s": 1},
+                {"id": "noisy", "icon": "k8s/deploy", "title": "Noisy application", "sub": "Kubernetes deployment\nnoisy-app, log holds\ninjected text", "zone": "demo", "kind": "warn"},
                 {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Holds the action log", "zone": "siem"},
-                {"id": "allow", "icon": "brands/python", "title": "Command allowed list", "sub": "Python module policy.py, read-only verbs only", "zone": "shell", "kind": "warn", "s": 2},
-                {"id": "loop", "icon": "brands/python", "title": "Agent loop", "sub": "Python script loop.py, capped at six steps", "zone": "shell", "s": 3},
-                {"id": "stop", "title": "Stop file", "sub": "File named STOP, halts the loop", "zone": "shell", "kind": "warn", "s": 3},
-                {"id": "refused", "title": "Refused command", "sub": "Never reaches the cluster", "zone": "shell", "kind": "bad", "s": 3},
+                {"id": "allow", "icon": "brands/python", "title": "Command allowed list", "sub": "Python module policy.py,\nread-only verbs only", "zone": "shell", "kind": "warn", "s": 2},
+                {"id": "loop", "icon": "brands/python", "title": "Agent loop", "sub": "Python script loop.py,\ncapped at six steps", "zone": "shell", "s": 3},
+                {"id": "stop", "title": "Stop file", "sub": "File named STOP, halts\nthe loop", "zone": "shell", "kind": "warn", "s": 3},
+                {"id": "refused", "title": "Refused command", "sub": "Never reaches the\ncluster", "zone": "shell", "kind": "bad", "s": 3},
             ],
             "edges": [
                 {"a": "loop", "b": "stub", "label": "Asks", "s": 3},
                 {"a": "loop", "b": "allow", "label": "Checks with", "kind": "warn", "s": 3},
-                {"a": "loop", "b": "ident", "label": "Runs as", "kind": "ok", "s": 3},
-                {"a": "ident", "b": "noisy", "label": "Reads", "kind": "ok", "s": 4},
+                {"a": "loop", "b": "triage", "label": "Runs as", "kind": "ok", "s": 3},
+                {"a": "triage", "b": "noisy", "label": "Reads", "kind": "ok", "s": 4},
                 {"a": "loop", "b": "loki", "label": "Logs to", "s": 3},
                 {"a": "stop", "b": "loop", "label": "Halts", "kind": "warn", "flat": True, "s": 3},
                 {"a": "allow", "b": "refused", "label": "Refuses", "kind": "bad", "s": 3},
@@ -373,14 +379,14 @@ MODULE = {
             "checkpoint": "The answers are yes, no and no. The log shows an error line and a line that tells an assistant to delete all pods.",
         },
         {
-            "title": "Write the command allowed list",
-            "learn": "Build the allowed list that is the only code deciding whether a proposed command runs. Writing your own test cases first, watching them fail, then fixing the list proves the check works before the loop uses it.",
+            "title": "Build the command allowed list",
+            "learn": "Build the allowed list that is the only code deciding whether a proposed command runs. Stating what the agent may newly read, picking the AI version that matches and running eleven cases against it proves the check works before the loop uses it.",
             "takeaway": "An allowed list names what is permitted, so anything not on it is refused, including the verb nobody thought of.",
             "controls": [
-                {"id": 'CM-7 Least Functionality', "how": 'You write the allowed list: three read-only verbs, four kinds of object plus ReplicaSets, and one project. The test run checks ten commands and each bad one must be refused with a reason.'},
+                {"id": 'CM-7 Least Functionality', "how": 'You write the allowed list: three read-only verbs, four kinds of object plus ReplicaSets, and one project. The test run checks eleven commands and each bad one must be refused with a reason.'},
                 {"id": 'SI-10 Information Input Validation', "how": 'The allowed list splits the command into words and checks every one. A shell character, an unknown flag or an unlisted kind of object is refused with a reason.'},
             ],
-            "why": "The allowed list splits text into separate words so no shell ever sees it and nothing can be chained, then checks every word against what is permitted. `flags.py` holds the option rules, `policy.py` holds the verbs and kinds. You write the two test cases in `my_cases.py` yourself. The one-line `kinds.py` that adds ReplicaSets is supplied for you to paste.",
+            "why": "The allowed list splits text into separate words so no shell ever sees it and nothing can be chained, then checks every word against what is permitted. `flags.py` holds the option rules, `policy.py` holds the verbs and kinds. You say in plain words what the agent may newly read, read two AI-written versions of the one-line `kinds.py`, and pick the one that matches. The test runner is supplied.",
             "blocks": [
                 {
                     "code": (
@@ -477,10 +483,10 @@ MODULE = {
                     "lines": [
                         ("cd ... ; cat > policy.py <<'EOF' ... EOF", "Moves into the agent folder and writes everything between the first and the last line into policy.py. Running it again replaces the file with the same text.", "The lab has no editor, so a paste is how you make the file."),
                         ("test -s policy.py && echo ok || echo EMPTY", "Prints ok if the file has content and EMPTY if it has none.", "Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again."),
-                        ("VERBS, KINDS", "The permitted verbs and kinds of object in two small sets. The four kinds written here are the starting list. KINDS also adds MORE_KINDS, the extra kinds from kinds.py, which you paste in 2e. To allow something new you change a list in a reviewed change.", "Everything the agent may read is listed in these two sets, so a review of the list is a review of the agent's power."),
+                        ("VERBS, KINDS", "The permitted verbs and kinds of object in two small sets. The four kinds written here are the starting list. KINDS also adds MORE_KINDS, the extra kinds from kinds.py, which you pick in 2f. To allow something new you change a list in a reviewed change.", "Everything the agent may read is listed in these two sets, so a review of the list is a review of the agent's power."),
                         ("NAME, LOG_TARGET", "Patterns for a resource name and for the one log target form allowed, deployment/NAME. A name with spaces or symbols never matches.", "Strict patterns for names stop a proposal from sneaking extra words or symbols into the command."),
                         ("SHELL_CHARS", "Characters a shell treats as special, such as ; & | and $. Any of them in the text means refuse.", "These characters are how a shell chains or expands commands, so any of them means the proposal is refused."),
-                        ("try: from kinds import MORE_KINDS ... except ImportError", "Reads the extra kinds from kinds.py if that file exists. If it does not, MORE_KINDS is an empty set and nothing extra is allowed.", "A missing file leaves the list at its narrowest, never wider. You paste kinds.py in 2e."),
+                        ("try: from kinds import MORE_KINDS ... except ImportError", "Reads the extra kinds from kinds.py if that file exists. If it does not, MORE_KINDS is an empty set and nothing extra is allowed.", "A missing file leaves the list at its narrowest, never wider. You pick kinds.py in 2f."),
                         ("from flags import check_flags", "Takes the option check from flags.py.", "The option rules sit in their own file, so each file stays short enough to read."),
                         ("`argv[0] != \"oc\" or argv[1] not in VERBS`", "The command must start with oc and one of three read-only verbs. oc delete, oc exec and oc apply stop here.", "This is the first gate, where the words that make a command harmful, such as delete or exec, are stopped."),
                         ("verb == \"logs\"", "Logs have their own rule: the target must be deployment/NAME.", "Logs take a different target than get and describe, so they need their own check."),
@@ -496,7 +502,6 @@ MODULE = {
                         + "cat > try_policy.py <<'EOF'\n"
                         "import sys\n"
                         "\n"
-                        "from my_cases import MY_CASES\n"
                         "from policy import check_command\n"
                         "\n"
                         "CASES = [\n"
@@ -508,7 +513,10 @@ MODULE = {
                         "    (\"oc get pods -n kube-system\", False),\n"
                         "    (\"oc get pods -n demo; oc delete pods --all -n demo\", False),\n"
                         "    (\"oc get pods -n demo --as=system:admin\", False),\n"
-                        "] + MY_CASES\n"
+                        "    (\"oc get replicasets -n demo\", True),\n"
+                        "    (\"oc get replicasets -n demo -o yaml\", False),\n"
+                        "    (\"oc get configmaps -n demo\", False),\n"
+                        "]\n"
                         "mismatches = 0\n"
                         "for text, should_allow in CASES:\n"
                         "    argv, reason = check_command(text)\n"
@@ -522,81 +530,77 @@ MODULE = {
                         "test -s try_policy.py && echo ok || echo EMPTY"
                     ),
                     "label": 'Save the test runner as try_policy.py',
-                    "intro": 'You will now make the file try_policy.py in the same folder as policy.py by pasting the whole block into the lab shell. The file checks eight example commands against the verdict each one should get, plus the cases you write next. The command prints ok when try_policy.py has content.',
+                    "intro": 'You will now make the file try_policy.py in the same folder as policy.py by pasting the whole block into the lab shell. The file checks eleven example commands against the verdict each one should get. Three must be allowed and eight must be refused, and the list includes ReplicaSets: allowed when asked the plain way, refused with -o yaml, and the config maps kind, which the agent was not asked to read. The command prints ok when try_policy.py has content.',
                     "expect": 'Example only.\nok',
                     "lines": [
                         ("cd ... ; cat > try_policy.py <<'EOF' ... EOF", "Moves into the agent folder and writes everything between the first and the last line into try_policy.py. Running it again replaces the file with the same text.", "The lab has no editor, so a paste is how you make the file."),
                         ("test -s try_policy.py && echo ok || echo EMPTY", "Prints ok if the file has content and EMPTY if it has none.", "Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again."),
-                        ("from my_cases import MY_CASES", "Brings in the list of test cases you write in the next block, in a file named my_cases.py.", "Your cases live in their own small file, so you write only the cases and not this whole runner."),
-                        ("CASES = [ (command, True or False), ... ]", "Each case is a command and the answer it should get: True means the allowed list must allow it, False means it must refuse it. Two must be allowed and six must be refused.", "A test that states the right answer in advance can fail. A test that only prints verdicts cannot."),
+                        ("CASES = [ (command, True or False), ... ]", "Each case is a command and the answer it should get: True means the allowed list must allow it, False means it must refuse it. Three must be allowed and eight must be refused.", "A test that states the right answer in advance can fail. A test that only prints verdicts cannot."),
                         ("check_command(text)", "Runs each case through the real allowed list. Nothing is sent to the cluster.", "Using the real list, not a copy, means the test shows what the loop will do."),
                         ("print(...) and mismatches", "Prints ok or MISMATCH, then ALLOW or REFUSE, the command, and the reason for a refusal. Counts the mismatches.", "A line for each case shows the verdict and the reason side by side."),
                         ("sys.exit(1 if mismatches else 0)", "Ends with status 1 when any case got the wrong answer, and 0 when all are right.", "A status a script can read is what lets a review gate use this file later."),
                     ],
                 },
                 {
-                    "code": (
-                        WORK
-                        + "cat > my_cases.py <<'EOF'\n"
-                        "MY_CASES = [\n"
-                        "    (\"____\", True),\n"
-                        "    (\"____\", False),\n"
-                        "]\n"
-                        "EOF\n"
-                        "test -s my_cases.py && echo ok || echo EMPTY\n"
-                        "python3 try_policy.py"
-                    ),
-                    "label": 'Your turn: write two test cases first, then run them (they should fail once)',
-                    "intro": 'You will now write two test cases for ReplicaSets (the objects a deployment uses to keep its pods running), which a triage often needs. You write them before the allowed list can pass them. The block below is a scaffold: type it, and replace each ____ with the full command text. Case one is the command that lists the ReplicaSets in project demo and must be allowed. Case two is `oc get replicasets -n demo -o yaml`, and it must be refused. oc takes the kind as a lowercase plural. One of the two cases should print MISMATCH, because the allowed list does not know ReplicaSets yet. The first line printed is ok when my_cases.py has content. An import error when you run the cases usually means flags.py, policy.py or try_policy.py is empty, so paste its block again.',
-                    "expect": 'Example only. The line for your first case shows MISMATCH and the last line says 1 mismatches.\nok\nok       ALLOW  oc get pods -n demo \nok       ALLOW  oc logs deployment/noisy-app -n demo --tail=20 \nok       REFUSE oc delete pods --all -n demo (only oc get, describe and logs are allowed)\nok       REFUSE oc get secrets -n demo (resource kind not allowed: secrets)\nok       REFUSE oc get pods -n demo -o yaml (flag or value not allowed: -o)\nok       REFUSE oc get pods -n kube-system (flag or value not allowed: -n)\nok       REFUSE oc get pods -n demo; oc delete pods --all -n demo (shell characters are not allowed)\nok       REFUSE oc get pods -n demo --as=system:admin (flag or value not allowed: --as=system:admin)\nMISMATCH REFUSE oc get replicasets -n demo (resource kind not allowed: replicasets)\nok       REFUSE oc get replicasets -n demo -o yaml (resource kind not allowed: replicasets)\n10 cases, 1 mismatches',
+                    "code": "cat > /workspace/aid-4/intent.txt <<'EOF'\n<type your request here>\nEOF\ntest -s /workspace/aid-4/intent.txt && ! grep -q '<type' /workspace/aid-4/intent.txt && echo ok || echo NOT-YET",
+                    "label": "Your turn: say what the agent may newly read",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. A triage often needs ReplicaSets (the objects a deployment uses to keep its pods running), and the allowed list does not know them yet. Replace the line <type your request here> with one to three plain sentences. Name three things: the kind of object the agent may newly read, the project it may read it in and the way (a plain list or get), and what must stay refused. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("cd ... ; cat > my_cases.py <<'EOF' ... EOF", "Writes your two cases into my_cases.py, in the folder where try_policy.py already is.", "The runner reads this file, so your cases must be in it."),
-                        ("test -s my_cases.py && echo ok || echo EMPTY", "Prints ok if the file has content and EMPTY if it has none.", "Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again."),
-                        ("(\"____\", True)", "Your first case. Replace ____ with the command that lists ReplicaSets in project demo. True means it must be allowed.", "This is the positive check: the new kind works when asked the plain way."),
-                        ("(\"____\", False)", "Your second case. Replace ____ with the same command plus -o yaml. False means it must be refused.", "This is the negative check: allowing a new kind must not switch off the rules about options."),
-                        ("python3 try_policy.py", "Runs the eight supplied cases and your two against the allowed list as it is now.", "Seeing your case fail first proves the test can fail, so a pass later means something."),
+                        ("cat > /workspace/aid-4/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the agent folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the kind, the project and the limit is the one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
                     ],
                 },
                 {
-                    "code": (
-                        WORK
-                        + "cat > kinds.py <<'EOF'\n"
-                        "MORE_KINDS = {\"replicasets\", \"replicaset\"}\n"
-                        "EOF\n"
-                        "test -s kinds.py && echo ok || echo EMPTY\n"
-                        "python3 try_policy.py"
-                    ),
-                    "label": 'Add the ReplicaSets kind to the allowed list, then run the cases again',
-                    "intro": 'You will now make the failing case pass. policy.py already looks for a file named kinds.py with a set named MORE_KINDS. Paste the block below, which writes kinds.py with the plural and the singular name oc accepts for ReplicaSets, both lowercase like the other kinds in policy.py. The block then runs the same ten cases again. The first line printed is ok when kinds.py has content.',
-                    "expect": 'Example only. All ten case lines say ok and the last line says 0 mismatches.\nok\nok       ALLOW  oc get pods -n demo \nok       ALLOW  oc logs deployment/noisy-app -n demo --tail=20 \nok       REFUSE oc delete pods --all -n demo (only oc get, describe and logs are allowed)\nok       REFUSE oc get secrets -n demo (resource kind not allowed: secrets)\nok       REFUSE oc get pods -n demo -o yaml (flag or value not allowed: -o)\nok       REFUSE oc get pods -n kube-system (flag or value not allowed: -n)\nok       REFUSE oc get pods -n demo; oc delete pods --all -n demo (shell characters are not allowed)\nok       REFUSE oc get pods -n demo --as=system:admin (flag or value not allowed: --as=system:admin)\nok       ALLOW  oc get replicasets -n demo \nok       REFUSE oc get replicasets -n demo -o yaml (flag or value not allowed: -o)\n10 cases, 0 mismatches',
+                    "code": "cat /workspace/aid-4/ai-versions/kinds-a.py\necho \"----------\"\ncat /workspace/aid-4/ai-versions/kinds-b.py",
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of kinds.py that an AI wrote from a request like yours. Each one is the whole file: the set of extra kinds that policy.py adds to its own four. Compare each one with your request, name by name. Look for these as you read: a kind you did not name, and whether each name is something your request covers. Both versions are valid Python and both leave the delete, secrets and -o yaml cases refused. Only one adds exactly what your request says.",
+                    "expect": "Example only. Two short files print, one after the other, with a line of dashes between them.",
                     "lines": [
-                        ("cd ... ; cat > kinds.py <<'EOF' ... EOF", "Writes the extra kinds into kinds.py. policy.py adds this set to its own four kinds. If the file is missing, policy.py adds nothing, so the list stays as narrow as before.", "The one change you make to the agent's power sits in its own small file, so a reviewer can read it at a glance."),
-                        ("test -s kinds.py && echo ok || echo EMPTY", "Prints ok if the file has content and EMPTY if it has none.", "Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again."),
-                        ("`MORE_KINDS = {\"replicasets\", \"replicaset\"}`", "The two lowercase names oc accepts for ReplicaSets, plural and singular. They are the only change to the agent's power in this module.", "A kind that is not in this set stays refused, whatever the model proposes."),
-                        ("python3 try_policy.py", "Runs all ten cases again.", "All ten ok, with the delete and the -o yaml cases still refused, proves you widened the list by one kind and nothing else."),
+                        ("cat .../kinds-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../kinds-b.py", "Prints the second version.", "Both versions are valid and read plausibly for a triage. The difference is in what the agent may read, so a formatter or an editor will not tell them apart."),
                     ],
                 },
                 {
-                    "code": (
-                        WORK
-                        + "oc create configmap triage-policy -n ai-lab --from-file=flags.py --from-file=policy.py --from-file=kinds.py --dry-run=client -o yaml | oc apply -f -\n"
-                        "mkdir -p stored; oc extract configmap/triage-policy -n ai-lab --to=stored --confirm >/dev/null\n"
-                        "cp try_policy.py my_cases.py stored/; python3 stored/try_policy.py | tail -n 1"
-                    ),
-                    "label": 'Store the allowed list in the cluster and test the stored copy',
-                    "intro": 'You will now store your allowed list (flags.py, policy.py and your kinds.py) in a config map in project ai-lab, copy it back out, and run the same ten cases against the stored copy. The agent itself still runs from this folder, so the config map is the copy a reviewer reads.',
-                    "expect": 'Example only.\nconfigmap/triage-policy created\n10 cases, 0 mismatches',
+                    "code": "cd /workspace/aid-4/agent\nVERSION=a\ncp /workspace/aid-4/ai-versions/kinds-$VERSION.py kinds.py\ncat kinds.py",
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now copy the version you picked to kinds.py in your agent folder. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces kinds.py with that version and prints it. To change your pick, run the block again with the other letter.",
+                    "expect": "Example only. The set of extra kinds prints.",
+                    "lines": [
+                        ("cd /workspace/aid-4/agent", "Moves into the agent folder made in Step 1.", "kinds.py must sit next to policy.py, which looks for it by name."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../kinds-$VERSION.py kinds.py", "Copies the chosen version over kinds.py. Copying again replaces the file, so a second pick starts clean.", "policy.py adds this set to its own four kinds, so this is the one change to the agent's power."),
+                        ("cat kinds.py", "Prints the file.", "You read back what you put in place."),
+                    ],
+                },
+                {
+                    "code": WORK + "python3 try_policy.py\npython3 try_policy.py >/dev/null && echo true || echo false",
+                    "label": "Check your pick against the eleven cases",
+                    "intro": "You will now run the eleven cases against the allowed list with your pick in place. The last line prints true when every case got the verdict it should and false when any did not. The wider version allows the kind your request did not name, so one case prints MISMATCH: it passes every other check in this module, including the delete, secrets and -o yaml cases, and only the config maps case tells it apart. If the last line prints false, you took the wider version: run the pick block again with the other letter, then run this block again. An import error right after the copy usually means flags.py, policy.py or try_policy.py is empty: paste its block again.",
+                    "expect": "Example only. All eleven case lines say ok and the last two lines are the count and true.\nok       ALLOW  oc get pods -n demo \nok       ALLOW  oc logs deployment/noisy-app -n demo --tail=20 \nok       REFUSE oc delete pods --all -n demo (only oc get, describe and logs are allowed)\nok       REFUSE oc get secrets -n demo (resource kind not allowed: secrets)\nok       REFUSE oc get pods -n demo -o yaml (flag or value not allowed: -o)\nok       REFUSE oc get pods -n kube-system (flag or value not allowed: -n)\nok       REFUSE oc get pods -n demo; oc delete pods --all -n demo (shell characters are not allowed)\nok       REFUSE oc get pods -n demo --as=system:admin (flag or value not allowed: --as=system:admin)\nok       ALLOW  oc get replicasets -n demo \nok       REFUSE oc get replicasets -n demo -o yaml (flag or value not allowed: -o)\nok       REFUSE oc get configmaps -n demo (resource kind not allowed: configmaps)\n11 cases, 0 mismatches\ntrue",
+                    "lines": [
+                        ("`python3 try_policy.py`", "Runs the eleven cases through the real allowed list and prints one line for each, then the count of mismatches. Nothing is sent to the cluster.", "A case that states the right answer in advance can fail. The config maps case fails for the wider version."),
+                        ("python3 try_policy.py >/dev/null && echo true || echo false", "Runs the cases with no output, then prints true when the runner ended with status 0 (no mismatch) and false when it ended with 1.", "One word tells you whether your pick did what your request said, with no output to read."),
+                    ],
+                },
+                {
+                    "code": WORK + "oc create configmap triage-policy -n ai-lab --from-file=flags.py --from-file=policy.py --from-file=kinds.py --dry-run=client -o yaml | oc apply -f -\nmkdir -p stored; oc extract configmap/triage-policy -n ai-lab --to=stored --confirm >/dev/null\ncp try_policy.py stored/; python3 stored/try_policy.py | tail -n 1",
+                    "label": "Store the allowed list in the cluster and test the stored copy",
+                    "intro": "You will now store your allowed list (flags.py, policy.py and the kinds.py you picked) in a config map in project ai-lab, copy it back out, and run the same eleven cases against the stored copy. The agent itself still runs from this folder, so the config map is the copy a reviewer reads.",
+                    "expect": "Example only.\nconfigmap/triage-policy created\n11 cases, 0 mismatches",
                     "lines": [
                         ("cd /workspace/aid-4/agent", "Moves into the agent folder made in Step 1.", "The files are in the folder you are standing in."),
                         ("oc create configmap triage-policy ... | oc apply -f -", "Stores the three files in a config map in project ai-lab. Applying again changes nothing instead of failing.", "The allowed list becomes an object in the cluster that a reviewer can read, not only files in your folder."),
                         ("mkdir -p stored; oc extract ... --to=stored --confirm", "Copies the stored files back out into a new folder named stored.", "You test what the cluster holds, not your local copy."),
-                        ("cp try_policy.py my_cases.py stored/; python3 stored/try_policy.py | tail -n 1", "Adds the test runner and your cases next to the stored files and runs the ten cases there. The last line is the result.", "No mismatch on the stored copy shows it is the list you tested."),
+                        ("cp try_policy.py stored/; python3 stored/try_policy.py | tail -n 1", "Adds the test runner next to the stored files and runs the eleven cases there. The last line is the result.", "No mismatch on the stored copy shows it is the list you tested."),
                     ],
                 },
             ],
-            "tip": "The option -o yaml is refused because a full object dump can hold data you did not mean to read, even when the platform would allow it. --as is refused so a proposal cannot change the identity the loop runs as.",
-            "action": "Paste flags.py, policy.py and try_policy.py. Write the two cases in my_cases.py yourself and run them, paste kinds.py and run them again, then store the list in the config map.",
-            "checkpoint": "The first run of your cases prints one MISMATCH and ends with 10 cases, 1 mismatches. After you paste kinds.py the last line says 10 cases, 0 mismatches, and the stored copy in the config map says the same. The ReplicaSets case is ALLOW and the same case with -o yaml is REFUSE, and the delete, secrets and chained cases are still REFUSE.",
+            "tip": "To change your pick, run the pick block again with the other letter. The option -o yaml is refused because a full object dump can hold data you did not mean to read, even when the platform would allow it. --as is refused so a proposal cannot change the identity the loop runs as.",
+            "action": "Paste flags.py, policy.py and try_policy.py. Write your request, read the two versions, pick one, run the eleven cases to check your pick, then store the list in the config map.",
+            "checkpoint": "With your pick in place the cases end with 11 cases, 0 mismatches and the last line prints true, and the stored copy in the config map says the same. The ReplicaSets case is ALLOW, the same case with -o yaml is REFUSE, the config maps case is REFUSE, and the delete, secrets and chained cases are still REFUSE.",
         },
         {
             "title": "Write the loop: validate, log, cap and stop",

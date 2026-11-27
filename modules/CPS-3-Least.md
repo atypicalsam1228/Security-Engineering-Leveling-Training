@@ -14,7 +14,7 @@
 - Purpose: give each program only the permissions it needs and enforce that at the network and container level (AC-6, SC-7, CM-6).
 - You write a minimal RBAC role, check it with a review gate that exits with 1 on a wildcard or cluster-admin grant, and confirm before-and-after with oc auth can-i.
 - You apply a default-deny network policy and a hardened security context, and verify that a call is blocked and the gate now passes.
-- You write a scoped AWS IAM policy and test it by simulation: one read is allowed and all other actions are denied.
+- You say what a scoped AWS IAM policy must allow, pick the matching one of two AI-written versions, and test it by simulation: one read is allowed and all other actions are denied.
 
 - **Skill:** Measure what a service account can do, write a minimal role and pass it through a review gate, close the network with a default-deny policy, harden the container settings, and test a scoped cloud policy by simulation.
 - **Tools:** `oc auth can-i` and `oc policy who-can` measure cluster permissions. The review gate script refuses wildcards and cluster-admin grants. `oc` applies RBAC and NetworkPolicy. The AWS CLI simulates a cloud policy without creating anything.
@@ -598,12 +598,12 @@ gate: PASS
 - **SC-7:** The policy selects every pod and allows nothing, so traffic is denied by default. A call that worked before now needs a reviewed rule.
 - **CM-6:** The patch sets non-root, no privilege escalation, a read-only file system and no extra capabilities. The gate from Step 2 now passes on the live workload.
 
-### Step 5. Write a scoped cloud policy and test it by simulation (AC-6 Least Privilege)
+### Step 5. Say what the cloud policy must allow, pick an AI version and test it by simulation (AC-6 Least Privilege)
 
-**Learning point: A policy that names one action and one folder, tested by simulation, proves the scope is right without creating anything in the cloud account.**
+**Learning point: Saying what a policy must allow, then picking the AI version that matches and testing it by simulation, proves the scope is right without creating anything in the cloud account.**
 
 - A short cloud policy that names one action and one resource is a least-privilege policy.
-- Write the policy from a list of needs and test it with a simulation that changes nothing in the cloud account.
+- You say in plain sentences what the policy must allow, read two policies an AI wrote from that request, pick the one that matches, and test it with a simulation that changes nothing in the cloud account.
 
 What this step adds (thick lines and outlines are new):
 
@@ -611,62 +611,129 @@ What this step adds (thick lines and outlines are new):
 
 - A scoped cloud policy file in your lab shell is tested by simulation: one read is allowed and every other action is denied.
 
-#### 5a. Write the scoped cloud policy
+#### 5a. Your turn: say what the cloud policy must allow
 
-You will now write the file report-policy.json yourself.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- The report app must be able to do one thing in the cloud: read (download) the files in the folder reports of the storage bucket named report-app-data.
-- The report app must not be able to write a file, delete a file, read a file outside the folder reports, or use a star (*) in the action.
-- The block below is the whole file with two gaps, the two values that start with WRITE.
-- Type the block (do not paste it) and write your own value in place of each WRITE value.
-- Example for a different job: a program that may only upload into the folder incoming of the bucket example-uploads has "Action": ["s3:PutObject"] and "Resource": "arn:aws:s3:::example-uploads/incoming/*".
-- To fix a mistake, type the block again with the corrected value, which replaces the file.
-- Give yourself about 10 minutes.
+- The report app must be able to do one thing in the cloud: read (download) files from a folder of a storage bucket.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the kind of object the app may use (the folder reports of the bucket report-app-data), the action it may take, and what it must not be allowed to do.
+- Type the sentences into the lab shell yourself.
+- The block saves them in policy-intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-mkdir -p /workspace/cps-3 && cd /workspace/cps-3
-cat > report-policy.json <<'EOF'
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "ReadReportFiles",
-      "Effect": "Allow",
-      "Action": ["WRITE-ACTION"],
-      "Resource": "WRITE-RESOURCE"
-    }
-  ]
-}
+cat > /workspace/cps-3/policy-intent.txt <<'EOF'
+<type your request here>
 EOF
-test -s report-policy.json || echo "EMPTY: type the block again"
-jq . report-policy.json > /dev/null && echo "valid JSON"
+test -s /workspace/cps-3/policy-intent.txt && ! grep -q '<type' /workspace/cps-3/policy-intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. You see this once the file is valid JSON; it says nothing yet about whether the policy is right.
-valid JSON
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| mkdir -p ... && cd ... | Makes the module folder if it is missing and moves into it. | Every block starts in the folder that holds its files, so it works on its own. |
-| cat > report-policy.json <<'EOF' ... EOF | Writes everything between the first line and the line EOF into report-policy.json. Running it again replaces the file. | You need no editor, and a second try needs no clean-up. |
-| "Effect": "Allow" | This statement grants access. A policy has no other way to grant it. | Everything not granted is denied, so the policy only needs to list what the app does. |
-| "Action": ["WRITE-ACTION"] | GAP 1. You write the one action, with its service prefix (s3 is the AWS storage service, so s3: then the action name). A star would cover other actions. | The app only reads files, so create, change and delete must stay out. |
-| "Resource": "WRITE-RESOURCE" | GAP 2. You write the ARN (the full name of a cloud resource). For files in a bucket it is arn:aws:s3::: then the bucket name, a slash, the folder, a slash and a star. | Scopes the read to the one folder the app uses, so files elsewhere stay out of reach. |
-| jq . report-policy.json > /dev/null && echo "valid JSON" | Checks that the file is well-formed JSON. It prints valid JSON only when it is. | Catches a missing quote or comma before the cloud check. |
+| cat > .../policy-intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file policy-intent.txt, in the module folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the object, the action and the limit is the one an AI cannot widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 5b. Check your policy by simulation
+#### 5b. Read the two versions the AI wrote
+
+You will now read the two versions of the cloud policy that an AI wrote from a request like yours.
+
+- Compare each one with your request, line by line.
+- Look for these as you read: an action you did not name, a star in the action, and a resource path that reaches further than the folder you named.
+- Only one version allows exactly what your request says.
+- The other is valid JSON and passes the simulation later in this step, so only your request tells them apart.
+
+```bash
+cat /workspace/cps-3/ai-versions/version-a.json
+echo "----------"
+cat /workspace/cps-3/ai-versions/version-b.json
+```
+
+**Expected output:**
+
+```
+Example only. Two short policies print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.json | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.json | Prints the second version. | Both versions are well-formed and name no star. The difference is in what the resource reaches, so a format check will not tell them apart. |
+
+#### 5c. Pick the version that matches your request
+
+You will now copy the version you picked into report-policy.json.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command replaces report-policy.json with that version and prints it.
+- If you want to change your pick, set the other letter and run the block again.
+
+```bash
+cd /workspace/cps-3
+VERSION=a
+cp /workspace/cps-3/ai-versions/version-$VERSION.json report-policy.json
+cat report-policy.json
+```
+
+**Expected output:**
+
+```
+Example only. The policy you picked prints.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd ... | Moves into the module folder from Step 1, where the files of this module live. | Every block starts in the folder that holds its files, so it works on its own. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../version-$VERSION.json report-policy.json | Copies the chosen version over report-policy.json. Running it again replaces the file. | The chosen version becomes the policy that the simulation tests. |
+| cat report-policy.json | Prints the file. | You read back what you are about to test. |
+
+#### 5d. Check your pick against the request
+
+You will now test your pick against the request.
+
+- The last line prints true when the policy allows the one read s3:GetObject on files inside the folder reports of the bucket report-app-data and nothing else, and false when it reaches further.
+- The wider version passes the star check and the simulation in the next block, because it is valid and names no star: only your request tells you it is wider than asked.
+- If the last line prints false, you took the wider version: set VERSION to the other letter in the previous block, run it, and run this block again.
+
+```bash
+cd /workspace/cps-3
+jq . report-policy.json > /dev/null && echo "valid JSON"
+jq '.Statement | length == 1 and (.[0] | .Effect == "Allow" and .Action == ["s3:GetObject"] and .Resource == "arn:aws:s3:::report-app-data/reports/*")' report-policy.json
+```
+
+**Expected output:**
+
+```
+Example only.
+valid JSON
+true
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd ... | Moves into the module folder from Step 1, where report-policy.json is. | Every block starts in the folder that holds its files, so it works on its own. |
+| jq . report-policy.json > /dev/null && echo "valid JSON" | Checks that the file is well-formed JSON. It prints valid JSON only when it is. | Catches a damaged file before the cloud check. |
+| jq '.Statement \| length == 1 and (...)' report-policy.json | Tests the policy against the request: one statement, Allow, the single action s3:GetObject, and the resource arn:aws:s3:::report-app-data/reports/*. Prints true or false. | A resource that stops at reports* also matches other names that start with reports, so it is wider than the folder you named. false means the version you took allows more than you asked: pick the other one. |
+
+#### 5e. Check your policy by simulation
 
 You will now ask AWS whether your policy allows the report read and refuses a write, a delete and a read outside the folder.
 
 - The simulation creates and changes nothing in the account.
 - This step needs the lab shell to reach the internet.
-- While the WRITE values are still in the file the check prints FAIL.
-- Fix the file, then run this block again until it prints PASS.
-- An error usually means report-policy.json is empty: type the previous block again.
+- A policy that allows less or more than wanted prints FAIL.
+- If it does, pick again in the earlier block and run this block again.
+- An error usually means report-policy.json is missing: run the block that picks a version again.
 
 ```bash
 cd /workspace/cps-3
@@ -707,15 +774,15 @@ policy check: PASS
 | s3:GetObject private/keys.txt implicitDeny | The same read outside the folder. Wanted: implicitDeny. | Proves the folder scope in the resource works. |
 | aws iam simulate-custom-policy --policy-input-list "$POLICY" | Asks AWS what your policy decides for the action and file. The policy goes in inline; it is not saved in any account. | Tests the file before it is used anywhere, so no account or resource is touched. |
 | test "$GOT" = "$WANT" \|\| FAILS=1 | Turns the counter to 1 when the decision is not the one wanted. | Any wrong answer makes the last line say FAIL. |
-| policy check: PASS | Printed only when every answer matched. | One line to read. The first run, with the WRITE values, prints FAIL, which shows the check can fail. |
+| policy check: PASS | Printed only when every answer matched. | One line to read. A policy that allows a write, a delete or a read outside the folder prints FAIL, which shows the check can fail. |
 
-![Output from a real lab run: Check your policy by simulation](img/CPS-3-shot-5b.png)
+![Output from a real lab run: Check your policy by simulation](img/CPS-3-shot-5e.png)
 
 > **NOTE:** An error that says Unable to locate credentials means the lab shell has no AWS keys loaded; load them as in earlier modules and run the block again. An AccessDenied error that names iam:SimulateCustomPolicy means your cloud identity lacks that one permission. Copy the command and the error and ask your AI assistant.
 
-> **YOUR TURN:** Type the first block and write the two missing values, then run the second block until it prints PASS.
+> **YOUR TURN:** Write your request, read the two versions, pick one, run the check until it prints true, then run the simulation until it prints PASS.
 
-> **CHECKPOINT:** The policy check prints PASS: the read of the report file is allowed, and the write, the delete and the read outside the reports folder are all implicitDeny.
+> **CHECKPOINT:** The check prints true and the policy check prints PASS: the read of the report file is allowed, and the write, the delete and the read outside the reports folder are all implicitDeny.
 
 > **TAKEAWAY:** implicitDeny is the proof that a power was left out.
 

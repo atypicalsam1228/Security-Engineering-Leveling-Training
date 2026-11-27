@@ -81,7 +81,8 @@ def _md_cell(text: str) -> str:
     return text.replace("\n", " ").replace("|", "\\|")
 
 
-TEXT_WIDTH_IN = 6.0  # page 8.5 in less 1.25 in margins each side
+SIDE_MARGIN_IN = 1.0
+TEXT_WIDTH_IN = 6.5  # page 8.5 in less the side margins
 
 
 def _repeat_header(table) -> None:
@@ -108,9 +109,27 @@ def _shade(paragraph, color: str) -> None:
         anchor.addprevious(shd)
 
 
+SHORT_BLOCK_LINES = 12
+BLOCK_EDGE_LINES = 3
+
+
+def _keep_block_together(block: list) -> None:
+    """Keep a short code or output block on one page; split a long one only away from its first and last lines."""
+    if len(block) <= SHORT_BLOCK_LINES:
+        for paragraph in block[:-1]:
+            paragraph.paragraph_format.keep_with_next = True
+        return
+    for paragraph in block[: BLOCK_EDGE_LINES - 1]:
+        paragraph.paragraph_format.keep_with_next = True
+    for paragraph in block[-BLOCK_EDGE_LINES:-1]:
+        paragraph.paragraph_format.keep_with_next = True
+
+
 class DocBuilder:
     def __init__(self) -> None:
         self.doc = Document()
+        for section in self.doc.sections:
+            section.left_margin = section.right_margin = Inches(SIDE_MARGIN_IN)
         self.md_lines: list[str] = []
         self.counts: Counter[str] = Counter()
         self._hover: dict[str, tuple[str, str]] = {}
@@ -397,6 +416,7 @@ class DocBuilder:
         self._callout("checkpoint", "CHECKPOINT", text, False, RGBColor(0, 120, 60))
 
     def code(self, lines: str, lang: str = "bash") -> None:
+        block = []
         for line in lines.split("\n"):
             paragraph = self.doc.add_paragraph()
             run = paragraph.add_run(line)
@@ -404,6 +424,8 @@ class DocBuilder:
             run.font.size = Pt(10)
             paragraph.paragraph_format.space_after = Pt(0)
             _shade(paragraph, CODE_SHADE)
+            block.append(paragraph)
+        _keep_block_together(block)
         self.doc.add_paragraph("")
         self._md(f"```{lang}\n{lines}\n```\n")
 
@@ -413,6 +435,7 @@ class DocBuilder:
         label.paragraph_format.keep_with_next = True
         run.bold = True
         run.font.size = Pt(10)
+        block = []
         for line in lines.split("\n"):
             paragraph = self.doc.add_paragraph()
             run = paragraph.add_run(line)
@@ -421,6 +444,8 @@ class DocBuilder:
             run.font.color.rgb = RGBColor(0, 100, 0)
             paragraph.paragraph_format.space_after = Pt(0)
             _shade(paragraph, OUTPUT_SHADE)
+            block.append(paragraph)
+        _keep_block_together(block)
         self.doc.add_paragraph("")
         self._md(f"**Expected output:**\n\n```\n{lines}\n```\n")
 

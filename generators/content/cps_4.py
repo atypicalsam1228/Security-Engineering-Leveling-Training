@@ -50,6 +50,8 @@ CHECK = L(
     "raise SystemExit(0 if all(checks.values()) else 1)",
 )
 
+import textwrap
+
 MODULE = {
     "id": "CPS-4",
     "slug": "Workload",
@@ -86,12 +88,18 @@ MODULE = {
             "title": "One workload, secured four ways",
             "caption": "You secure one workload: its identity, its secret, its network, and what it can do at runtime. A script then checks the identity, secret, network and runtime settings of the workload. New parts are drawn with thick lines. This is the lab (test) setup: in production the password would come from an approved secret store, and the check would run in a pipeline instead of your lab shell.",
             "per_step": True,
-            "rankdir": "LR",
+            "rankdir": "TB",
+            "columns": [["stranger", "client", "check"], ["netpol", "api", "falco"], ["sa", "hardened", "secret", "etcd"]],
+            "font_scale": 2.0,
+            "ranksep": 0.3,
+            "nodesep": 0.2,
+            "max_height_in": 6.6,
+            "fixed_layout": True,
             "step_notes": {
                 1: "The workload starts under the default service account, with a password in its settings and no network rules. You read the evidence first, by sending read-only questions from your lab shell to the cluster and to AWS.",
                 2: "The workload gets its own service account with no token. Its password moves into a secret in secure-lab, which the cluster saves encrypted in its database and mounts read-only into the workload.",
                 3: "A default-deny rule on every pod in secure-lab, plus one allow rule on the workload and one on the caller, let only the approved caller reach the workload.",
-                4: "The container loses extra powers, and two Falco rules in the namespace security-tools report any shell opened in secure-lab and any read of the password file (you write the second rule).",
+                4: "The container loses extra powers, and two Falco rules in the namespace security-tools report any shell opened in secure-lab and any read of the password file (the second is the one you pick from two AI versions).",
                 5: "A check script in your lab shell reads the live settings of the workload and prints PASS or FAIL for each.",
             },
             "zones": [
@@ -110,7 +118,7 @@ MODULE = {
                 {"id": "secret", "icon": "k8s/secret", "title": "Password secret", "sub": "Kubernetes secret sample-api-db, mounted read-only", "zone": "ns", "kind": "ok", "s": 2},
                 {"id": "etcd", "icon": "k8s/etcd", "title": "Cluster database (etcd)", "sub": "Holds the secret encrypted", "zone": "etcdz", "kind": "ok", "s": 2},
                 {"id": "netpol", "icon": "k8s/netpol", "title": "Network rules", "sub": "Kubernetes network policies: default-deny and two allow rules", "zone": "ns", "kind": "ok", "s": 3},
-                {"id": "ctx", "title": "Hardened container settings", "sub": "Patch on sample-api: read-only files, no extra powers", "zone": "ns", "kind": "ok", "s": 4},
+                {"id": "hardened", "title": "Hardened container settings", "sub": "Patch on sample-api: read-only files, no extra powers", "zone": "ns", "kind": "ok", "s": 4},
                 {"id": "falco", "title": "Falco rules", "sub": "Two rules in config map falco-custom-rules: report a shell or a secret read", "zone": "tools", "kind": "warn", "s": 4},
                 {"id": "check", "icon": "brands/python", "title": "Check script", "sub": "Python script check_workload.py, PASS or FAIL per setting", "zone": "ws", "kind": "warn", "s": 5},
             ],
@@ -118,11 +126,17 @@ MODULE = {
                 {"a": "api", "b": "sa", "label": "Runs as", "s": 2},
                 {"a": "api", "b": "secret", "label": "Reads a file", "kind": "ok", "s": 2},
                 {"a": "secret", "b": "etcd", "label": "Saved in", "kind": "ok", "s": 2},
-                {"a": "netpol", "b": "api", "label": "Guards", "kind": "ok", "s": 3},
+                {"a": "netpol", "b": "api", "label": "Guards", "kind": "ok", "s": 3, "flat": True},
                 {"a": "client", "b": "api", "label": "Allowed", "kind": "ok", "s": 3},
                 {"a": "stranger", "b": "api", "label": "Blocked", "kind": "bad", "s": 3},
-                {"a": "api", "b": "ctx", "label": "Limited by", "kind": "ok", "s": 4},
-                {"a": "falco", "b": "api", "label": "Watches", "s": 4},
+                {"a": "api", "b": "hardened", "label": "Limited by", "kind": "ok", "s": 4},
+                {"a": "falco", "b": "api", "label": "Watches", "s": 4, "flat": True},
+                # Hidden arrows that only fix the left-to-right order inside a row.
+                {"a": "sa", "b": "hardened", "flat": True, "until": 0},
+                {"a": "hardened", "b": "secret", "flat": True, "until": 0},
+                {"a": "secret", "b": "etcd", "flat": True, "until": 0},
+                {"a": "netpol", "b": "api", "flat": True, "until": 0},
+                {"a": "api", "b": "falco", "flat": True, "until": 0},
                 {"a": "check", "b": "api", "label": "Reads", "s": 5},
             ],
             "why_built": (
@@ -173,14 +187,14 @@ MODULE = {
         "Purpose: apply all four workload protections to one program without a script to follow, choosing between options using evidence from the cluster (AC-6, IA-5, SC-28, SC-7).",
         "You read the starting state, choose an identity, move the password into a generated secret and mount it read-only.",
         "You apply a default-deny rule and two allow rules so only the approved caller reaches the workload.",
-        "You harden the container, write a Falco rule, and write a check script that reads seven live settings and exits with 1 on any FAIL.",
+        "You harden the container, say what a Falco rule must report and pick the matching AI version, and write a check script that reads seven live settings and exits with 1 on any FAIL.",
     ],
     "objectives": [
-        {"label": "Skill", "text": "Secure one workload without a script to follow: choose its identity using evidence, move its password into a secret, write allow rules and a Falco rule, and prove each protection with a check script."},
+        {"label": "Skill", "text": "Secure one workload without a script to follow: choose its identity using evidence, move its password into a secret, paste allow rules, pick the Falco rule that matches your request, and prove each protection with a check script."},
         {"label": "Tools", "text": "`oc` creates the service account and applies secrets, patches and network policies. The AWS CLI reads identity and key state. Falco watches container system calls. `python3 check_workload.py` reads the live workload and prints PASS or FAIL for each protection."},
         {"label": "Security Function", "text": "Removes excess access, moves credentials out of the workload definition, blocks unapproved network flows, removes container powers, and detects a shell or a secret-file read in the workload namespace."},
         {"label": "NIST AC-6 Least Privilege", "text": "A dedicated service account with no token and no role gives the workload no cluster or cloud access it does not use. The AWS CLI reads which cloud identity is in play. Step 1 collects the evidence, Step 2 applies the change, and a Falco rule reports any shell started in the workload (Step 4, Test 5)."},
-        {"label": "NIST IA-5 Authenticator Management", "text": "A generated secret value is mounted as a read-only file. It is never typed, echoed or stored in the pod spec. Step 2 removes the plain-text variable; Verify Test 1 proves it is gone. A Falco rule you write reports any read of the password file (Step 4, Tests 6 and 7)."},
+        {"label": "NIST IA-5 Authenticator Management", "text": "A generated secret value is mounted as a read-only file. It is never typed, echoed or stored in the pod spec. Step 2 removes the plain-text variable; Verify Test 1 proves it is gone. The Falco rule you pick reports any read of the password file (Step 4, Tests 6 and 7)."},
         {"label": "NIST SC-28 Protection of Information at Rest", "text": "OpenShift etcd encryption stores secrets as encrypted bytes. Step 1 reads the encryption state; Verify Test 2 reads the stored bytes and confirms the encryption marker."},
         {"label": "NIST SC-7 Boundary Protection", "text": "A default-deny NetworkPolicy blocks every flow. An ingress rule and an egress rule open one approved call. Verify Tests 3 and 4 show the allowed call succeeds and all others are blocked."},
     ],
@@ -201,7 +215,7 @@ MODULE = {
             "plain": "Protect passwords and other authenticators. The IA-5(7) enhancement adds: do not embed unencrypted static authenticators in applications or static storage.",
             "source": "NIST",
             "tool": "A Kubernetes secret mounted as a read-only file, and a Falco rule that reports a read of it. Explained in sections 2.2 and 2.5.",
-            "covered": "Section 3, Step 2: move the password out of the pod spec into a secret. Section 3, Step 4: write the Falco secret-read rule. Section 3, Step 5: check no plain-text secret returns. Section 4, Test 1: search the live objects for the old value. Section 4, Tests 6 to 8: the rule fires, stays silent on other files, and the check catches a regression.",
+            "covered": "Section 3, Step 2: move the password out of the pod spec into a secret. Section 3, Step 4: say what the Falco secret-read rule must report and pick the matching version. Section 3, Step 5: check no plain-text secret returns. Section 4, Test 1: search the live objects for the old value. Section 4, Tests 6 to 8: the rule fires, stays silent on other files, and the check catches a regression.",
             "cite": [
                 {"file": NIST, "quote": "Ensure that unencrypted static authenticators are not embedded in applications or other forms of static storage"},
             ],
@@ -444,7 +458,7 @@ MODULE = {
                     "A Falco condition joins tests with the word and, and each test names a Falco field such as proc.name or fd.name.",
                     "Falco loads rules from a folder mounted from the falco-custom-rules config map, so adding your rule file to that config map and restarting Falco loads your rule.",
                     "The shell rule supports AC-6 by reporting a shell started in the workload, which a program with no need for extra power should never do.",
-                    "The secret-read rule you write supports IA-5 by reporting a read of the mounted password file, naming the pod and the command but never the password.",
+                    "The secret-read rule you pick supports IA-5 by reporting a read of the mounted password file, naming the pod and the command but never the password.",
                 ]},
             ],
         },
@@ -645,14 +659,14 @@ MODULE = {
             "checkpoint": "Three policies are listed.",
         },
         {
-            "title": "Harden the container and write a Falco rule",
-            "learn": "A restricted security context removes container powers, and Falco rules report a shell start or a password-file read in secure-lab; you write the second rule.",
-            "takeaway": "Deploy what you write; a Falco rule that stays in a file reports nothing.",
+            "title": "Harden the container and choose a Falco rule",
+            "learn": "A restricted security context removes container powers, and Falco rules report a shell start or a password-file read in secure-lab; you say what the second must report and pick the matching AI version.",
+            "takeaway": "Deploy what you choose; a Falco rule that stays in a file reports nothing.",
             "controls": [
                 {"id": 'AC-6 Least Privilege', "how": 'You make the container run as non-root with a read-only filesystem and no extra powers, so a flaw in it gains little. The shell rule reports a shell started in the workload.'},
-                {"id": 'IA-5 Authenticator Management', "how": 'The rule you write reports a read of the mounted password file, naming the pod and the command but never the password.'},
+                {"id": 'IA-5 Authenticator Management', "how": 'The rule you pick reports a read of the mounted password file, naming the pod and the command but never the password.'},
             ],
-            "why": "The container must run as non-root, gain no extra privilege, have a read-only filesystem and keep no extra powers, with a writable /tmp. The first Falco rule, which you paste, reports any shell started in secure-lab. You write a second rule that reports cat, head or tail reading a file under /etc/sample-api/ in secure-lab, and no other file.",
+            "why": "The container must run as non-root, gain no extra privilege, have a read-only filesystem and keep no extra powers, with a writable /tmp. The first Falco rule, which you paste, reports any shell started in secure-lab. You say what a second rule must report, read two versions an AI wrote, and pick the one that reports cat, head or tail reading a file under /etc/sample-api/ in secure-lab, and no other file.",
             "blocks": [
                 {
                     "code": FILE("runtime-patch.yaml", L(
@@ -727,8 +741,8 @@ MODULE = {
                             "    evt.type in (open, openat, openat2) and evt.is_open_read=true",
                             "    and container.id != host and k8s.ns.name = secure-lab",
                     )),
-                    "label": 'Save the rule scaffold (your exercise starts here)',
-                    "intro": 'You will now make the start of your own Falco rule as the file secret-read-rule.yaml. The file is finished except for the end of the condition, which you write in the next block. Paste the whole block at once.',
+                    "label": 'Save the start of the Falco rule',
+                    "intro": 'You will now make the start of the second Falco rule as the file secret-read-rule.yaml. The file is finished except for the end of the condition, which comes from the version you pick in the next blocks. Paste the whole block at once. Pasting it again starts the file over.',
                     "expect": 'Example only.\n8 secret-read-rule.yaml',
                     "lines": [
                         MKROW,
@@ -736,29 +750,57 @@ MODULE = {
                         ("output: ... file=%fd.name", "The message printed, with the file path filled in (fd.name is the path of the file the program opened).", "The alert names the file, so a responder sees which secret was touched. It never prints the password itself."),
                         ("evt.type in (...) and evt.is_open_read=true", "Matches the moment a program opens a file to read it.", "A read starts with opening the file, so this is the event to watch."),
                         ("container.id != host and k8s.ns.name = secure-lab", "Only inside containers of this project, as in the shell rule.", "Keeps node activity and other projects out of the alerts."),
-                        ("(missing) program name and file path", "Two tests are not here yet: which program, and which file. Falco joins tests with the word and.", "Without them the rule would report every file read in secure-lab. You add them next."),
+                        ("(missing) program name and file path", "Two tests are not here yet: which program, and which file. Falco joins tests with the word and.", "Without them the rule would report every file read in secure-lab. The version you pick adds them."),
+                    ],
+                },
+                {
+                    "code": L("cat > /workspace/cps-4/rule-intent.txt <<'EOF'", "<type your request here>", "EOF", "test -s /workspace/cps-4/rule-intent.txt && ! grep -q '<type' /workspace/cps-4/rule-intent.txt && echo ok || echo NOT-YET"),
+                    "label": 'Your turn: say what the rule must report',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. The rule must report a read of the mounted password file. Replace the line <type your request here> with one to three plain sentences. Name three things: which programs count as a read, which file or folder it must watch, and what must stay silent. Type the sentences into the lab shell yourself. The block saves them in rule-intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
+                    "lines": [
+                        ("cat > .../rule-intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file rule-intent.txt, in the module folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the programs, the folder and what stays silent is the one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": L("cat /workspace/cps-4/ai-versions/version-a.txt", "echo \"----------\"", "cat /workspace/cps-4/ai-versions/version-b.txt"),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read the two versions of the end of the rule condition that an AI wrote from a request like yours. Each version is the two lines that finish the file secret-read-rule.yaml. Compare each one with your request, line by line. Look for these as you read: a program you did not name, and a file test that reaches further than the folder you named (the word that says how the path is matched). Only one version matches your request. The other is valid and loads without an error, so a code editor would not flag it.',
+                    "expect": 'Example only. Two pairs of condition lines print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.txt", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid Falco conditions. The difference is in which files they match, so Falco loading the rule will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": L("cd /workspace/cps-4", "VERSION=a", "cat /workspace/cps-4/ai-versions/version-$VERSION.txt >> secret-read-rule.yaml", "tail -n 4 secret-read-rule.yaml"),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now add the version you picked to secret-read-rule.yaml. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of the file and shows the last lines. If you want to change your pick, run the earlier block that saved the start of the rule, which starts the file over, then run this one again.',
+                    "expect": 'Example only. The last four lines print: the two lines already in the file, then the two lines of the version you picked.',
+                    "lines": [
+                        CDROW("where secret-read-rule.yaml is."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.txt >> secret-read-rule.yaml", "Appends the chosen version to the end of the file (two greater-than signs add and do not replace).", "The condition is the last thing in the file, so the chosen lines finish it."),
+                        ("tail -n 4 secret-read-rule.yaml", "Prints the last four lines of the file.", "You read back what you are about to load into Falco."),
                     ],
                 },
                 {
                     "code": L(
                         "cd /workspace/cps-4",
-                        "cat >> secret-read-rule.yaml <<'EOF'",
-                        "    and <your line 1: the program name (proc.name) is cat, head or tail>",
-                        "    and <your line 2: the file path (fd.name) starts with /etc/sample-api/>",
-                        "EOF",
-                        "tail -n 4 secret-read-rule.yaml",
-                        "grep -c '<your' secret-read-rule.yaml || true",
+                        "grep -c 'proc.name' secret-read-rule.yaml",
+                        "grep -q '^    and proc.name in (cat, head, tail)$' secret-read-rule.yaml && grep -q '^    and fd.name startswith /etc/sample-api/$' secret-read-rule.yaml && echo true || echo false",
                     ),
-                    "label": 'Write the two missing condition lines',
-                    "intro": 'You will now write the two missing condition lines yourself. Before you run the block, replace each line that starts with and followed by an angle bracket with a real test, using the table in 4c and the shell rule as your pattern. Keep four spaces at the start of each line. Hint: "is one of" is written as in (a, b, c), and "begins with" is written as the words starts and with joined into one word, with no space. If you make a mistake, paste the scaffold block again and redo this one. If tail prints nothing, or the last line is not 0, paste the scaffold block again and redo this block.',
-                    "expect": 'Example only. Your wording may differ; the last line must be 0.\n    evt.type in (open, openat, openat2) and evt.is_open_read=true\n    and container.id != host and k8s.ns.name = secure-lab\n    and (your test on the program name)\n    and (your test on the file path)\n0',
+                    "label": 'Check your pick against the request',
+                    "intro": 'You will now test your pick against the request. The last line prints true when the rule matches only cat, head or tail reading a file whose path starts with /etc/sample-api/, and false when it matches more. The wider version loads in Falco without an error, because it is valid: only your request tells you it is wider than asked. If the last line prints false, you took the wider version: run the block that saved the start of the rule to start the file over, pick the other version, and run this block again.',
+                    "expect": 'Example only.\n1\ntrue',
                     "lines": [
                         CDROW("where secret-read-rule.yaml is."),
-                        ("cat >> secret-read-rule.yaml <<'EOF'", "Appends the lines below to the end of the file (two greater-than signs add and do not replace).", "The condition is the last thing in the file, so your lines continue it."),
-                        ("and ... proc.name ...", "Your test on the program name. Hint: the shell rule uses proc.name in (sh, bash).", "Limits the rule to programs that print a file, so the app reading its own password is not the target."),
-                        ("and ... fd.name ...", "Your test on the file path. Use the hint above for the word that means begins with.", "Limits the rule to the mounted password folder, so reading /etc/hostname stays silent."),
-                        ("tail -n 4 secret-read-rule.yaml", "Prints the last four lines so you can read what you wrote.", "Catches a missing space or a typo before it reaches Falco."),
-                        ("grep -c '<your' ... || true", "Counts lines that still contain the placeholder. 0 means you replaced both.", "A placeholder left in the file would break the rule."),
+                        ("grep -c 'proc.name' secret-read-rule.yaml", "Counts the lines that test the program name. 1 means one test was added, not two.", "A pick added twice, or never, shows here before it reaches Falco."),
+                        ("grep -q '^    and proc.name ...$' ... && grep -q '^    and fd.name ...$' ...", "Looks for both exact lines in the file. Each grep -q prints nothing and only answers found or not found.", "The first line limits the rule to programs that print a file. The second limits it to the mounted password folder, so a path that only contains the name does not match."),
+                        ("&& echo true || echo false", "Prints true when both lines are found and false otherwise.", "A file test with contains also matches a path outside the folder, so it prints false. Pick the other one."),
                     ],
                 },
                 {
@@ -773,18 +815,18 @@ MODULE = {
                     ),
                     "label": 'Apply the runtime patch and load the Falco rule',
                     "intro": 'You will now patch the workload, wait for the new pod, add both rules to the Falco config map, restart Falco, and read your rule back from the config map.',
-                    "expect": 'Example only.\ndeployment.apps/sample-api patched\ndeployment.apps/sample-api patched\ndeployment "sample-api" successfully rolled out\n(a line that says the config map was updated)\ndaemonset.apps/falco restarted\n(the last two lines of your rule: your two condition lines)',
+                    "expect": 'Example only.\ndeployment.apps/sample-api patched\ndeployment.apps/sample-api patched\ndeployment "sample-api" successfully rolled out\n(a line that says the config map was updated)\ndaemonset.apps/falco restarted\n(the last two lines of your rule: the two condition lines of the version you picked)',
                     "lines": [
                         CDROW("where runtime-patch.yaml, secure-lab-rules.yaml and secret-read-rule.yaml are."),
                         ("oc patch ... runtime-patch.yaml", "Merges the settings into the live workload. Volumes and mounts add to the ones from Step 2.", "Hardens the live workload without replacing the settings from Step 2."),
-                        ("oc set data configmap/falco-custom-rules", "Adds your two rules files as keys and keeps any other keys already in the config map.", "Delivers the rule to Falco through the config map Falco already reads, without touching other rules."),
-                        ("oc get configmap falco-custom-rules ... jsonpath=...", "Prints your rule as the cluster stores it, last two lines only.", "Proves the rule you wrote is the one now loaded, not just a file in your folder."),
+                        ("oc set data configmap/falco-custom-rules", "Adds the two rules files as keys and keeps any other keys already in the config map.", "Delivers the rule to Falco through the config map Falco already reads, without touching other rules."),
+                        ("oc get configmap falco-custom-rules ... jsonpath=...", "Prints the secret-read rule as the cluster stores it, last two lines only.", "Proves the rule you picked is the one now loaded, not just a file in your folder."),
                         ("oc rollout restart daemonset/falco", "Restarts Falco (a DaemonSet, which runs one copy on every node) so it loads the new rules. You do not wait for it here. It restarts while you write the check in the next step, and Test 5 waits for it.", "Falco reads its rules only when it starts, so a restart is what makes the new rule active."),
                     ],
                 },
             ],
-            "action": "Paste the first two blocks to make runtime-patch.yaml and secure-lab-rules.yaml. Paste the scaffold block, then write the two condition lines yourself. Run the apply block.",
-            "checkpoint": "The workload rollout finishes with the new pod Running. The Falco restart has been issued and is not waited on. Your rule file has no placeholder left (the count is 0).",
+            "action": "Paste the first two blocks to make runtime-patch.yaml and secure-lab-rules.yaml. Paste the start of the rule, write your request, read the two versions, pick one, run the check until it prints true, then run the apply block.",
+            "checkpoint": "The workload rollout finishes with the new pod Running. The Falco restart has been issued and is not waited on. The check printed true for your pick.",
         },
         {
             "title": "Write the check that proves it",
@@ -1086,3 +1128,9 @@ MODULE["portability"] = {
         ("Check script", "python3 check_workload.py (uses oc)", "Port the oc get calls to kubectl get", "Replace oc with kubectl in the script."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 18, break_long_words=False))

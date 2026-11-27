@@ -7,19 +7,19 @@
 | Standalone start | `lab start sdr-3` |
 | Combined start | Continue from the end state of the previous module |
 | Tools | Loki LogQL (free, open source), Grafana alerting and dashboards (free, open source), OpenShift Container Platform, oc, curl, jq, python3 |
-| Prerequisites | SDR-2 Triage an Alert by Runbook (you ran supplied LogQL searches and read their evidence; here you write your own), ENG-0 Terminal, Git and Your Lab (you can open lab shell, type commands, and read their output) |
+| Prerequisites | SDR-2 Triage an Alert by Runbook (you ran supplied LogQL searches and read their evidence; here you also say what a search must count and check an AI's version of it), ENG-0 Terminal, Git and Your Lab (you can open lab shell, type commands, and read their output) |
 
 ## Section 1. Module Overview
 
 - Purpose: analyze what monitoring found and keep the monitoring useful (SI-4, AU-6, IR-4).
-- You investigate one seeded incident in Loki with your own searches and write six facts about it in findings.json.
+- You investigate one seeded incident in Loki, say what the secret-read count must include and check an AI's two versions of it, and write six facts about the incident in findings.json.
 - You tune the noisy alert rule failed-login-burst and its dashboard panel in Grafana, then run a review gate that replays recorded events against the result.
 
 - **Skill:** Investigate a security incident in logs with your own searches and set an alert threshold between the noise and the real bursts. Apply it to a live alert rule and dashboard panel, and prove the result with a replay.
 - **Tools:** Loki LogQL searches the stored sign-in and audit records. Grafana holds the alert rule and the dashboard panel you change. curl and jq call the Grafana API and read the answers. oc copies the review gate from the cluster, and Python runs the gate.
 - **Security Function:** Detects attacks and keeps detection usable. The tuned rule stops firing on harmless noise but still fires on both real bursts, and a replay of recorded events proves it.
 - **NIST SI-4 System Monitoring:** Loki searches and the Grafana alert rule failed-login-burst analyze the detected events, and you adjust the rule threshold and the dashboard panel to match what you found.
-- **NIST AU-6 Audit Record Review, Analysis, and Reporting:** Your own LogQL searches over the audit records show what the taken-over account did, and findings.json states the impact.
+- **NIST AU-6 Audit Record Review, Analysis, and Reporting:** LogQL searches over the audit records show what the taken-over account did, and findings.json states the impact.
 - **NIST IR-4 Incident Handling:** The file findings.json and the review gate (review_gate.py) cover the detection and analysis phase and make the facts checkable.
 
 ## Section 2. The Tools
@@ -272,64 +272,123 @@ Example only. Times and object names differ in your lab.
 | fromjson | Turns the stored line back into fields so jq can pick them. | Audit lines are stored as text. Turning them back into fields lets you print only the few that matter. |
 | [.stageTimestamp, .verb, ...] | Prints when, what kind of request, which kind of object and which object. | Time, action and object, in that order, read as a story of what the account touched. |
 
-#### 2b. Your turn: write the secret-read count
+#### 2b. Your turn: say what the count must include
 
-You will now write a starter search into the file secret-reads.logql.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- It counts every request the account made, not only reads of secrets.
-- Run the block once so the file exists.
-- Then write the finished search yourself from the note below this block by running the same command again with your own line.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the account the count is about, the kind of object and the kind of request it must count, and what it must leave out.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/sdr-3
-cat > secret-reads.logql <<'EOF'
-sum(count_over_time({lab_seed="sdr-3", seed_run="RUNID", log_type="audit"} | json | user_username="lab-user7" [6h]))
+cat > /workspace/sdr-3/intent.txt <<'EOF'
+<type your request here>
 EOF
-wc -l secret-reads.logql
+test -s /workspace/sdr-3/intent.txt && ! grep -q '<type' /workspace/sdr-3/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only.
-1 secret-reads.logql
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat > secret-reads.logql <<'EOF' ... EOF | Writes the line between the first line and EOF into the file. Running the command again with a different line replaces the file. | This is how you edit without an editor: write the whole file again. |
-| seed_run="RUNID" | A marker for the run number. The next blocks put the real number in place of RUNID. | The run number differs on every lab start, so the file holds a marker and not a fixed number. |
-| \| user_username="lab-user7" | Keeps the requests made by the taken-over account. This part is already right. | The impact you state is about this one account. |
-| [6h] | Counts over the last 6 hours, the same window as the other facts. | The incident began earlier than the default window of 1 hour. |
+| cat > /workspace/sdr-3/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt in your module folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the account, the kind of object, the kind of request and the limit is one an AI cannot widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 2c. Check your secret-read count
+#### 2c. Read the two searches the AI wrote
 
-You will now run your search against Loki.
+You will now read two versions of the secret-read count that an AI wrote from a request like yours.
 
-- Run the check again after every change to secret-reads.logql.
+- Compare each one with your request, line by line.
+- Look for these as you read: the account, the kind of object, the kind of request (verb) and whether it names one kind or a pattern that allows several (=~ instead of =).
+- The run marker RUNID is replaced with the real run number later.
+- Only one version counts exactly what your request says.
+
+```bash
+cat /workspace/sdr-3/ai-versions/version-a.logql
+echo "----------"
+cat /workspace/sdr-3/ai-versions/version-b.logql
+```
+
+**Expected output:**
+
+```
+Example only. Two one-line searches print, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.logql | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.logql | Prints the second version. | Both versions are valid LogQL and both run. The difference is in what they count, so a syntax check will not tell them apart. |
+
+#### 2d. Pick the version that matches your request
+
+You will now copy the version you picked into the file secret-reads.logql.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command replaces the file with that version and shows it.
+- If the check after this block prints false, change the letter to the other version and run this block again.
+
+```bash
+cd /workspace/sdr-3
+VERSION=a
+cp /workspace/sdr-3/ai-versions/version-$VERSION.logql secret-reads.logql
+cat secret-reads.logql
+```
+
+**Expected output:**
+
+```
+Example only. The one-line search you picked prints.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd /workspace/sdr-3 | Moves into the module folder made in Step 1. | The search file and the later blocks use this folder. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../version-$VERSION.logql secret-reads.logql | Copies the chosen version to secret-reads.logql, replacing what was there. | The later blocks read secret-reads.logql, so this is how your pick reaches them. |
+| cat secret-reads.logql | Prints the file. | You read back what you picked. |
+
+#### 2e. Check your pick against the records
+
+You will now run the search you picked against Loki.
+
+- The last line prints true when it counts exactly the four reads of secrets by the account that the records hold, and false when it counts more or fewer.
+- The wider version runs without any error: only the number tells you it counted something your request did not ask for.
+- If the last line prints false, you took the wider version: go back to the pick block, set the other letter and run it again, then run this block again.
 
 ```bash
 cd /workspace/sdr-3
 RUN=$(oc get configmap sdr-review -n siem -o jsonpath='{.data.anchor\.txt}')
 COUNT=$(curl -sG --cacert "$LOKI_CA_FILE" -u "$LOKI_USER:$LOKI_PASSWORD" "$LOKI_URL/loki/api/v1/query" --data-urlencode "query=$(sed "s/RUNID/$RUN/" secret-reads.logql)" | jq -r '.data.result[0].value[1]')
-echo "$COUNT" | grep -qx 4 && echo 'ok: 4 secret reads' || echo "not yet right: your search counted $COUNT"
+echo "counted: $COUNT"
+echo "$COUNT" | grep -qx 4 && echo true || echo false
 ```
 
 **Expected output:**
 
 ```
-Example only. When your search is right:
-ok: 4 secret reads
-(when it is not, the line "not yet right:" and the number your search counted)
+Example only. When your pick is right:
+counted: 4
+true
+(when it is not, the number it counted and false)
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
 | sed "s/RUNID/$RUN/" secret-reads.logql | Prints your file with the run number in place of RUNID. | Loki receives a search that names this lab start, so old records stay out of the count. |
 | jq -r '.data.result[0].value[1]' | Picks the one number out of Loki's answer. | The check needs the count and nothing else. |
-| echo "$COUNT" \| grep -qx 4 && echo ... | Prints ok when the count is 4 and the line not yet right: when it is not. | The exercise records hold exactly 4 reads of secrets by the account, so any other number means the search keeps too much or too little. |
+| echo "$COUNT" \| grep -qx 4 && echo true \|\| echo false | Prints true when the count is 4 and false when it is not. | The exercise records hold exactly 4 get requests on secrets by the account, and one more request of another kind (list) on secrets, so any number other than 4 means the search counts too much or too little. |
 
-#### 2d. Count the facts and write findings.json
+#### 2f. Count the facts and write findings.json
 
 You will now count the failures, find the first success and count the secret reads, then save six facts in findings.json.
 
@@ -363,17 +422,15 @@ Example only. The success time is yours to read.
 | cd /workspace/sdr-3, START=... and RUN=... | Moves into the module folder and sets the start time and the run number again. | A block must run on its own, even in a new lab shell, so it does not rely on the block before it. |
 | FAILED=$(...) | Counts the failed sign-ins that name the account. Expect 12. | The failure count is the first fact for findings.json. The gate recomputes it, so it must come from the records and not from memory. |
 | SUCCESS=$(...) | Finds the first sign-in with type LOGIN for the account and turns its time into a readable time in UTC (the world's standard time). direction=forward makes Loki return the oldest match first; the default is newest first. | The first success after the failures is the moment the account was taken over, so its time belongs in the findings. |
-| SECRETS=$(...) | Runs the search you wrote in secret-reads.logql, with the run number put in place of RUNID. It counts requests of kind get on secrets by the account. A secret is a stored password or key. | How many secrets the account read is the impact of the takeover, the fact a report must neither overstate nor understate. |
+| SECRETS=$(...) | Runs the search you picked in secret-reads.logql, with the run number put in place of RUNID. It counts requests of kind get on secrets by the account. A secret is a stored password or key. | How many secrets the account read is the impact of the takeover, the fact a report must neither overstate nor understate. |
 | jq -n --arg ... --argjson ... | Builds the findings object. --arg passes text, --argjson passes a number. | Building the file with jq puts your values into valid JSON without typing quotes by hand, so the gate can read it. |
 | > findings.json | Writes the object to a file. The gate reads this file. | The review gate in Step 4 reads this exact file name, so it has to be saved here. |
 
-![Output from a real lab run: Count the facts and write findings.json](img/SDR-3-shot-2d.png)
-
-> **NOTE:** Spec for the search: it must count the requests of kind get on secrets made by the account lab-user7 in the last 6 hours, and nothing else. Keep the three parts that are already right (the run marker, the account and the 6 hours), and add two filters, one line each, starting with the pipe character: the kind of object (objectRef_resource) must be secrets and the request kind (verb) must be get. Reference after you have tried, to put between the account filter and [6h]: | objectRef_resource="secrets" | verb="get"
+![Output from a real lab run: Count the facts and write findings.json](img/SDR-3-shot-2f.png)
 
 > **SECURITY:** The findings name an account and an address, so keep the file private. Never paste secret values you might find into it.
 
-> **YOUR TURN:** Run the first block and read the order of events: what the account touched after it signed in. Run the starter block, then write your own version of secret-reads.logql and run the check until it says ok. Then run the last block and check each value is not empty before you move on.
+> **YOUR TURN:** Run the first block and read the order of events: what the account touched after it signed in. Write your request, read the two versions, pick one and run the check until it prints true. Then run the last block and check each value is not empty before you move on.
 
 > **CHECKPOINT:** findings.json holds six values: the account, the address, 12 failures, a success time, 4 secret reads, and the other account that was probed.
 
@@ -382,7 +439,7 @@ Example only. The success time is yours to read.
 **How this meets the controls**
 
 - **AU-6:** The control asks for audit records to be reviewed for unusual activity and its potential impact. Here you list what the taken-over account did in the audit records and count its secret reads. The count goes into findings.json as the stated impact.
-- **IR-4:** The control asks for results that are comparable and predictable. You turn your own searches into six facts in findings.json, each one something a script can recompute. Another analyst repeating your searches should reach the same values.
+- **IR-4:** The control asks for results that are comparable and predictable. You turn your searches into six facts in findings.json, each one something a script can recompute. Another analyst repeating your searches should reach the same values.
 
 ### Step 3. Apply the threshold to the rule and the panel (SI-4 System Monitoring)
 
@@ -695,6 +752,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of the secret-read search that the start state placed for you, as if an AI had written them from your request. Only one counts exactly what you asked. |
 | Alert | A message a monitoring tool sends when one of its rules matches. |
 | Alert rule | A saved search plus a limit. Grafana runs the search on a schedule and raises an alert when the result is over the limit. |
 | API | The address and rules a program uses to give another program commands. Here the Grafana API lets a command change a rule. |

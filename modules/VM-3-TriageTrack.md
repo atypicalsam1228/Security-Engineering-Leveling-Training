@@ -230,7 +230,7 @@ What this step adds (thick lines and outlines are new):
 
 ![From a scan to tracked, closed items, after step 2](img/VM-3-step-2.png)
 
-- You write the ranking code in your folder in lab shell. It reads the report and puts the findings in order.
+- You save the ranking code in your folder in lab shell. You state the sort rule in plain words and pick the one of two AI-written versions that follows it. The code reads the report and puts the findings in order.
 
 #### 2a. Create rank.py
 
@@ -238,10 +238,10 @@ You will now paste this block into lab shell to create the file rank.py in your 
 
 Look for these as you read:
 
-- rank calls sorted with sort_key, the rule you write in the next block but one, so the order of the findings comes from one small function.
+- rank calls sorted with sort_key, the rule in ranking_rule.py, which you pick in the block after deadlines.py, so the order of the findings comes from one small function.
 - The check for Results at the top of load_findings raises an error for a report with no Results, so an empty scan cannot pass for a clean one.
 - The found dictionary (a lookup table) uses the CVE ID and the package name together as its key, so a second copy of the same finding replaces the first.
-- from ranking_rule import sort_key loads the rule from the file you write yourself in the block after deadlines.py.
+- from ranking_rule import sort_key loads the rule from the file you pick in the block after deadlines.py.
 
 ```bash
 cd /workspace/vm-3
@@ -290,7 +290,7 @@ Example only.
 | wc -l rank.py | Counts the lines of the file you just made. | A quick check that the whole file arrived. The count should match the number in the expected output. |
 | cd /workspace/vm-3 | Moves into the working folder of this module. | The file must land next to the other files, whatever folder you were in before. |
 | cat > rank.py <<'EOF' ... EOF | Writes every line between the two marker lines into the file rank.py. The quotes around EOF keep each dollar sign and backslash exactly as typed. | Lab shell has no editor, so a block like this is how a file is made. Running it twice just writes the same file again. |
-| from ranking_rule import sort_key | Loads the sort rule from ranking_rule.py, the file you write in this step. | The ranking rule is the part you write yourself, so it lives in its own small file. |
+| from ranking_rule import sort_key | Loads the sort rule from ranking_rule.py, the file you pick in this step. | The ranking rule is the part you say in words and then choose, so it lives in its own small file. |
 | if not report.get("Results") | Refuses a report that analyzed nothing, with a clear message. | An empty scan must never look clean, and later it keeps close mode from closing every item. |
 | found[(id, package)] = {...} | Keeps one record per (CVE ID, package). A second copy with the same key replaces the first, which removes duplicates. | Keeping one record per finding is what makes one tracking item per finding possible. |
 | max(scores, default=0.0) | Takes the highest CVSS score any source gave. A finding with no score counts as 0.0. | The score is the second sort key, so every finding needs a number. |
@@ -344,57 +344,103 @@ Example only.
 | due_date(severity, today) | Adds the number of days to today. Returns None when the severity has no deadline. | Turns a severity into a date that Gitea can show on the item. |
 | item_title(finding) | Builds the title, for example HIGH CVE-2020-0001 in flask. The title is also the duplicate check. | One function builds every title, so the same finding always gets the same title and the script can spot an item it already made. |
 
-#### 2c. Your turn: write the sort rule
+#### 2c. Your turn: say how findings must be ranked
 
-You will now write ranking_rule.py, the sort rule, with two gaps on purpose: the score and the fix test are the wrong way round.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- Run the block once so the file exists.
-- Fix the two lines yourself from the note below this block by running the same command again with your own lines.
-
-Look for these as you read:
-
-- The first line of the list is already right: the minus sign makes a high severity number sort first.
-- Python sorts a list of values one item at a time, so the second item only matters when the first two findings tie on the first.
+- Replace the line <type your request here> with one to three plain sentences.
+- Say what the findings are ordered by, which goes first at each level, and what decides between two findings that tie.
+- The rule in section 2.1 is what the check at the end of this step tests, so say that rule in your own words.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/vm-3
-cat > ranking_rule.py <<'EOF'
-"""The sort rule for findings."""
-
-SEVERITY_ORDER = {"CRITICAL": 4, "HIGH": 3, "MEDIUM": 2, "LOW": 1}
-
-
-def sort_key(item):
-    return (
-        -SEVERITY_ORDER.get(item["severity"], 0),
-        item["score"],
-        item["fix"],
-        item["id"],
-    )
+cat > /workspace/vm-3/intent.txt <<'EOF'
+<type your request here>
 EOF
-wc -l ranking_rule.py
+test -s /workspace/vm-3/intent.txt && ! grep -q '<type' /workspace/vm-3/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only.
-12 ranking_rule.py
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat > ranking_rule.py <<'EOF' ... EOF | Writes the starter into the file. Running the command again with different lines replaces the file. | This is how you edit without an editor: write the whole file again. |
-| -SEVERITY_ORDER.get(item["severity"], 0) | Turns the severity word into a number and negates it, so Critical sorts first. This part is already right. | Sorting goes from small to large, so a minus sign puts the largest first. |
-| item["score"] | The first gap. As written, the lowest score sorts first. | Within one severity the rule wants the highest score first. |
-| item["fix"] | The second gap. As written, a finding with no fix (an empty text) sorts before one with a fix. | The rule wants a finding that can be fixed now ahead of one that cannot. |
+| cat > /workspace/vm-3/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the code files of this module. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the order at every level is one an AI cannot quietly change. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 2d. Check your sort rule on the supplied fixture
+#### 2d. Read the two versions the AI wrote
 
-You will now rank the supplied fixture with your rule.
+You will now read the two versions of ranking_rule.py that an AI wrote from a request like yours.
 
-- The command prints True when the whole order is right, then the order it produced.
-- Until you fix the two gaps it prints False.
+- Compare each one with your request, line by line, at each level of the order.
+- Only one version puts every level the way your request says.
+
+Look for these as you read:
+
+- sort_key returns a list of values, and Python compares them one at a time, so the first value matters most and the next one only breaks a tie.
+- A minus sign in front of a number puts the largest first, because sorting goes from small to large.
+- Look at the third value in each version. One of them is not item["fix"] and one is item["fix"] alone. An empty fix text sorts before any version number, so ask yourself which finding that puts first.
+
+```bash
+cat /workspace/vm-3/ai-versions/version-a.py
+echo "----------"
+cat /workspace/vm-3/ai-versions/version-b.py
+```
+
+**Expected output:**
+
+```
+Example only. Two short pieces of code print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.py | Prints the second version. | Both versions are valid Python. The difference is in the order they produce, so a code editor will not tell them apart. |
+
+#### 2e. Pick the version that matches your request
+
+You will now put the version you picked in place as ranking_rule.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command replaces ranking_rule.py with that version and prints it.
+- If you want to change your pick, set the other letter and run this block again.
+
+```bash
+cd /workspace/vm-3
+VERSION=a
+cat /workspace/vm-3/ai-versions/version-$VERSION.py > ranking_rule.py
+cat ranking_rule.py
+```
+
+**Expected output:**
+
+```
+Example only. The sort rule prints: SEVERITY_ORDER and the function sort_key with four values.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../version-$VERSION.py > ranking_rule.py | Replaces ranking_rule.py with the chosen version. > starts the file new and >> adds to a file. | The chosen version becomes the code that the rest of the module uses. |
+| cat ranking_rule.py | Prints the file. | You read back what you put in place. |
+
+#### 2f. Check your pick on the supplied fixture
+
+You will now rank the supplied fixture with the version you picked.
+
+- The command prints True when the whole order matches the rule in section 2.1, then the order it produced.
+- It prints False when your pick orders something differently from the request.
+- The other version is valid code and passes every other check in this module, so only this check tells them apart.
+- If it prints False, set VERSION to the other letter in the previous block and run both blocks again.
 
 ```bash
 cd /workspace/vm-3 && python3 -c 'import rank; ids = [f["id"][-4:] for f in rank.rank(rank.load_findings("fixture-findings.json"))]; print(ids == ["1001", "1006", "1003", "1002", "1005", "1008", "1004", "1007"], ids)'
@@ -409,11 +455,11 @@ True ['1001', '1006', '1003', '1002', '1005', '1008', '1004', '1007']
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| python3 -c '...' | Runs one line of Python. It loads the supplied fixture, ranks it with your rule and prints True if the order matches the rule in section 2.1. | A check that proves your rule before the gate in Step 4 runs it again on the full script. |
+| python3 -c '...' | Runs one line of Python. It loads the supplied fixture, ranks it with your pick and prints True if the order matches the rule in section 2.1. | A check that proves your pick before the gate in Step 4 runs it again on the full script. |
 
-> **NOTE:** Your sort_key must rank by severity, then the highest score first, then a finding with a fix before one without, then the CVE ID. Use the first line of the list as your pattern. Reference, only after you have tried: the second line is -item["score"] and the third is not item["fix"], which is False when a fix exists, and False sorts before True.
+> **NOTE:** The rule in section 2.1 is: severity first, then the highest score first, then a finding that has a fix before one that has none, then the CVE ID. If your sentences left one of these out, the version you picked is checked against the rule anyway.
 
-> **YOUR TURN:** Paste the two blocks, write ranking_rule.py yourself, then run the check.
+> **YOUR TURN:** Paste the two blocks, write your request, read the two versions, pick one, then run the check.
 
 > **CHECKPOINT:** The check prints True, and the order it lists starts 1001, 1006 (both Critical).
 
@@ -932,7 +978,7 @@ exit code: 3
 
 | Control | What it requires, in plain words | Tool or service | Where this module covers it |
 | --- | --- | --- | --- |
-| RA-5 Vulnerability Monitoring and Scanning | Analyze the scan results and remediate vulnerabilities within organization-defined response times, based on an assessment of risk. | The Python files rank.py and deadlines.py that you write. Explained in section 2.1. | Section 3, Steps 1 and 2: read and rank the findings. Section 3, Step 4: a due date is set from the severity. Section 4, Test 1: the due dates are checked. |
+| RA-5 Vulnerability Monitoring and Scanning | Analyze the scan results and remediate vulnerabilities within organization-defined response times, based on an assessment of risk. | The Python files rank.py and deadlines.py, with the sort rule you pick. Explained in section 2.1. | Section 3, Steps 1 and 2: read and rank the findings. Section 3, Step 4: a due date is set from the severity. Section 4, Test 1: the due dates are checked. |
 | SI-2 Flaw Remediation | Identify, report and correct flaws, and (in the SI-2(3) enhancement) measure the time from flaw identification to remediation. | Gitea issues, opened and closed by the Python files gitea_api.py, gitea_items.py and triage.py. Explained in section 2.2. | Section 3, Step 4: one tracked item is opened for each flaw. Section 3, Step 5: a re-scan confirms the fix before the item is closed. The date on each item is what makes the time measurable. Section 4, Tests 1, 2 and 4. |
 | SA-11 Developer Testing and Evaluation | The people who build the system must implement a verifiable flaw remediation process and correct flaws found in testing. | The supplied review gate review_gate.py, and a fresh Trivy scan as the proof of a fix. Explained in section 2.3. | Section 3, Step 4: the review gate checks the triage script before it runs. Section 3, Step 5: the re-scan is the proof that a flaw was corrected. Section 4, Test 3: the gate fails a broken ranking. |
 
@@ -974,7 +1020,7 @@ Each table below says what the control is trying to prevent and how this module'
 
 ### Using this in other environments
 
-- The ranking and deadline code you write is plain Python, and trivy fs, git and the Gitea issue calls use standard tools, so they run anywhere Trivy and a Gitea server are reachable.
+- The ranking and deadline code is plain Python, and trivy fs, git and the Gitea issue calls use standard tools, so they run anywhere Trivy and a Gitea server are reachable.
 - Change these lab values first: GITEA_URL, GITEA_USER and GITEA_TOKEN, the repository vm-app and its branches main and deps-updated, and the namespace security-tools.
 - The tracking calls are the Gitea issues API. Another tracker (GitHub, GitLab, Jira) has its own API, so the create, edit and list calls in the Gitea code must be rewritten for it.
 - The due dates (15, 30 and 90 days) are the lab's table. Put your own response times in deadlines.py.
@@ -999,6 +1045,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of the sort rule that the start state placed for you, as if an AI had written them from your request. Only one orders the findings exactly as you asked. |
 | API | Application Programming Interface: the way a script talks to a program. |
 | Branch | A named line of changes inside a repository. main is the main one; deps-updated holds the developers' fix. |
 | Certificate | A file that proves a server's identity, signed by a trusted authority. |
@@ -1019,6 +1066,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Git | A tool that records the history of a folder of files. |
 | Gitea | A git server that runs in your lab. It holds the repository vm-app and the tracking items. |
 | Gitea API | The web address and rules a script uses to read and change Gitea without the web page. |
+| grep | A command that prints only the lines that match a pattern. |
 | Header | A line of extra information sent with a web request, such as a sign-in token. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |

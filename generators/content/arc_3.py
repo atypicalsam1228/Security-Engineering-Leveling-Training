@@ -36,6 +36,8 @@ MEASURE_PY = (
     "}))"
 )
 
+import textwrap
+
 MODULE = {
     "intent_at_end": True,
     "id": "ARC-3",
@@ -62,7 +64,13 @@ MODULE = {
             "title": "One choice, three conditions, one table",
             "caption": "This is the lab (test) setup: you send test requests and read back what each condition lets through and records, a review gate checks your script, and a supplied script prints the three conditions side by side. In production you would not switch the live policy or create load pods: you would run this test on a non-production cluster, then set the chosen mode through a reviewed change. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
-            "rankdir": "LR",
+            "rankdir": "TB",
+            "columns": [["gate", "timer"], ["results", "cases", "load"], ["compare", "req", "pol"]],
+            "font_scale": 1.6,
+            "ranksep": 0.2,
+            "nodesep": 0.15,
+            "max_height_in": 6.6,
+            "fixed_layout": True,
             "setup": [
                 ("Lab shell", "A container on your laptop", "The test script, the review gate and the comparison all run here and keep their files here, so every condition is tested from the same place."),
                 ("Project arc-measure", "On your cluster", "The test pods and load pods live here, so the test touches only this project."),
@@ -72,25 +80,25 @@ MODULE = {
             ],
             "step_notes": {
                 1: "The lab starts with a project, four test pod files in your arc folder and the Kyverno policy as an Audit file and an Enforce file. No policy is applied to the cluster yet.",
-                2: "You write the test script in your arc folder in lab shell, and the review gate reads it before anything runs.",
+                2: "You state what the test script must do, pick one of two AI-written versions into your arc folder in lab shell, and the review gate reads it before anything runs.",
                 3: "For each condition you switch the policy in the cluster, send test requests from lab shell to the cluster, add 20 load pods to the project, and save what each mode refused and recorded in result files in your arc folder.",
                 4: "The comparison script reads the result files in your arc folder and prints the table of outcomes and records on your screen. A jq filter over the same files then prints the name of the condition that meets the requirement.",
             },
             "zones": [
+                {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
                 {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
                 {"id": "proj", "icon": "brands/openshift", "label": "Project arc-measure", "parent": "cluster", "kind": "group"},
-                {"id": "kyv", "icon": "brands/openshift", "label": "Project kyverno", "parent": "cluster", "kind": "group", "labeljust": "r"},
-                {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
+                {"id": "kyv", "icon": "brands/openshift", "label": "Project kyverno", "parent": "cluster", "kind": "group", "labeljust": "l"},
             ],
             "key": {"k8s/pod": "Kubernetes pod", "brands/python": "Python script", "brands/json": "JSON file", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
                 {"id": "cases", "title": "Four test pod files", "sub": "In the arc folder, each breaks one rule", "zone": "shell"},
                 {"id": "load", "title": "Twenty load pods", "icon": "k8s/pod", "sub": "Kubernetes pods that break all rules", "zone": "proj", "s": 3},
                 {"id": "pol", "title": "Kyverno policy arc-baseline", "sub": "Kyverno policy: none, Audit or Enforce", "zone": "kyv"},
-                {"id": "timer", "title": "Test script", "icon": "brands/python", "sub": "Python script measure.py you write", "zone": "shell", "s": 2},
+                {"id": "timer", "title": "Test script", "icon": "brands/python", "sub": "Python script measure.py you pick", "zone": "shell", "s": 2},
                 {"id": "gate", "title": "Review gate", "icon": "brands/python", "sub": "Python script review_gate.py", "zone": "shell", "kind": "warn", "s": 2},
-                {"id": "res", "title": "Result files", "icon": "brands/json", "sub": "JSON files, one per condition", "zone": "shell", "s": 3},
-                {"id": "cmp", "title": "Comparison table", "sub": "Outcomes and records", "zone": "shell", "kind": "ok", "s": 4},
+                {"id": "results", "title": "Result files", "icon": "brands/json", "sub": "JSON files, one per condition", "zone": "shell", "s": 3},
+                {"id": "compare", "title": "Comparison table", "sub": "Outcomes and records", "zone": "shell", "kind": "ok", "s": 4},
                 {"id": "req", "title": "Requirement check", "sub": "A jq filter you can run again", "zone": "shell", "kind": "ok", "s": 4},
             ],
             "edges": [
@@ -98,9 +106,9 @@ MODULE = {
                 {"a": "gate", "b": "timer", "label": "Reviews", "kind": "warn", "s": 2},
                 {"a": "timer", "b": "cases", "label": "Sends as dry runs", "s": 3},
                 {"a": "load", "b": "pol", "label": "Recorded or refused", "s": 3},
-                {"a": "timer", "b": "res", "label": "Writes", "s": 3},
-                {"a": "res", "b": "cmp", "label": "Read", "kind": "ok", "s": 4},
-                {"a": "res", "b": "req", "label": "Filtered", "kind": "ok", "s": 4},
+                {"a": "timer", "b": "results", "label": "Writes", "s": 3},
+                {"a": "results", "b": "compare", "label": "Read", "kind": "ok", "s": 4},
+                {"a": "results", "b": "req", "label": "Filtered", "kind": "ok", "s": 4},
             ],
             "why_built": (
                 "You work in lab shell on your laptop, and the tool you are choosing a mode for runs on your own cluster. "
@@ -113,7 +121,7 @@ MODULE = {
                 "1. Four test pod files: pod definitions in your arc folder. One is fine and three each break one rule (root user, latest image tag, no limits). They are sent as dry runs, so no pod is created.",
                 "2. Twenty load pods: pods in the arc-measure project that break every rule on purpose, so each mode has something to record.",
                 "3. Kyverno policy arc-baseline: the one policy you switch between no policy, Audit and Enforce. It checks every request to create a pod in arc-measure.",
-                "4. Test script: the Python script measure.py you write. It sends the four test requests and records whether each was allowed or denied.",
+                "4. Test script: the Python script measure.py you pick. It sends the four test requests and records whether each was allowed or denied.",
                 "5. Review gate: the supplied script review_gate.py. It reads your test script and fails it if it makes a common mistake.",
                 "6. Result files: one JSON file for each condition, holding what each request did and what was recorded.",
                 "7. Comparison table: printed by the supplied compare.py, with one column for each condition.",
@@ -131,7 +139,7 @@ MODULE = {
     },
     "objectives": [
         {"label": "Skill", "text": "Test the Audit and Enforce modes of one Kyverno policy against a no-policy baseline, read what each mode lets through and records, and write the choice as a check you can rerun."},
-        {"label": "Tools", "text": "Kyverno policy arc-baseline is the rule being tested, `oc` sends the test requests as dry runs, a Python test script you write collects the outcomes, a review gate script fails a careless test script, and `jq` turns the results into the name of the condition that meets the requirement."},
+        {"label": "Tools", "text": "Kyverno policy arc-baseline is the rule being tested, `oc` sends the test requests as dry runs, a Python test script you pick from two AI-written versions collects the outcomes, a review gate script fails a careless test script, and `jq` turns the results into the name of the condition that meets the requirement."},
         {"label": "Security Function", "text": "Proves what each mode does before it is chosen. The table shows which rule-breaking requests Audit lets through and Enforce blocks, and which records each mode leaves behind."},
         {"label": "NIST SA-8 Security and Privacy Engineering Principles", "text": "The test script, the review gate and a jq filter apply one principle: test each option the same way before choosing. The jq filter makes the choice a check anyone can rerun."},
         {"label": "NIST CM-7 Least Functionality", "text": "Kyverno policy arc-baseline restricts what a pod may ask for, and four test pods show which requests Audit lets through and Enforce blocks."},
@@ -144,7 +152,7 @@ MODULE = {
     ),
     "requirement_bullets": [
         "Purpose: choose between Audit and Enforce mode from test results instead of habit (SA-8, CM-7, AU-12).",
-        "You write a short Python test script that sends four pod requests to the cluster as dry runs, and a review gate checks that test script.",
+        "You say in plain words what a test script must do, pick the one of two AI-written test scripts that does it, and a review gate checks that test script. The script sends four pod requests to the cluster as dry runs.",
         "You run the test script under three conditions (no policy, Audit, Enforce), read the table compare.py prints, and turn the table into a requirement check with jq.",
     ],
     "mapping": [
@@ -153,7 +161,7 @@ MODULE = {
             "plain": "Design choices follow stated engineering principles and are made before the system is built or changed.",
             "source": "NIST",
             "tool": "The test script, the review gate, the comparison script and a jq filter over the result files. Explained in section 2.1.",
-            "covered": "Section 3, Steps 2 to 4: write and gate the test script, collect three conditions, read back the table and write the criterion as a check. Section 4, Test 2: the comparison refuses incomplete data.",
+            "covered": "Section 3, Steps 2 to 4: pick and gate the test script, collect three conditions, read back the table and write the criterion as a check. Section 4, Test 2: the comparison refuses incomplete data.",
             "cite": [
                 {"file": NIST, "quote": "Apply the following systems security and privacy engineering principles in the specification, design, development, implementation, and modification of the system and system components"},
             ],
@@ -237,6 +245,7 @@ MODULE = {
         ("oc", "The command-line tool for OpenShift. You type oc to ask the cluster questions."),
         ("jq", "A tool that picks one value out of JSON text."),
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF."),
+        ("AI versions", "Two finished versions of the test script that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
         ("Load pods", "Twenty small pods that break every rule on purpose, including the no-latest rule through a deliberate :latest image tag, created to give each mode something to record."),
     ],
     "concepts": [
@@ -311,55 +320,80 @@ MODULE = {
             "checkpoint": "No arc-baseline policy exists, and the root pod's security settings do not include runAsNonRoot.",
         },
         {
-            "title": "Write the test script and pass the review gate",
-            "learn": "Saving measure.py and running the review gate gives you one test script that sends the four requests as dry runs. A pass means it avoids the mistakes the gate looks for.",
-            "takeaway": "Gate the test script before you trust the results it makes.",
+            "title": "Say what the test must do, pick the script and pass the review gate",
+            "learn": "Picking measure.py from two AI-written versions, then running the review gate and a check against your request, gives you one test script that sends the four requests as dry runs. A pass means it avoids the mistakes the gate looks for and does what you asked.",
+            "takeaway": "Gate the test script, and check it against your own request, before you trust the results it makes.",
             "controls": [
-                {"id": "SA-8 Security and Privacy Engineering Principles", "how": "One test script, passed through a gate that fails common mistakes, tests every condition the same way, so the results can be trusted."},
+                {"id": "SA-8 Security and Privacy Engineering Principles", "how": "One test script, picked against your request and passed through a gate that fails common mistakes, tests every condition the same way, so the results can be trusted."},
             ],
-            "why": "The script sends the four test requests to the cluster as dry runs and records whether each is allowed or denied.",
-            "blocks": [
+            "why": "The script sends the four test requests to the cluster as dry runs and records whether each is allowed or denied. You state in plain words what the script must do, pick the one of two AI-written versions that does exactly that, and check your pick.",
+        "blocks": [
                 {
                     "code": (
-                        "mkdir -p \"$HOME/arc\"\n"
-                        "cd \"$HOME/arc\"\n"
-                        "cat > measure.py <<'EOF'\n"
-                        + MEASURE_PY
-                        + "\nEOF\n"
-                        "ls -l measure.py"
+                        "cat > \"$HOME/arc/intent.txt\" <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s \"$HOME/arc/intent.txt\" && ! grep -q '<type' \"$HOME/arc/intent.txt\" && echo ok || echo NOT-YET"
                     ),
-                    "label": 'Save the test script',
-                    "expect": 'Example only. Date and size will differ.\n-rw-r--r-- 1 <user> <group> <size> <date> measure.py',
-                    "intro": 'You will now make the test script measure.py in your arc folder by pasting the whole block at once into the lab shell. The paste prints only the file listing; you run measure.py in Step 3.',
-                    "look_for": [
-                        "Look for the mode taken from the command line: the result file must say which condition it measured.",
-                        "Look for the --dry-run=server option: the cluster runs every admission check but saves nothing, so you can repeat the request.",
-                    ],
+                    "label": 'Your turn: say what the test script must do',
+                    "intro": 'You will now write the request you would give an AI, the one part of the module you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the requests the script sends (the four test pod files, as server-side dry runs), what it records for each (allowed or denied, and a timing), and what it must never do. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cd ... cat > measure.py <<'EOF' ... EOF", "Moves into the arc folder and writes everything between the first and last line into measure.py. The quotes around EOF keep the text exactly as typed.", "The lab has no editor, so a paste is how you make a file. The script text is Python (a programming language), which the lab shell already has as python3."),
-                        ("`mode = sys.argv[1]`", "Takes the condition name (none, audit or enforce) from the command line.", "The result file must say which condition it measured, or three files could not be told apart."),
-                        ("cases, names, SAMPLES", "Where the test pods are, which four there are, and how many timing samples (one timing from one request) the script takes.", "Keeps the four cases and the sample size in one place, so every condition is measured the same way."),
-                        ("`def admit(name)`", "Sends one dry-run create request and returns how long it took and whether it was accepted.", "One small function means every request is sent and timed in the same way."),
-                        ("--dry-run=server", "The cluster runs every admission check but saves nothing, so you can repeat it without creating objects.", "The timing must include the admission check, and a dry run lets you repeat it many times without creating anything."),
-                        ("`time.perf_counter()`", "A clock built for measuring short intervals. It does not jump when the system time changes.", "A clock that can jump would give a wrong delay, and the gate rejects scripts that use one."),
-                        ("outcomes = {...}", "Runs each of the four cases once and writes allowed or denied for each.", "These four answers are what the table later shows as what each mode lets through."),
-                        ("[...][1:] inside sorted(...)", "Takes 25 timings in the order they were made, drops the first one, which includes warm-up, and sorts the other 24.", "The first request is slower for reasons unrelated to the policy, so leaving it out keeps the median fair."),
-                        ("statistics.median, p95", "Reports the middle timing and the 95th percentile, not the mean, which one slow outlier can distort.", "The median shows the usual delay and the p95 shows the slow tail, which an average would hide."),
+                        ("cat > \"$HOME/arc/intent.txt\" <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your arc folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the requests, the records and the limit is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
                     ],
                 },
                 {
-                    "code": f"cd {ARC}\"\npython3 review_gate.py measure.py",
-                    "label": 'Run the review gate on your script',
-                    "intro": 'You will now run the supplied review gate on your script. The gate only reads the file.',
-                    "expect": 'Example only. If your script has a mistake, you see one FAIL line for each rule it breaks.\nreview gate: PASSED',
+                    "code": (
+                        "cat \"$HOME/arc/ai-versions/version-a.py\"\n"
+                        "echo \"----------\"\n"
+                        "cat \"$HOME/arc/ai-versions/version-b.py\""
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read the two versions of the test script that an AI wrote from a request like yours. Compare each one with your request, line by line. Look for these as you read: which command sends each request and whether it is a server-side dry run, how the script decides that a request was allowed or denied, and what it records when the cluster gives an answer the script did not expect, such as an error because the cluster could not be reached. Both versions are valid Python, both drop the first timing (the warm-up) and report the median and the p95, and both pass the review gate. Only one does what your request says.',
+                    "expect": 'Example only. Two short Python scripts print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions run and look alike, so a formatting check or the review gate will not tell them apart. Only your request does."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cd \"$HOME/arc\"\n"
+                        "VERSION=a\n"
+                        "cp \"$HOME/arc/ai-versions/version-$VERSION.py\" measure.py\n"
+                        "ls -l measure.py"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to measure.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. If you want to change your pick, set the other letter and run this block again: the copy replaces the file.',
+                    "expect": 'Example only. Date and size will differ.\n-rw-r--r-- 1 <user> <group> <size> <date> measure.py',
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.py measure.py", "Copies the chosen version to measure.py in your arc folder, replacing any earlier copy.", "Every later step runs measure.py, so this is the version that is used."),
+                        ("ls -l measure.py", "Lists the file with its size and date.", "You see the file you will run in Step 3 is there."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cd \"$HOME/arc\"\n"
+                        "python3 review_gate.py measure.py\n"
+                        "PATH=\"$HOME/arc/fake-oc:$PATH\" python3 measure.py none | jq '.outcomes | all(. != \"allowed\")'"
+                    ),
+                    "label": 'Check your pick and run the review gate',
+                    "intro": 'You will now run the supplied review gate on your pick, then test it against your request. The test runs the script with a stand-in for oc, supplied in your arc folder, that always fails. No request reaches the cluster. A script that does what your request says must not record a request as allowed when the cluster never said yes, so the last line prints true when it does not and false when it does. Both versions pass the review gate, so only your request tells them apart. If the last line prints false, you took the wrong version: run the block that picks the version, set the other letter and run this block again. The gate only reads the file.',
+                    "expect": 'Example only. If your script has a mistake, you see one FAIL line for each rule it breaks.\nreview gate: PASSED\ntrue',
                     "lines": [
                         ("cd ...", "Moves into the arc folder.", "The gate and your script are both there."),
                         ("review_gate.py measure.py", "Reads your script without running it and prints one FAIL line for each rule it breaks, then PASSED or FAILED.", "Catches the common mistakes before you spend minutes collecting results you could not trust."),
+                        ("PATH=\"$HOME/arc/fake-oc:$PATH\" python3 measure.py none", "Runs the script once with the stand-in oc first on the search path, so every request fails. The setting lasts for this one command.", "The stand-in answers like a cluster that cannot be reached, so you can see what the script records when it gets no yes."),
+                        ("jq '.outcomes | all(. != \"allowed\")'", "Reads the four recorded outcomes and prints true when none of them says allowed, false when any does.", "A request that the cluster never accepted must not be recorded as allowed, or a broken test would look like a policy that lets everything through."),
                     ],
                 },
             ],
-            "tip": "Save the script as $HOME/arc/measure.py. The gate's rules are in review_gate.py if you want to read them.",
-            "checkpoint": "The gate prints review gate: PASSED.",
+            "tip": "The version you pick is saved as $HOME/arc/measure.py. The gate's rules are in review_gate.py if you want to read them.",
+            "checkpoint": "The gate prints review gate: PASSED, and the last line prints true: your pick does not record an unanswered request as allowed.",
         },
         {
             "title": "Collect all three conditions, and test the gate meanwhile",
@@ -420,7 +454,7 @@ MODULE = {
                     ],
                 },
             ],
-            "note": "If the gate fails inside the loop, read its FAIL lines in loop.log, fix measure.py and run the loop again. Do not run lab start for this module again after this step: it clears the results folder.",
+            "note": "If the gate fails inside the loop, read its FAIL lines in loop.log, pick the version into measure.py again and run the loop again. Do not run lab start for this module again after this step: it clears the results folder.",
             "tip": "To redo one condition, run: bash \"$HOME/arc/set_mode.sh\" audit && python3 \"$HOME/arc/measure.py\" audit > \"$HOME/arc/results/audit.json\" && python3 \"$HOME/arc/snapshot.py\" audit",
             "checkpoint": "The careless script prints six FAIL lines, review gate: FAILED and exit code 1. Three files exist in the results folder: none.json, audit.json and enforce.json. The log shows snapshot saved three times.",
         },
@@ -559,3 +593,9 @@ MODULE["portability"] = {
         ("Test images", "ubi-minimal 9.5 and latest from registry.access.redhat.com", "Any image your cluster can pull, with one pinned and one latest", "The image names in the case files."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 40, break_long_words=False))

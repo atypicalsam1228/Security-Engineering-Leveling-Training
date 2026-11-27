@@ -410,10 +410,16 @@ MODULE = {
             "title": "A shared gate that every team pipeline inherits",
             "caption": "A team pipeline clones the repository, scans the base image, and calls the shared gate. The gate reads the platform's rules and code from one ConfigMap, the team's exceptions from the repository, and a ledger of first-seen dates from a volume. The gate passes or blocks, and reports the time to fix and the expired exceptions. The lab (test) setup keeps the ledger as a file on a volume, with the rules in a ConfigMap you create yourself. In production the ledger lives in a database or tracking system, the platform team owns the ConfigMap through reviewed changes, and a scheduled job refreshes the known-exploited list. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
-            "rankdir": "TB",
+            "rankdir": "LR",
+            "columns": [["exc", "repo"], ["team", "config", "ledger", "scan"], ["gate"]],
+            "fixed_layout": True,
+            "font_scale": 1.9,
+            "ranksep": 0.4,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
             "step_notes": {
                 1: "In lab shell you count what each candidate rule would block in the supplied scan file of the team's base image, and you write the chosen rules to a policy file in your folder.",
-                2: "You write the rule check in your folder in lab shell and read the exceptions code. The exceptions are a file named exceptions.json in the folder .vm of the team's repository on Gitea.",
+                2: "You state the rule check in plain words, pick the one of two AI-written versions in your folder in lab shell, and read the exceptions code. The exceptions are a file named exceptions.json in the folder .vm of the team's repository on Gitea.",
                 3: "You read the ledger code and write the command-line gate in your folder in lab shell, and you run the gate there on fixtures.",
                 4: "The gate runs in the project build as a shared Tekton task in a pipeline: clone from Gitea, scan, gate. The rules and code come from one ConfigMap in the project build.",
                 5: "The gate reports its measurements in a task result kept in the cluster, and other team pipelines in the project build are patched to call the same tasks.",
@@ -421,23 +427,23 @@ MODULE = {
             "zones": [
                 {"id": "cluster", "icon": "brands/openshift", "label": "Your cluster (OpenShift)", "kind": "boundary"},
                 {"id": "gitea", "icon": "brands/gitea", "label": "Gitea (the git server)", "parent": "cluster", "kind": "group"},
-                {"id": "build", "icon": "k8s/ns", "label": "Project build", "parent": "cluster", "kind": "group"},
+                {"id": "build", "labelloc": "b", "icon": "k8s/ns", "label": "Project build", "parent": "cluster", "kind": "group"},
             ],
             "key": {"brands/git": "Git repository", "brands/json": "JSON file", "k8s/cm": "Kubernetes config map", "k8s/pvc": "Kubernetes volume claim", "brands/tekton": "Tekton task or pipeline", "brands/gitea": "Gitea git server", "k8s/ns": "OpenShift project (Kubernetes namespace)", "brands/openshift": "OpenShift cluster"},
             "nodes": [
-                {"id": "repo", "icon": "brands/git", "title": "Team repository", "sub": "Git repository vm-app: code and Dockerfile", "zone": "gitea"},
-                {"id": "exc", "icon": "brands/json", "title": "Exceptions file", "sub": "JSON file .vm/exceptions.json in the team repository", "zone": "gitea", "kind": "warn", "s": 2},
-                {"id": "config", "icon": "k8s/cm", "title": "Gate ConfigMap", "sub": "Kubernetes config map risk-gate-config: rules and gate code", "zone": "build", "s": 4},
-                {"id": "ledger", "icon": "k8s/pvc", "title": "Ledger volume", "sub": "Kubernetes volume claim: first seen and fixed dates", "zone": "build", "s": 4},
-                {"id": "scan", "icon": "brands/tekton", "title": "Scan task", "sub": "Tekton task risk-scan, runs Trivy on the base image", "zone": "build", "s": 4},
-                {"id": "gate", "icon": "brands/tekton", "title": "Gate task", "sub": "Tekton task risk-gate, runs the Python gate: pass or block", "zone": "build", "kind": "ok", "s": 4},
-                {"id": "team", "icon": "brands/tekton", "title": "Other team pipelines", "sub": "Tekton pipelines that adopt the same tasks", "zone": "build", "s": 5},
+                {"id": "repo", "icon": "brands/git", "title": "Team repository", "sub": "Git repository vm-app: code\nand Dockerfile", "zone": "gitea"},
+                {"id": "exc", "icon": "brands/json", "title": "Exceptions file", "sub": "JSON file\n.vm/exceptions.json in the\nteam repository", "zone": "gitea", "kind": "warn", "s": 2},
+                {"id": "config", "icon": "k8s/cm", "title": "Gate ConfigMap", "sub": "Kubernetes config map\nrisk-gate-config: rules and\ngate code", "zone": "build", "s": 4},
+                {"id": "ledger", "icon": "k8s/pvc", "title": "Ledger volume", "sub": "Kubernetes volume claim:\nfirst seen and fixed dates", "zone": "build", "s": 4},
+                {"id": "scan", "icon": "brands/tekton", "title": "Scan task", "sub": "Tekton task risk-scan, runs\nTrivy on the base image", "zone": "build", "s": 4},
+                {"id": "gate", "icon": "brands/tekton", "title": "Gate task", "sub": "Tekton task risk-gate, runs\nthe Python gate: pass or\nblock", "zone": "build", "kind": "ok", "s": 4},
+                {"id": "team", "icon": "brands/tekton", "title": "Other team pipelines", "sub": "Tekton pipelines that adopt\nthe same tasks", "zone": "build", "s": 5},
             ],
             "edges": [
                 {"a": "repo", "b": "scan", "n": 1, "label": "Cloned", "s": 4},
                 {"a": "scan", "b": "gate", "n": 2, "label": "Report", "kind": "ok", "flat": True, "s": 4},
                 {"a": "config", "b": "gate", "n": 3, "label": "Rules", "s": 4},
-                {"a": "exc", "b": "gate", "n": 4, "label": "Exceptions", "kind": "warn", "s": 4},
+                {"a": "exc", "b": "gate", "n": 4, "beside": True, "label": "Exceptions", "kind": "warn", "s": 4},
                 {"a": "ledger", "b": "gate", "n": 5, "label": "Dates, read and saved", "flat": True, "s": 4},
                 {"a": "team", "b": "gate", "n": 6, "label": "Call", "flat": True, "s": 5},
             ],
@@ -599,6 +605,7 @@ MODULE = {
         ("Service account", "A name that programs, such as pipeline pods, run as inside the cluster. The one called pipeline has the access the lab gave it."),
         ("oc", "The command-line tool for OpenShift. You type oc to ask the cluster questions."),
         ("jq", "A tool that picks one value out of JSON text."),
+        ("AI versions", "Two finished versions of the last lines of the rule check that the start state placed for you, as if an AI had written them from your request. Only one matches findings exactly as you asked."),
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF."),
         ("Pull request", "A request to merge a branch so that someone can review the change first."),
         ("Function", "A named piece of code that takes inputs and gives back an answer."),
@@ -770,7 +777,7 @@ MODULE = {
                     ],
                 },
             ],
-            "action": "Run the first two blocks and read the counts. Paste the policy block to create policy.json. The file reference-rule_match.py is now in your folder: do not open it yet. Step 2 says when.",
+            "action": "Run the first two blocks and read the counts. Paste the policy block to create policy.json. The file reference-rule_match.py is now in your folder as an answer key for the lab; the exercise does not use it.",
             "checkpoint": "You can say how many findings the broadest rule would block compared with the fixable-only rule, the list holds more than zero IDs, and policy.json is saved.",
         },
         {
@@ -778,16 +785,16 @@ MODULE = {
             "learn": "Writing the matches function and checking it against ten known cases proves the gate will block what it should and pass what it should, before the gate itself is assembled.",
             "takeaway": "The cases that must not match are as important as the ones that must; prove your function can say no.",
             "controls": [
-                {"id": "SA-11 Developer Testing and Evaluation", "how": "The control asks for a verifiable flaw remediation process. You write the function that decides whether a finding matches a rule and prove it with a check that has known answers, and you read the code that decides whether an exception is active, expired or invalid."},
+                {"id": "SA-11 Developer Testing and Evaluation", "how": "The control asks for a verifiable flaw remediation process. You state what the function that decides whether a finding matches a rule must do, pick the version that does it, and prove it with a check that has known answers, and you read the code that decides whether an exception is active, expired or invalid."},
             ],
-            "why": "The gate rests on one small function, matches, which decides whether one finding matches one rule. You write the last three of its five conditions yourself from the spec below, and a supplied check tells you whether your function gives the right answer for ten cases. Read gate_rules.py and gate_exceptions.py first; you do not write them. gate_rules.py calls your function for each rule and lists the findings that block, and gate_exceptions.py reads the exceptions file and classifies each entry as active, expired or invalid.",
+            "why": "The gate rests on one small function, matches, which decides whether one finding matches one rule. You state the last three of its five conditions in your own words, pick the one of two AI-written versions that follows them, and a supplied check tells you whether your function gives the right answer for ten cases. Read gate_rules.py and gate_exceptions.py first; you do not write them. gate_rules.py calls your function for each rule and lists the findings that block, and gate_exceptions.py reads the exceptions file and classifies each entry as active, expired or invalid.",
             "blocks": [
                 {
                     "code": "cd /workspace/vm-5\ncat gate_rules.py\ncat gate_exceptions.py",
                     "label": 'Read the two supplied files',
                     "intro": 'You will now print the two supplied files, which Step 1 copied into your folder. Nothing is changed.',
                     "expect": 'Example only. The text of the two files, about 50 lines in all.\n"""List the findings that block, using matches() from rule_match.py."""\n(the rest of gate_rules.py, then gate_exceptions.py)',
-                    "look_for": ['gate_rules.py takes matches from a file named rule_match.py, which you write in the next block.', 'evaluate skips any finding excused by an active exception before it looks at the rules, and marks each remaining finding as exploited when its ID is on the list.', 'Each blocking record names the rules it matched and the age of the finding.', 'REQUIRED lists the fields every entry must have, filled in. An empty reason makes the entry invalid.', 'classify returns invalid, expired or active. An expiry further away than the policy limit is invalid.', 'A missing exceptions file means no exceptions, so a team with none does not need an empty file.'],
+                    "look_for": ['gate_rules.py takes matches from a file named rule_match.py, which you build in the next blocks.', 'evaluate skips any finding excused by an active exception before it looks at the rules, and marks each remaining finding as exploited when its ID is on the list.', 'Each blocking record names the rules it matched and the age of the finding.', 'REQUIRED lists the fields every entry must have, filled in. An empty reason makes the entry invalid.', 'classify returns invalid, expired or active. An expiry further away than the policy limit is invalid.', 'A missing exceptions file means no exceptions, so a team with none does not need an empty file.'],
                     "lines": [
                         ("cat gate_rules.py", "Prints the supplied rule code.", "You read what calls your function before you write it."),
                         ("from rule_match import matches", "Takes your function from the file rule_match.py in the same folder.", "Until that file exists, the gate cannot start."),
@@ -801,9 +808,9 @@ MODULE = {
                     "lang": "bash",
                     "code": "cd " + WORK + "\ncat > rule_match.py <<'EOF'\n" + RULE_MATCH_HEAD + "EOF\nwc -l rule_match.py",
                     "label": 'Create rule_match.py, the part that is given',
-                    "intro": 'You will now create rule_match.py with the function header and its first two conditions already written. You add the rest in the next block. Pasting this block again starts the file over.',
+                    "intro": 'You will now create rule_match.py with the function header and its first two conditions already written. The last lines are picked in the blocks that follow. Pasting this block again starts the file over, which is how you retry the pick.',
                     "expect": 'Example only.\n9 rule_match.py',
-                    "look_for": ['The function takes the rule from policy.json, one finding, the finding\'s age in days, and the exposure the pipeline was given.', 'Each condition is an if that returns False when the rule names a condition the finding does not meet. Your three conditions follow the same pattern.', 'If every if passes, the function must still end with a return that gives True or False. You write that.'],
+                    "look_for": ['The function takes the rule from policy.json, one finding, the finding\'s age in days, and the exposure the pipeline was given.', 'Each condition is an if that returns False when the rule names a condition the finding does not meet. The three conditions you pick follow the same pattern.', 'If every if passes, the function must still end with a return that gives True or False. The version you pick supplies that.'],
                     "lines": [
                         ("cd /workspace/vm-5", "Moves into the working folder of this module.", "The file must land next to the other files, whatever folder you were in before."),
                         ("cat > rule_match.py <<'EOF' ... EOF", "Writes every line between the two marker lines into the file rule_match.py. The single > starts the file new.", "Lab shell has no editor, so a block like this is how a file is made. The quotes around EOF keep each character exactly as typed."),
@@ -814,32 +821,43 @@ MODULE = {
                     ],
                 },
                 {
-                    "lang": "bash",
-                    "code": (
-                        "cd " + WORK + "\n"
-                        "cat >> rule_match.py <<'EOF'\n"
-                        "    # Write three conditions here. Indent each line by four spaces.\n"
-                        "    # Condition 3: if the rule names \"exploited\", return False unless the finding's \"exploited\" equals it.\n"
-                        "    # Condition 4: return False if age_days is less than the rule's \"min_age_days\" (a rule that has none means 0).\n"
-                        "    # Last line: return True only when the rule's \"exposure\" equals the exposure given (a rule that names none matches any exposure).\n"
-                        "EOF\n"
-                        "wc -l rule_match.py"
-                    ),
-                    "label": 'Add your three conditions to rule_match.py',
-                    "intro": 'You will now add the rest of the function. Before you run this block, delete the four comment lines and type your own code in their place, with four spaces at the start of each line. The double >> adds to the end of the file, so run this block only once; to start again, run the previous block first.',
-                    "expect": 'Example only. Run as given, with only the four comment lines added, the count is 13. Your count depends on how you write the lines, and the reference answer gives 14.\n13 rule_match.py',
-                    "look_for": ['Write conditions 3 and 4 as if statements like the two you were given. The last line is a return, not an if.', 'Python needs the four spaces at the start of every line. Without them it stops with an indentation error.', 'Run as it is, this block adds only comments, and the check in the next block will say which cases fail. That is a safe way to see what is missing.'],
+                    "code": "cat > /workspace/vm-5/intent.txt <<'EOF'\n<type your request here>\nEOF\ntest -s /workspace/vm-5/intent.txt && ! grep -q '<type' /workspace/vm-5/intent.txt && echo ok || echo NOT-YET",
+                    "label": "Your turn: say what the last three conditions must do",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. The first two conditions of the function, severity and fix, are given. Replace the line <type your request here> with one to three plain sentences about the other conditions. Say what the known-exploited flag must do, what the rule's minimum age must do (say whether a finding exactly that old counts), what the exposure must do, and what happens to a condition the rule does not name. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("cat >> rule_match.py <<'EOF' ... EOF", "Adds the lines you type to the end of the file. The double >> adds and does not start new.", "The first half of the function stays as given, and only your part is new."),
-                        ("Condition 3", "The finding's exploited flag must equal the one the rule names. gate_rules.py sets the flag from the known-exploited list.", "This is how the known-exploited rule matches only listed findings."),
-                        ("Condition 4", "A finding younger than the rule's minimum age does not match. A rule with no minimum uses 0, so every age passes.", "This is how the overdue rule waits 30 days from the ledger's first-seen date."),
-                        ("Last line", "Returns True only when the exposure agrees. A rule that names no exposure always agrees.", "This is how the exposed rules switch on only when the pipeline says external."),
+                        ("cat > /workspace/vm-5/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the code files of this module.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that says what happens at the edge, such as an age exactly equal to the minimum, is one an AI cannot quietly change."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": "cat /workspace/vm-5/ai-versions/version-a.py\necho \"----------\"\ncat /workspace/vm-5/ai-versions/version-b.py",
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the last lines of rule_match.py that an AI wrote from a request like yours. Each one adds the known-exploited condition, the minimum age condition and a last line that returns the answer. Compare each one with your request, line by line. Only one version treats a finding that is exactly as old as the minimum age the way your request says.",
+                    "look_for": ['A condition is an if that returns False when the rule names something the finding does not meet.', 'age_days < minimum means the finding is too young only when it is below the minimum. age_days <= minimum also rejects a finding that is exactly as old.', 'rule.get("min_age_days", 0) means a rule with no minimum uses 0, so every age passes. Check the default in each version.', 'The last line is a return, and it returns True only when the exposure agrees.'],
+                    "expect": "Example only. Two short pieces of code print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python. The difference is in which findings they match, so a code editor will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": "cd /workspace/vm-5\nVERSION=a\ncat /workspace/vm-5/ai-versions/version-$VERSION.py >> rule_match.py\ncat rule_match.py",
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now add the version you picked to the end of rule_match.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of the file and prints the whole file. If you want to change your pick, run the block that created rule_match.py to start the file over, then run this one again with the other letter.",
+                    "expect": "Example only. The whole function prints: the header, the two given conditions and the lines you picked, about fourteen lines.",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.py >> rule_match.py", "Adds the chosen version to the end of rule_match.py. >> adds to a file and > replaces it.", "The chosen version becomes the code that the rest of the module uses."),
+                        ("cat rule_match.py", "Prints the file.", "You read back what you put in place."),
                     ],
                 },
                 {
                     "code": "cd /workspace/vm-5\npython3 check_matches.py",
                     "label": 'Check your function',
-                    "intro": 'You will now run the supplied check, which calls your function on ten cases with known answers. Run the check again after every change to rule_match.py. If it fails at once with an import error, rule_match.py is probably empty (a heredoc pasted twice): check with wc -l rule_match.py and write it again.',
+                    "intro": 'You will now run the supplied check, which calls your function on ten cases with known answers. It prints ok when every case is right, and the names of the cases that came out wrong when your pick differs from the request. The other version is valid code and passes every other check in this module, so only this check tells them apart. If it names a case, start rule_match.py over, pick the other letter and run this check again. If it fails at once with an import error, rule_match.py is probably empty (a heredoc pasted twice): check with wc -l rule_match.py and write it again.',
                     "expect": 'Example only. When every case is right:\nok: all 10 cases\n(when some are wrong, the line "not yet right:" and then the name of each case that came out wrong)',
                     "lines": [
                         ("python3 check_matches.py", "Runs your function on ten cases: some must match and some must not, across severity, fix, listed, age and exposure.", "The cases that must not match prove your function can say no, which is as important as saying yes."),
@@ -848,9 +866,9 @@ MODULE = {
                     ],
                 },
             ],
-            "action": "Run the first block and read the two files. Paste the second block. Write your three conditions and run the third block. Run the check and fix your lines until it says ok. Only then read reference-rule_match.py with cat, and compare it with yours.",
+            "action": "Run the first block and read the two files. Paste the second block. Write your request, read the two versions, pick one and run the check. If it names a case, start the file over and pick the other.",
             "checkpoint": "The check prints ok: all 10 cases.",
-            "note": "Spec for matches: a rule matches a finding only when every condition the rule names holds, and a condition the rule does not name is ignored. The five conditions, in order, are severity, fix, exploited, minimum age in days, and exposure. The first two are given.",
+            "note": "The standard is: a rule matches a finding only when every condition the rule names holds, and a condition the rule does not name is ignored. The five conditions, in order, are severity, fix, exploited, minimum age in days, and exposure. The first two are given. If your sentences left something out, the version you picked is checked against this standard anyway.",
         },
         {
             "title": "Read the ledger, write the gate, and run it on fixtures",
@@ -909,7 +927,7 @@ MODULE = {
                     ],
                 },
             ],
-            "action": "Read the ledger code, paste the two parts of gate.py, then run the last block. The gate uses the rule_match.py you wrote in Step 2.",
+            "action": "Read the ledger code, paste the two parts of gate.py, then run the last block. The gate uses the rule_match.py you built in Step 2.",
             "checkpoint": "The exit code is 1, three findings block with named rules, the exceptions line shows one active, one expired and two invalid.",
         },
         {

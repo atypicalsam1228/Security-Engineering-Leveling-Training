@@ -13,11 +13,21 @@ def HD(name: str, body: str) -> str:
     return "cat > " + name + " <<'EOF'\n" + body.rstrip("\n") + "\nEOF"
 
 
+def HA(name: str, body: str) -> str:
+    return "cat >> " + name + " <<'EOF'\n" + body.rstrip("\n") + "\nEOF"
+
+
 WORKDIR = "cd /workspace/iac-3"
+VDIR = "/workspace/iac-3/ai-versions"
+CHECK_PICK = (
+    "python3 -c \"import yaml; r = [o for o in yaml.safe_load(open('ansible/baseline.yml'))[0]['vars']['baseline'] if o['kind'] == 'Role'][0]['rules']; "
+    "print(str(len(r) == 1 and r[0]['apiGroups'] == [''] and sorted(r[0]['resources']) == ['configmaps', 'pods', 'services'] "
+    "and sorted(r[0]['verbs']) == ['get', 'list', 'watch']).lower())\""
+)
 HD_ROW = "A heredoc makes a whole file with a paste, so you need no editor."
 
 
-PLAYBOOK = r'''---
+PB_HEAD = r'''---
 - name: Apply the iac-lab baseline
   hosts: localhost
   connection: local
@@ -48,16 +58,9 @@ PLAYBOOK = r'''---
         spec:
           podSelector: {}
           policyTypes: [Ingress, Egress]
-      - apiVersion: rbac.authorization.k8s.io/v1
-        kind: Role
-        metadata:
-          name: iac-reader
-          namespace: iac-lab
-        rules:
-          - apiGroups: [""]
-            resources: [configmaps, pods, services]
-            verbs: [get, list, watch]
-      - apiVersion: rbac.authorization.k8s.io/v1
+'''
+
+PB_TAIL = r'''      - apiVersion: rbac.authorization.k8s.io/v1
         kind: RoleBinding
         metadata:
           name: iac-reader-binding
@@ -226,6 +229,12 @@ MODULE = {
             "caption": "In the lab (test) setup, a lab shell on your computer runs the tools against your own cluster. Terraform code and an Ansible playbook each hold the five baseline objects. You change the five objects by hand to test the tools, then add a check for what neither tool sees. In production a pipeline runs the same checks against the real cluster and nobody changes the objects by hand. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["drift"], ["tf", "pb", "conf"], ["extra", "guard"]],
+            "font_scale": 2.0,
+            "ranksep": 0.4,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
+            "fixed_layout": True,
             "step_notes": {
                 1: "Terraform code created the baseline objects in namespace iac-lab and keeps a state file. You write the Ansible playbook for the same objects and lint it. Ansible keeps no state file.",
                 2: "The playbook applies to the namespace, finds that the objects already match, recreates a deleted one, and Terraform still plans no changes.",
@@ -233,26 +242,26 @@ MODULE = {
                 4: "One script, drift_check.sh, runs the code check, the Terraform plan, the Ansible check and the live check, and reports one exit code.",
             },
             "zones": [
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift\ncluster, in AWS)", "kind": "boundary"},
                 {"id": "ns", "icon": "brands/openshift", "label": "Namespace iac-lab", "parent": "cluster", "kind": "group"},
-                {"id": "ws", "label": "Your lab shell (a container on your computer)", "kind": "boundary"},
+                {"id": "ws", "label": "Your lab shell (a container on your\ncomputer)", "kind": "boundary"},
                 {"id": "folder", "label": "Folder /workspace/iac-3", "parent": "ws", "kind": "group"},
             ],
             "key": {"brands/terraform": "Terraform code", "brands/ansible": "Ansible playbook", "brands/python": "Python script", "brands/gnubash": "Shell script", "k8s/rb": "Kubernetes role binding", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
-                {"id": "objs", "title": "Baseline objects", "sub": "Namespace, quota, default-deny, role, binding", "zone": "ns"},
-                {"id": "extra", "icon": "k8s/rb", "title": "Extra role binding", "sub": "Kubernetes role binding added by hand in Test 2, in no code", "zone": "ns", "kind": "bad", "s": 3},
-                {"id": "tf", "icon": "brands/terraform", "title": "Terraform code", "sub": "Supplied Terraform files, with a state file", "zone": "folder"},
-                {"id": "pb", "icon": "brands/ansible", "title": "Ansible playbook", "sub": "Playbook baseline.yml you write, no state file", "zone": "folder", "kind": "ok", "s": 1},
-                {"id": "conf", "icon": "brands/python", "title": "Conformance check", "sub": "Python script conformance.py: live objects against the code", "zone": "folder", "kind": "ok", "s": 3},
-                {"id": "drift", "icon": "brands/gnubash", "title": "Combined gate script drift_check.sh", "sub": "Shell script with one exit code", "zone": "folder", "kind": "warn", "s": 4},
+                {"id": "drift", "icon": "brands/gnubash", "title": "Combined gate script drift_check.sh", "sub": "Shell script with\none exit code", "zone": "folder", "kind": "warn", "s": 4},
+                {"id": "guard", "title": "Baseline objects", "sub": "Namespace, quota,\ndefault-deny, role,\nbinding", "zone": "ns"},
+                {"id": "extra", "icon": "k8s/rb", "title": "Extra role binding", "sub": "Kubernetes role\nbinding added by\nhand in Test 2, in\nno code", "zone": "ns", "kind": "bad", "s": 3},
+                {"id": "tf", "icon": "brands/terraform", "title": "Terraform code", "sub": "Supplied Terraform\nfiles, with a state\nfile", "zone": "folder"},
+                {"id": "conf", "icon": "brands/python", "title": "Conformance check", "sub": "Python script\nconformance.py: live\nobjects against the\ncode", "zone": "folder", "kind": "ok", "s": 3},
+                {"id": "pb", "icon": "brands/ansible", "title": "Ansible playbook", "sub": "Playbook\nbaseline.yml you\nwrite, no state file", "zone": "folder", "kind": "ok", "s": 1},
             ],
             "edges": [
-                {"a": "tf", "b": "objs", "label": "Created"},
-                {"a": "pb", "b": "objs", "label": "Applies", "kind": "ok", "s": 2},
-                {"a": "conf", "b": "objs", "label": "Lists live", "kind": "ok", "s": 3},
-                {"a": "conf", "b": "extra", "label": "Finds", "kind": "ok", "s": 3},
-                {"a": "conf", "b": "pb", "label": "Reads names", "s": 3},
+                {"a": "tf", "b": "guard", "flat": True, "label": "Created"},
+                {"a": "pb", "b": "guard", "label": "Applies", "kind": "ok", "s": 2},
+                {"a": "conf", "b": "guard", "label": "Lists live", "kind": "ok", "s": 3},
+                {"a": "conf", "b": "extra", "flat": True, "label": "Finds", "kind": "ok", "s": 3},
+                {"a": "conf", "b": "pb", "flat": True, "label": "Reads names", "s": 3},
                 {"a": "drift", "b": "conf", "label": "Runs", "s": 4},
                 {"a": "drift", "b": "tf", "label": "Runs plan", "s": 4},
                 {"a": "drift", "b": "pb", "label": "Runs check", "s": 4},
@@ -505,43 +514,97 @@ MODULE = {
             "controls": [
                 {"id": "CM-2 Baseline Configuration", "how": "Writing the playbook gives a second declaration of the baseline that you can check and apply."},
             ],
-            "why": "Terraform already created the baseline. The playbook uses the same objects and values, with the role's resources and verbs in sorted order, so the first run finds nothing to change.",
+            "why": "Terraform already created the baseline. The playbook uses the same objects and values, with the role's resources and verbs in sorted order, so the first run finds nothing to change. You paste the first part of the playbook and the binding and the task, state in plain words what the role must allow, pick the one of two AI-written versions that does exactly that, and check your pick before anything is applied.",
             "blocks": [
                 {
                     "code": L(
                         "cd /workspace/iac-3",
                         "ls",
                         "grep -n '^resource' terraform/main.tf",
+                        "grep -A 3 '  rule {' terraform/main.tf",
                         "terraform -chdir=terraform plan -detailed-exitcode -input=false -no-color",
                         "echo \"exit=$?\"",
                     ),
                     "label": "Read what Terraform holds",
                     "intro": "You will now move into your working folder, list the Terraform resources, and ask Terraform whether the live namespace still matches its code, without changing anything. Starting the module again with lab start or lab reset deletes the folder /workspace/iac-3, including every file you write in it, and builds the baseline again.",
-                    "expect": "Example only. Your output will differ in detail.\nansible  terraform\n5:resource \"kubernetes_namespace_v1\" \"iac_lab\" {\n(four more resource lines: quota, default_deny, role, role binding)\n(refresh lines)\nNo changes. Your infrastructure matches the configuration.\nexit=0",
-                    "look_for": ["Five resource lines: the namespace, the quota, the default-deny policy, the role and the role binding. These are the five objects you must write in the playbook.", "Exit 0 means Terraform finds no difference."],
+                    "expect": "Example only. Your output will differ in detail.\nansible  terraform\n5:resource \"kubernetes_namespace_v1\" \"iac_lab\" {\n(four more resource lines: quota, default_deny, role, role binding)\n  rule {\n    api_groups = [\"\"]\n    resources  = [\"pods\", \"services\", \"configmaps\"]\n    verbs      = [\"get\", \"list\", \"watch\"]\n(refresh lines)\nNo changes. Your infrastructure matches the configuration.\nexit=0",
+                    "look_for": ["Five resource lines: the namespace, the quota, the default-deny policy, the role and the role binding. These are the five objects you must write in the playbook.", "The role rule: the resources and verbs it allows. Your request in this step must describe this same role.", "Exit 0 means Terraform finds no difference."],
                     "lines": [
                         ("cd /workspace/iac-3 and ls", "Moves into the working folder and lists it. The folder ansible is empty; terraform holds the supplied code.", "Every later command and script in this module runs from this folder."),
                         ("grep -n '^resource' terraform/main.tf", "Prints each line of the Terraform file that starts a resource, with its line number.", "Gives you the list of objects the playbook must match."),
+                        ("grep -A 3 '  rule {' terraform/main.tf", "Prints the role rule and the three lines after it: the groups, resources and verbs the role allows.", "The playbook role must say the same thing, or the first run will change the role."),
                         ("terraform -chdir=terraform plan -detailed-exitcode ...", "Compares the code and its state file with the live namespace. -input=false stops it asking questions; -no-color keeps the output plain.", "Shows the starting point: the baseline is clean before you add anything."),
                         ("echo \"exit=$?\"", "Prints the exit code of the plan. 0 no changes, 2 changes, 1 error.", "The exit code is what a script or a gate reads."),
                     ],
                 },
                 {
-                    "code": L(WORKDIR, "mkdir -p ansible", HD("ansible/baseline.yml", PLAYBOOK)),
-                    "label": "Save the playbook",
-                    "intro": "You will now create the file baseline.yml in the folder /workspace/iac-3/ansible with the playbook. Paste all of it into the lab shell at once. The text has spaces and no tabs, as YAML needs.",
-                    "expect": "Example only. Making a file prints nothing. The next block uses it.",
+                    "code": L(WORKDIR, "mkdir -p ansible", HD("ansible/baseline.yml", PB_HEAD)),
+                    "label": "Save the first part of the playbook",
+                    "intro": "You will now create the file baseline.yml in the folder /workspace/iac-3/ansible with the first part of the playbook: the namespace, the quota and the default-deny policy. Paste all of it into the lab shell at once. The text has spaces and no tabs, as YAML needs. The role is left out on purpose: you say what it must allow in the next block, and an AI version of it is added after that. Running this block again starts the file over, which is how you retry the exercise.",
+                    "expect": "Example only. Making a file prints nothing. The next blocks add to it.",
                     "lines": [
-                        ("cd / mkdir -p ansible / cat > ansible/baseline.yml <<'EOF' ... EOF", "Moves into the working folder, makes sure the folder ansible exists, and writes everything up to the line EOF into the file baseline.yml. The quotes around EOF keep every character as typed.", HD_ROW),
+                        ("cd / mkdir -p ansible / cat > ansible/baseline.yml <<'EOF' ... EOF", "Moves into the working folder, makes sure the folder ansible exists, and writes everything up to the line EOF into the file baseline.yml. The quotes around EOF keep every character as typed. Running it again starts the file over.", HD_ROW),
                         ("hosts: localhost and connection: local", "Runs the tasks on your lab shell itself. The tasks talk to the cluster over the network.", "No server needs to be reached: the cluster is the target, not a machine."),
                         ("gather_facts: false", "Skips collecting facts (details such as the operating system) about the machine.", "The playbook does not use them, and skipping saves time in every check."),
-                        ("vars: baseline: (a list of five objects)", "Writes each object as plain data: the same kind, name and values as the Terraform code.", "One list of objects is the single place both the task and the conformance check read."),
+                        ("vars: baseline: (a list of objects)", "Writes each object as plain data: the same kind, name and values as the Terraform code. The list is still open: the role and the binding follow.", "One list of objects is the single place both the task and the conformance check read."),
                         ("hard: pods, requests, limits", "The quota values. Numbers are quoted so they stay text, as the cluster returns them.", "A different value here would make the first run change something instead of finding it equal."),
                         ("podSelector: {} and policyTypes: [Ingress, Egress]", "Selects every pod and lists no allowed traffic, in both directions.", "This is a default-deny rule: all traffic is blocked until another policy allows it."),
-                        ("rules: apiGroups, resources, verbs", "A read-only role: get, list and watch on configmaps, pods and services. The names are in sorted order.", "Read-only access, with no wildcard. The order matches what Terraform stored."),
+                    ],
+                },
+                {
+                    "code": L("cat > /workspace/iac-3/intent.txt <<'EOF'", "<type your request here>", "EOF", "test -s /workspace/iac-3/intent.txt && ! grep -q '<type' /workspace/iac-3/intent.txt && echo ok || echo NOT-YET"),
+                    "label": "Your turn: say what the role must allow",
+                    "intro": "You will now write the request you would give an AI, the one part of the module you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the kinds of object the service account iac-viewer may use, the actions it may take, and what it must not be allowed to do. The Terraform role rule you printed in the first block holds the answer, and the first Ansible run must find nothing to change, so your request must describe that same role. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
+                    "lines": [
+                        ("cat > /workspace/iac-3/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the ansible folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the objects, the actions and the limit is the one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": L("cat " + VDIR + "/version-a.txt", "echo \"----------\"", "cat " + VDIR + "/version-b.txt"),
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the role that an AI wrote from a request like yours. Each version is the whole role object, ready to go into the list in the playbook. Compare each one with your request, line by line.",
+                    "expect": "Example only. Two short role objects print, one after the other, with a line of dashes between them.",
+                    "look_for": ["A kind of object you did not name (the resources line), an action you did not name (the verbs line), a star, and anything that reaches further than this namespace.", "Only one version allows exactly what your request says."],
+                    "lines": [
+                        ("cat .../version-a.txt", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid YAML and pass ansible-lint. The difference is in what they allow, so a formatting check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": L(WORKDIR, "VERSION=a", "cat " + VDIR + "/version-$VERSION.txt >> ansible/baseline.yml", "tail -n 9 ansible/baseline.yml"),
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now add the version you picked to baseline.yml. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of baseline.yml and shows the last lines. If you want to change your pick, run the block that saved the first part of the playbook to start the file over, then run this one again.",
+                    "expect": "Example only. The last nine lines of baseline.yml print: the role object.",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.txt >> ansible/baseline.yml", "Adds the chosen version to the end of baseline.yml. >> adds to a file and > replaces it.", "The chosen version is the role object that the first part left out."),
+                        ("tail -n 9 ansible/baseline.yml", "Prints the last nine lines of the file.", "You read back what you put into the file."),
+                    ],
+                },
+                {
+                    "code": L(WORKDIR, HA("ansible/baseline.yml", PB_TAIL)),
+                    "label": "Save the binding and the task",
+                    "intro": "You will now add the rest of the playbook to baseline.yml: the role binding and the task that applies every object. Paste all of it into the lab shell at once. It adds to the file, so run it once after you picked a version.",
+                    "expect": "Example only. Adding to a file prints nothing. The next block checks the whole file.",
+                    "lines": [
+                        ("cd / cat >> ansible/baseline.yml <<'EOF' ... EOF", "Moves into the working folder and adds everything up to the line EOF to the end of baseline.yml. >> adds to a file and > replaces it.", HD_ROW),
                         ("roleRef and subjects", "The binding gives the role to the service account iac-viewer.", "A role binding is how access is granted, which is why it is one of the two kinds the conformance check watches."),
                         ("kubernetes.core.k8s with state: present", "The module that creates an object if it is missing and changes it if it differs from the definition.", "state: present is how a task states what should exist. Check mode uses the same task to report what would change."),
                         ("loop: \"{{ baseline }}\" and the label", "Runs the one task once for each object and prints Kind/name for each.", "One task for five objects keeps the playbook short, and the label makes the output readable."),
+                    ],
+                },
+                {
+                    "code": L(WORKDIR, CHECK_PICK),
+                    "label": "Check your pick against your request",
+                    "intro": "You will now test the role in baseline.yml against your request. The last line prints true when the role allows get, list and watch on configmaps, pods and services and nothing else, and false when it allows more. The wider version is valid YAML, passes the syntax check and ansible-lint in the next block, and has no star, so only your request tells you it is wider than asked. If this prints false, you took the wider version: run the block that saved the first part of the playbook, pick the other version, add the binding and the task again, and run this block again.",
+                    "expect": "Example only.\ntrue",
+                    "lines": [
+                        ("cd /workspace/iac-3", "Moves into the working folder.", "The playbook path below is relative to this folder."),
+                        ("python3 -c \"import yaml; ...\"", "Reads baseline.yml, takes the role object and tests it against your request: exactly one rule, the core group, the resources configmaps, pods and services (in any order) and the verbs get, list and watch (in any order). Prints true or false.", "The playbook shows what the cluster would get, so this tests your pick as it would be applied. false means the version you took allows more than you asked: pick the other one."),
                     ],
                 },
                 {
@@ -560,9 +623,9 @@ MODULE = {
                     ],
                 },
             ],
-            "note": "If ansible-lint reports a problem, read the line it names and fix that line in baseline.yml. A copy mistake in the indentation is the usual cause.",
-            "action": "Run the first block, run the second block to make ansible/baseline.yml, then run the third block.",
-            "checkpoint": "Terraform plans no changes (exit=0). The syntax check prints the playbook path and ansible-lint reports 0 failures.",
+            "note": "If ansible-lint reports a problem, start the playbook over: run the block that saved the first part, pick a version, add the binding and the task, and lint again. A paste that ran twice is the usual cause.",
+            "action": "Run the first block, make the first part of the playbook, write your request, read the two versions, pick one, add the binding and the task, check your pick, then lint the playbook.",
+            "checkpoint": "Terraform plans no changes (exit=0), your check prints true, the syntax check prints the playbook path and ansible-lint reports 0 failures.",
         },
         {
             "title": "Apply it and prove a second run changes nothing",

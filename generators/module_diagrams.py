@@ -13,6 +13,10 @@ A module may define `diagrams`, a list of at most MAX_DIAGRAMS dicts:
   edges    list of arrows: {"a", "b", "label"?, "n"?, "kind"?, "s"?, "pad"?, "minlen"?, "beside"?}; beside puts the label next to the arrow, pad adds blank space before the label,
            minlen lengthens the arrow; n is the flow number shown as a badge
   flat     True on an edge keeps both ends on the same row or column
+  max_height_in  optional height limit in inches for the placed picture (default MAX_HEIGHT_IN)
+  font_scale  optional number (default 1) that enlarges every label, so a wide picture stays readable when it is shrunk to the page
+  columns  optional list of node-id lists; each list is forced into one column (one row when rankdir is TB), and the lists
+           run in the order given, so a picture can be made wide instead of tall
   kind     neutral (default), ok, bad, warn
   per_step True to draw one picture per module step; "step_notes": {1: "...", ...} adds one sentence under it.
 
@@ -34,7 +38,7 @@ import sources
 
 MAX_DIAGRAMS = 3
 MAX_NODES = 12
-MAX_WIDTH_IN = 6.3
+MAX_WIDTH_IN = 6.5
 MAX_HEIGHT_IN = 5.2
 DPI = 200
 FONT = "Segoe UI,Arial,sans-serif"
@@ -95,16 +99,16 @@ def _icon_path(name: str) -> str | None:
     return path.as_posix() if path.is_file() else None
 
 
-def _node_label(node: dict, text_color: str) -> str:
+def _node_label(node: dict, text_color: str, scale: float = 1.0) -> str:
     title = html.escape(node["title"])
     rows = ""
     icon = _icon_path(node["icon"]) if node.get("icon") else None
     if icon:
         rows += f'<TR><TD FIXEDSIZE="TRUE" WIDTH="{ICON_PX}" HEIGHT="{ICON_PX}"><IMG SRC="{icon}" SCALE="TRUE"/></TD></TR>'
-    rows += f'<TR><TD ALIGN="CENTER"><FONT POINT-SIZE="15" COLOR="{text_color}"><B>{title}</B></FONT></TD></TR>'
-    if node.get("sub"):
-        sub = html.escape(node["sub"])
-        rows += f'<TR><TD ALIGN="CENTER"><FONT POINT-SIZE="12" COLOR="#546E7A">{sub}</FONT></TD></TR>'
+    rows += f'<TR><TD ALIGN="CENTER"><FONT POINT-SIZE="{15 * scale:g}" COLOR="{text_color}"><B>{title}</B></FONT></TD></TR>'
+    for line in (node.get("sub") or "").split("\n"):
+        if line:
+            rows += f'<TR><TD ALIGN="CENTER"><FONT POINT-SIZE="{12 * scale:g}" COLOR="#546E7A">{html.escape(line)}</FONT></TD></TR>'
     return f'<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="3">{rows}</TABLE>>'
 
 
@@ -118,29 +122,29 @@ def _is_new(part: dict, k: int | None) -> bool:
     return k is not None and part.get("s", 0) == k and k > 0
 
 
-def _node_line(node: dict, k: int | None) -> str:
+def _node_line(node: dict, k: int | None, scale: float = 1.0) -> str:
     fill, line, text = KINDS[node.get("kind", "neutral")]
     if not _visible(node, k):
-        return f'  {node["id"]} [label={_node_label(node, text)}, style=invis];'
+        return f'  {node["id"]} [label={_node_label(node, text, scale)}, style=invis];'
     pen = 1.6
     if _is_new(node, k):
         line, pen = STEP_ACCENT, 4.0
     return (
-        f'  {node["id"]} [label={_node_label(node, text)}, fillcolor="{fill}", color="{line}", penwidth={pen}];'
+        f'  {node["id"]} [label={_node_label(node, text, scale)}, fillcolor="{fill}", color="{line}", penwidth={pen}];'
     )
 
 
-def _edge_label(text: str, color: str, pad: int = 0, trailing: bool = False) -> str:
+def _edge_label(text: str, color: str, pad: int = 0, trailing: bool = False, scale: float = 1.0) -> str:
     """HTML label on a white box, so an arrow or a boundary line never runs through the words."""
     safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     safe = safe + "&#160;" * pad if trailing else "&#160;" * pad + safe
     return (
         f'<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">'
-        f'<TR><TD BGCOLOR="white"><FONT COLOR="{color}">{safe}</FONT></TD></TR></TABLE>>'
+        f'<TR><TD BGCOLOR="white"><FONT POINT-SIZE="{13 * scale:g}" COLOR="{color}">{safe}</FONT></TD></TR></TABLE>>'
     )
 
 
-def _edge_line(edge: dict, k: int | None) -> str:
+def _edge_line(edge: dict, k: int | None, scale: float = 1.0) -> str:
     kind = edge.get("kind", "neutral")
     _, line, text = KINDS[kind]
     label = edge.get("label", "")
@@ -149,7 +153,7 @@ def _edge_line(edge: dict, k: int | None) -> str:
     flat = ", constraint=false" if edge.get("flat") else ""
     flat += f", minlen={edge['minlen']}" if edge.get("minlen") else ""
     attr = "xlabel" if edge.get("beside") else "label"
-    lab = f", {attr}={_edge_label(label, text, edge.get('pad', 0), bool(edge.get('beside')))}" if label else ""
+    lab = f", {attr}={_edge_label(label, text, edge.get('pad', 0), bool(edge.get('beside')), scale)}" if label else ""
     if not _visible(edge, k):
         # Same attributes as a visible edge, so the layout does not shift between steps.
         return f'  {edge["a"]} -> {edge["b"]} [style=invis{lab}{flat}];'
@@ -159,51 +163,72 @@ def _edge_line(edge: dict, k: int | None) -> str:
     return f'  {edge["a"]} -> {edge["b"]} [color="{color}", fontcolor="{text}", penwidth={pen}, style={style}{lab}{flat}];'
 
 
-def _zone_label(zone: dict) -> str:
-    """Zone title as a quoted string, or an HTML label with the zone icon in front of it."""
+def _zone_label(zone: dict, scale: float = 1.0, hidden: bool = False) -> str:
+    """Zone title as a quoted string, or an HTML label with the zone icon and/or line breaks (a newline in the title).
+
+    hidden=True keeps the label's size, so the layout holds still, but draws it in white with a blank icon cell."""
     icon = _icon_path(zone["icon"]) if zone.get("icon") else None
-    if not icon:
+    if not hidden and not icon and "\n" not in zone["label"]:
         return _q(zone["label"])
-    text = html.escape(zone["label"])
+    text = "<BR/>".join(html.escape(line) for line in zone["label"].split("\n"))
+    color = "#FFFFFF" if hidden else "#37474F"
+    picture = "" if hidden else f'<IMG SRC="{icon}" SCALE="TRUE"/>'
+    cell = f'<TD FIXEDSIZE="TRUE" WIDTH="{ZONE_ICON_PX}" HEIGHT="{ZONE_ICON_PX}">{picture}</TD>' if icon else ""
     return (
-        f'<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR>'
-        f'<TD FIXEDSIZE="TRUE" WIDTH="{ZONE_ICON_PX}" HEIGHT="{ZONE_ICON_PX}"><IMG SRC="{icon}" SCALE="TRUE"/></TD>'
-        f'<TD><FONT POINT-SIZE="13" COLOR="#37474F">{text}</FONT></TD></TR></TABLE>>'
+        f'<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR>{cell}'
+        f'<TD><FONT POINT-SIZE="{13 * scale:g}" COLOR="{color}">{text}</FONT></TD></TR></TABLE>>'
     )
 
 
-def _zone_block(zone: dict, zones: list[dict], nodes: list[dict], k: int | None, indent: int = 1) -> list[str]:
+def _has_visible_node(zone: dict, zones: list[dict], nodes: list[dict], k: int | None) -> bool:
+    """True when the zone, or a zone inside it, holds a node that is drawn at step k."""
+    if any(n.get("zone") == zone["id"] and _visible(n, k) for n in nodes):
+        return True
+    return any(_has_visible_node(z, zones, nodes, k) for z in zones if z.get("parent") == zone["id"])
+
+
+def _zone_block(zone: dict, zones: list[dict], nodes: list[dict], k: int | None, indent: int = 1, scale: float = 1.0) -> list[str]:
     pad = "  " * indent
     style, line, fill = ZONE_STYLE[zone.get("kind", "boundary")]
-    if not _visible(zone, k):
-        out = [f'{pad}subgraph cluster_{zone["id"]} {{ style=invis; label={_zone_label(zone)}; labeljust={zone.get("labeljust", "l")}; labelloc={zone.get("labelloc", "t")}; fontsize=13; margin=18;']
+    # A step picture draws a frame only once something sits inside it; the space stays so nothing moves.
+    if not _visible(zone, k) or (k is not None and not _has_visible_node(zone, zones, nodes, k)):
+        out = [f'{pad}subgraph cluster_{zone["id"]} {{ style=invis; label={_zone_label(zone, scale, True)}; labeljust={zone.get("labeljust", "l")}; labelloc={zone.get("labelloc", "t")}; fontsize={13 * scale:g}; margin=18;']
     else:
         out = [
             f'{pad}subgraph cluster_{zone["id"]} {{',
-            f'{pad}  label={_zone_label(zone)}; labeljust={zone.get('labeljust', 'l')}; labelloc={zone.get('labelloc', 't')}; fontsize=13; fontcolor="#37474F";',
+            f'{pad}  label={_zone_label(zone, scale)}; labeljust={zone.get('labeljust', 'l')}; labelloc={zone.get('labelloc', 't')}; fontsize={13 * scale:g}; fontcolor="#37474F";',
             f'{pad}  style={style}; color="{line}"; fillcolor="{fill}"; penwidth=1.6; margin=18;',
         ]
     for child in (z for z in zones if z.get("parent") == zone["id"]):
-        out += _zone_block(child, zones, nodes, k, indent + 1)
+        out += _zone_block(child, zones, nodes, k, indent + 1, scale)
     for node in (n for n in nodes if n.get("zone") == zone["id"]):
-        out.append("  " * (indent + 1) + _node_line(node, k).strip())
+        out.append("  " * (indent + 1) + _node_line(node, k, scale).strip())
     out.append(f"{pad}}}")
     return out
+
+
+def _column_lines(columns: list[list[str]]) -> list[str]:
+    """Pin each list of nodes to one rank, and keep the ranks in the order given with hidden arrows."""
+    lines = [f"  {{rank=same; {'; '.join(ids)};}}" for ids in columns]
+    lines += [f"  {a[0]} -> {b[0]} [style=invis, weight=10];" for a, b in zip(columns, columns[1:])]
+    return lines
 
 
 def full_source(diagram: dict, k: int | None = None) -> str:
     """DOT source for the finished picture (k=None) or for module step k."""
     zones, nodes = diagram["zones"], diagram["nodes"]
+    scale = diagram.get("font_scale", 1.0)
     lines = [
         "digraph G {",
-        f'  graph [rankdir={diagram.get("rankdir", "LR")}, bgcolor="white", pad=0.3, nodesep=0.6, ranksep=1.0, '
-        f'fontname="{FONT}", forcelabels=true, splines=true];',
+        f'  graph [rankdir={diagram.get("rankdir", "LR")}, bgcolor="white", pad=0.3, nodesep={diagram.get("nodesep", 0.6)}, ranksep={diagram.get("ranksep", 1.0)}, '
+        f'fontname="{FONT}", forcelabels=true, splines=true{", newrank=true" if diagram.get("columns") else ""}];',
         f'  node [shape=box, style="rounded,filled", fontname="{FONT}", margin="0.25,0.14", width=1.6, height=0.7];',
-        f'  edge [fontname="{FONT}", fontsize=13, arrowsize=1.0];',
+        f'  edge [fontname="{FONT}", fontsize={13 * scale:g}, arrowsize=1.0];',
     ]
     for top in (z for z in zones if not z.get("parent")):
-        lines += _zone_block(top, zones, nodes, k)
-    lines += [_edge_line(e, k) for e in diagram["edges"]]
+        lines += _zone_block(top, zones, nodes, k, 1, scale)
+    lines += [_edge_line(e, k, scale) for e in diagram["edges"]]
+    lines += _column_lines(diagram.get("columns") or [])
     lines.append("}")
     return "\n".join(lines) + "\n"
 
@@ -212,21 +237,43 @@ def _step_diagram(m: dict) -> dict | None:
     return next((d for d in (m.get("diagrams") or []) if d.get("per_step")), None)
 
 
-def _width_for(png: Path) -> float:
-    """Fit the image into the page, keeping its shape."""
+def _width_for(png: Path, max_height_in: float = MAX_HEIGHT_IN, cut_rows: int = 0) -> float:
+    """Fit the image into the page, keeping its shape; cut_rows are rows cropped away, so the scale matches the uncropped picture."""
     from PIL import Image
 
     with Image.open(png) as im:
         w, h = im.size
-    return min(MAX_WIDTH_IN, MAX_HEIGHT_IN * w / h)
+    return min(MAX_WIDTH_IN, max_height_in * w / (h + cut_rows))
 
 
-def _draw(diagram: dict, k: int | None, png: Path, label: str) -> None:
+CROP_PAD_PX = 40
+
+
+def _crop_blank_rows(png: Path) -> int:
+    """Cut the empty bands above and below a step picture; the width stays, so the scale is the same in every step.
+
+    Returns how many rows were cut away."""
+    from PIL import Image, ImageChops
+
+    with Image.open(png) as im:
+        im = im.convert("RGB")
+    box = ImageChops.difference(im, Image.new("RGB", im.size, "white")).getbbox()
+    if box is None:
+        return 0
+    top, bottom = max(0, box[1] - CROP_PAD_PX), min(im.height, box[3] + CROP_PAD_PX)
+    im.crop((0, top, im.width, bottom)).save(png)
+    return im.height - (bottom - top)
+
+
+def _draw(diagram: dict, k: int | None, png: Path, label: str) -> int:
+    """Render one picture and return the rows cropped from it (0 unless it is a step picture)."""
     IMG_DIR.mkdir(parents=True, exist_ok=True)
     result = _run_dot(full_source(diagram, k), "png", png)
     if result.returncode != 0:
         raise RuntimeError(f"{label}: {result.stderr.decode(errors='replace')[:200]}")
+    cut = _crop_blank_rows(png) if k is not None else 0
     _append_key(diagram, k, png)
+    return cut
 
 
 def _key_entries(diagram: dict, k: int | None) -> list[tuple[Path, str]]:
@@ -288,16 +335,23 @@ def _append_key(diagram: dict, k: int | None, png: Path) -> None:
     out.save(png)
 
 
+def _fitted(diagram: dict) -> dict:
+    from diagram_fit import fitted
+
+    return fitted(diagram)
+
+
 def render_step_diagram(b, m: dict, n: int) -> None:
     """Add the picture for module step n (what this step is about to build) if the module has one."""
     diagram = _step_diagram(m)
     if diagram is None or n in diagram.get("skip_steps", ()):
         return
+    diagram = _fitted(diagram)
     png = IMG_DIR / f"{m['id']}-step-{n}.png"
-    _draw(diagram, n, png, f"{m['id']} step {n} diagram")
+    cut = _draw(diagram, n, png, f"{m['id']} step {n} diagram")
     b.para("What this step adds (thick lines and outlines are new):")
     b.doc.paragraphs[-1].paragraph_format.keep_with_next = True
-    b.image(png, f"{diagram['title']}, after step {n}", "", width_in=_width_for(png))
+    b.image(png, f"{diagram['title']}, after step {n}", "", width_in=_width_for(png, diagram.get("max_height_in", MAX_HEIGHT_IN), cut))
     note = (diagram.get("step_notes") or {}).get(n)
     if note:
         b.bullet(note)
@@ -308,11 +362,12 @@ def render_concept_diagram(b, m: dict, diagram_id: str) -> None:
     for index, diagram in enumerate(m.get("diagrams") or [], start=1):
         if diagram["id"] != diagram_id:
             continue
+        diagram = _fitted(diagram)
         png = IMG_DIR / f"{m['id']}-diagram-{index}.png"
         _draw(diagram, None, png, f"{m['id']} diagram {diagram['id']}")
         b.para("What the picture shows:")
         b.prose(diagram["caption"])
-        b.image(png, diagram["title"], "", width_in=_width_for(png))
+        b.image(png, diagram["title"], "", width_in=_width_for(png, diagram.get("max_height_in", MAX_HEIGHT_IN)))
         for line in diagram["reading"]:
             b.lead_bullet(line)
 
@@ -326,6 +381,7 @@ def render_diagrams(b, m: dict) -> None:
     for index, diagram in enumerate(diagrams, start=1):
         if diagram.get("concept"):
             continue
+        diagram = _fitted(diagram)
         b.h3(diagram["title"])
         b.prose(re.sub(r"^This is the lab \(test\) setup[.:]\s+", "Lab (test) setup: ", diagram["caption"]))
         if diagram.get("why_built"):
@@ -333,7 +389,7 @@ def render_diagrams(b, m: dict) -> None:
             b.prose(diagram["why_built"])
         png = IMG_DIR / f"{m['id']}-diagram-{index}.png"
         _draw(diagram, None, png, f"{m['id']} diagram {diagram['id']}")
-        b.image(png, diagram["title"], "", width_in=_width_for(png))
+        b.image(png, diagram["title"], "", width_in=_width_for(png, diagram.get("max_height_in", MAX_HEIGHT_IN)))
         if diagram.get("legend"):
             b.hover_names("Boxes in this picture (in Word, hover over a name to read what it is):", diagram["legend"])
         for line in diagram["reading"]:
@@ -376,7 +432,9 @@ def _check_structure(d: dict, steps: int, err) -> None:
         if e["a"] not in node_ids or e["b"] not in node_ids:
             err(f"diagram {did}: edge {e['a']}->{e['b']} names an unknown node")
     for kind, text in _texts(d):
-        if not _capital(text):
+        # A node sub that is a file or object name (monitor-pvc, scope.json) keeps its real, lowercase spelling.
+        is_name = kind == "node sub" and re.match(r"^[a-z0-9_]+([.-][a-z0-9_]+)+(\s|$)", text)
+        if not _capital(text) and not is_name:
             err(f"diagram {did}: {kind} '{text}' must start with a capital letter")
     if d.get("per_step"):
         notes = d.get("step_notes") or {}

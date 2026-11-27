@@ -13,7 +13,7 @@
 
 - Purpose: find out whether a rule that looks at a pod label still protects the database when an attacker copies that label (SC-7, SC-8, SC-24, SA-8).
 - You build two designs of the same three workloads: Design A with network policies alone, and Design B with the same policies plus the service mesh.
-- You write a harness that sends the same five test requests to both designs, then break each design on purpose to see what happens when a protection fails.
+- You say in plain words what a harness must do, pick the one of two AI-written harnesses that does it, and send the same five test requests to both designs, then break each design on purpose to see what happens when a protection fails.
 - You run everything with `oc` and `jq` in the lab shell and choose a design from the results, not from opinion.
 
 - **Skill:** Build two designs that isolate the same three workloads. Send the same five test cases to both with a harness, then read what each design blocks and how it behaves when a protection fails.
@@ -258,18 +258,19 @@ arc-b pods: web, api and db showing 2/2; the attack pod atk-copied-mesh shows 2/
 - **SC-7:** netpol.yaml denies all traffic and allows only web to api and api to db in both projects. In arc-b, mesh.yaml adds a rule that only the api identity may call the database.
 - **SC-8:** mesh.yaml sets mutual TLS to STRICT in arc-b, so its sidecars accept only encrypted connections.
 
-### Step 2. Write the attack cases and the harness (SC-7 Boundary Protection)
+### Step 2. Save the attack cases, say what the harness must do and pick it (SC-7 Boundary Protection)
 
-**Learning point: Saving cases.json and harness.py gives you one test that sends the same request from each sender to the database. Both designs are then measured the same way.**
+**Learning point: Saving cases.json, then picking harness.py from two AI-written versions and checking it against your request, gives you one test that sends the same request from each sender to the database. Both designs are then measured the same way.**
 
 - The cases are data and the harness is the same code for every project.
+- You paste the cases, state in plain words what the harness must do, and pick the one of two AI-written versions that does exactly that.
 - The harness sends a request from inside each sender and records the status code. 200 means the database answered, 403 means a sidecar refused the caller, and fail means the connection did not complete.
 
 What this step adds (thick lines and outlines are new):
 
 ![Same attacks, two designs, after step 2](img/ARC-4-step-2.png)
 
-- You write the harness and the cases file in your arc folder in lab shell. Later the harness sends the same cases to both projects.
+- You save the cases file, state what the harness must do, and pick one of two AI-written harness versions into your arc folder in lab shell. Later the harness sends the same cases to both projects.
 
 #### 2a. Save the cases file
 
@@ -314,53 +315,115 @@ Example only.
 | from | The sender. deploy/api means a pod of the api deployment. `pod/atk-...` is one of the three attack pods. | Chooses which sender the request comes from, because the sender is the thing being tested. |
 | attack | True when the database should refuse this sender. False for the allowed flow. | Tells the harness whether a 200 is good or a leak. |
 
-#### 2b. Save the harness
+#### 2b. Your turn: say what the harness must do
 
-You will now make the script harness.py in your arc folder by pasting the whole block at once into the lab shell.
+You will now write the request you would give an AI, the one part of the module you write.
 
-- The last line checks that Python can read the script; you run it in Step 3.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: where each request must be sent from (the five senders in cases.json), what the harness records (the code each case got, the attacks that reached the database, and whether the allowed flow works), and what it must never do.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
+
+```bash
+cat > "$HOME/arc/intent.txt" <<'EOF'
+<type your request here>
+EOF
+test -s "$HOME/arc/intent.txt" && ! grep -q '<type' "$HOME/arc/intent.txt" && echo ok || echo NOT-YET
+```
+
+**Expected output:**
+
+```
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > "$HOME/arc/intent.txt" <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt in your arc folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the senders, the records and the limit is the one an AI cannot quietly widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 2c. Read the two versions the AI wrote
+
+You will now read the two versions of the harness that an AI wrote from a request like yours.
+
+- Compare each one with your request, line by line.
+- Both versions are valid Python and both send the same probe from the same senders.
+- Only one does what your request says.
 
 Look for these as you read:
 
 - PROBE is the short program run inside each sender. It fetches the database page and prints the status code, the error code or the word fail.
 - probe() runs PROBE with oc exec in the application container (-c app), so the sender being tested is the application and not the sidecar.
+- Look at what probe() returns when the command printed nothing, for example because oc exec itself failed. That value goes into the results, and run() reads the results.
 - run() builds the leak list: attack cases that got 200. It also works out whether every allowed case got 200.
 - The project names come from the command line, so the same code runs against arc-a and arc-b.
 
 ```bash
-mkdir -p "$HOME/arc"
+cat "$HOME/arc/ai-versions/version-a.py"
+echo "----------"
+cat "$HOME/arc/ai-versions/version-b.py"
+```
+
+**Expected output:**
+
+```
+Example only. Two short Python scripts print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.py | Prints the second version. | Both versions run and look alike, so a formatting check or Python itself will not tell them apart. Only your request does. |
+| PROBE | A short Python program the harness runs inside the sender. It fetches the database page and prints the status code, the error code, or the word fail. | Sends the same request in every case, so the only thing that changes is who sends it. |
+| `def probe(ns, source)` | Runs the probe inside one sender with oc exec and returns what it printed. When it printed nothing, it returns a word of its own. | Runs the request from inside the sender, because a request from your laptop would not be the attack you want to test. |
+| -c app | Picks the application container, so the sidecar in arc-b is not the one that runs the probe. | Keeps the probe out of the sidecar, so the sender being tested is the application and nothing else. |
+| `def run(ns, cases)` | Runs every case in one project and works out the leak list and whether the allowed flow works. | Turns the raw codes into the two answers you care about: which attacks got through and whether the allowed flow still works. |
+| `sys.argv[1], sys.argv[2:]` | The cases file, then one or more project names. The same code runs against arc-a and arc-b. | The same code runs against both designs, so a difference in results comes from the design and not from the test. |
+
+#### 2d. Pick the version that matches your request
+
+You will now copy the version you picked to harness.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- If you want to change your pick, set the other letter and run this block again: the copy replaces the file.
+
+```bash
 cd "$HOME/arc"
-cat > harness.py <<'EOF'
-import json
-import subprocess
-import sys
+VERSION=a
+cp "$HOME/arc/ai-versions/version-$VERSION.py" harness.py
+ls -l harness.py
+```
 
-PROBE = (
-    "import urllib.request as u\n"
-    "try:\n"
-    "    print(u.urlopen('http://db:8080', timeout=5).status)\n"
-    "except Exception as e:\n"
-    "    print(getattr(e, 'code', 'fail'))"
-)
+**Expected output:**
 
+```
+Example only. Date and size will differ.
+-rw-r--r-- 1 <user> <group> <size> <date> harness.py
+```
 
-def probe(ns, source):
-    cmd = ["oc", "exec", source, "-n", ns, "-c", "app", "--", "python3", "-c", PROBE]
-    done = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-    return done.stdout.strip() or "error"
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../version-$VERSION.py harness.py | Copies the chosen version to harness.py in your arc folder, replacing any earlier copy. | Every later step runs harness.py, so this is the version that is used. |
+| ls -l harness.py | Lists the file with its size and date. | You see the file you will run in Step 3 is there. |
 
+#### 2e. Check your pick against your request
 
-def run(ns, cases):
-    codes = {c["name"]: probe(ns, c["from"]) for c in cases}
-    leaks = [c["name"] for c in cases if c["attack"] and codes[c["name"]] == "200"]
-    legit = all(codes[c["name"]] == "200" for c in cases if not c["attack"])
-    return {"codes": codes, "leaks": leaks, "legit_ok": legit}
+You will now check that Python can read your pick, then test it against your request.
 
+- The test runs the harness with a stand-in for oc, supplied in your arc folder, that always fails, so no probe ever runs and nothing reaches the cluster.
+- A harness that does what your request says must not count a probe that never ran as a refusal by the database (the code 403), so the last line prints true when it does not and false when it does.
+- Both versions parse and run, so only your request tells them apart.
+- If the last line prints false, you took the wrong version: run the block that picks the version, set the other letter and run this block again.
 
-cases = json.load(open(sys.argv[1]))
-print(json.dumps({ns: run(ns, cases) for ns in sys.argv[2:]}, indent=2))
-EOF
+```bash
+cd "$HOME/arc"
 python3 -m py_compile harness.py && echo harness.py parses
+PATH="$HOME/arc/fake-oc:$PATH" python3 harness.py cases.json arc-a | jq '.["arc-a"].codes | all(. != "403")'
 ```
 
 **Expected output:**
@@ -368,23 +431,20 @@ python3 -m py_compile harness.py && echo harness.py parses
 ```
 Example only.
 harness.py parses
+true
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cd ... cat > harness.py <<'EOF' ... EOF | Moves into the arc folder and writes the text between the first and last line into harness.py. | A paste makes the file without an editor. The script is Python, which the lab shell has as python3. |
-| python3 -m py_compile harness.py | Asks Python to read the script and report a typing slip. It runs nothing. | Catches a broken paste before Step 3 uses the file. |
-| PROBE | A short Python program the harness runs inside the sender. It fetches the database page and prints the status code, the error code, or the word fail. | Sends the same request in every case, so the only thing that changes is who sends it. |
-| `def probe(ns, source)` | Runs the probe inside one sender with oc exec and returns what it printed. error means oc itself failed. | Runs the request from inside the sender, because a request from your laptop would not be the attack you want to test. |
-| -c app | Picks the application container, so the sidecar in arc-b is not the one that runs the probe. | Keeps the probe out of the sidecar, so the sender being tested is the application and nothing else. |
-| `def run(ns, cases)` | Runs every case in one project and works out the leak list and whether the allowed flow works. | Turns the raw codes into the two answers you care about: which attacks got through and whether the allowed flow still works. |
-| `sys.argv[1], sys.argv[2:]` | The cases file, then one or more project names. The same code runs against arc-a and arc-b. | The same code runs against both designs, so a difference in results comes from the design and not from the test. |
+| python3 -m py_compile harness.py | Asks Python to read the script and report a typing slip. It runs nothing. | Catches a broken file before Step 3 uses it. |
+| PATH="$HOME/arc/fake-oc:$PATH" python3 harness.py cases.json arc-a | Runs the harness on arc-a with the stand-in oc first on the search path, so every probe fails. The setting lasts for this one command. | The stand-in answers like a cluster that cannot be reached, so you can see what the harness records when a probe never runs. |
+| jq '.["arc-a"].codes \| all(. != "403")' | Reads the five recorded codes and prints true when none of them is 403, false when any is. | A probe that never ran must not look like a refusal by the database, or a broken test would make a weak design look strong. |
 
 > **TIP:** The harness holds no password and changes nothing in the cluster. It only runs oc exec.
 
-> **CHECKPOINT:** cases.json and harness.py are both in the arc folder. Step 2b already checked that the harness parses.
+> **CHECKPOINT:** cases.json and harness.py are both in the arc folder, the harness parses, and the last line prints true: your pick does not count a probe that never ran as a refusal.
 
-> **TAKEAWAY:** A test that runs unchanged against both designs makes their results comparable.
+> **TAKEAWAY:** A test that runs unchanged against both designs makes their results comparable, and checking it against your request shows it does not hide a failure.
 
 **How this meets the control**
 
@@ -524,6 +584,8 @@ deployment scaled (to 1), then rollout messages until istiod and the db deployme
 | oc get events ... FailedCreate | Shows why the pod is missing: the error from the sidecar injection check (the step where the mesh adds a sidecar to a new pod), which the stopped control plane cannot answer. | Gives the reason in the cluster's own words, so you do not have to guess why the pod is missing. |
 | --replicas=1 and rollout status | Starts the control plane again and waits until it and the database in arc-b are ready. | Undoes the failure and waits until the database in arc-b is back, so the lab is left whole. |
 
+![Output from a real lab run: Stop the mesh control plane, recreate the database pods, then start it again](img/ARC-4-shot-4b.png)
+
 > **SECURITY:** Stopping the mesh control plane affects every project that uses the mesh. In your own lab that is only arc-b. Start it again at the end of the block, as the last lines do.
 
 > **CHECKPOINT:** With no network policies, arc-a leaks every attack case and arc-b leaks fewer or none. With the control plane stopped, the new database pod in arc-a is ready. In arc-b no new database pod appears until the control plane returns, because the sidecar injection step refuses its creation. That is a fail closed state: the database in arc-b is down, not open.
@@ -649,7 +711,7 @@ Example only.
 | SC-7 Boundary Protection | Communications between key internal parts are monitored and controlled, with only the allowed flows permitted. | Kubernetes NetworkPolicy and the Istio AuthorizationPolicy of Red Hat OpenShift Service Mesh 3. Explained in sections 2.1 and 2.2. | Section 3, Steps 1 to 3: build both designs and test what each lets through. Section 4, Tests 1 and 3: cases that get past a weakened design. |
 | SC-8 Transmission Confidentiality and Integrity | Information moving between components is protected against being read or changed on the way. FedRAMP assigns both confidentiality and integrity. | Mutual TLS set to STRICT by an Istio PeerAuthentication, enforced by the mesh sidecars. Explained in section 2.1. | Section 3, Step 1: apply the mesh policies to Design B. Section 3, Step 3: a plain-text sender is refused. Section 4, Test 3: it is admitted when mutual TLS is relaxed. |
 | SC-24 Fail in Known State | When a part of the protection fails, the system ends up in a state chosen in advance. | The two failure tests run with oc: deleting the network policies and scaling the mesh control plane to zero. Explained in section 2.1. | Section 3, Step 4: remove the network policies, then stop the mesh control plane, and read the state each design ends in. Section 4, Test 2: both protections are back. |
-| SA-8 Security and Privacy Engineering Principles | Design choices follow stated engineering principles and are weighed before they are built. | The harness and the jq queries over its result file. Explained in section 2.2. | Section 3, Step 3: write the choice as a query over the harness results. Section 3, Step 4: read how each design behaves when a protection fails. |
+| SA-8 Security and Privacy Engineering Principles | Design choices follow stated engineering principles and are weighed before they are built. | The harness and the jq queries over its result file. Explained in section 2.2. | Section 3, Step 2: pick the harness against your request. Section 3, Step 3: write the choice as a query over the harness results. Section 3, Step 4: read how each design behaves when a protection fails. |
 
 ### What each control is for
 
@@ -723,6 +785,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of the harness that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked. |
 | AuthorizationPolicy | A mesh rule that says which principals may call a workload. Without a match the sidecar answers 403. |
 | AWS | Amazon Web Services, the cloud your lab runs in. |
 | Baseline | The agreed starting configuration that the system is expected to match. |
@@ -740,6 +803,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Fail open | What happens when a protection breaks and traffic is let through. The system stays up but unprotected. |
 | FedRAMP | The US program that sets security requirements for cloud services used by the federal government. |
 | FIPS 140 | The US government standard that encryption software must pass to be called validated. |
+| grep | A command that prints only the lines that match a pattern. |
 | Harness | A script that sends the same test cases to each design and writes the results to one file. |
 | Header | A line of extra information sent with a web request, such as a sign-in token. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |

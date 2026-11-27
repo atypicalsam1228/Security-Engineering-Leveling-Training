@@ -14,13 +14,13 @@
 - Purpose: apply all four workload protections to one program without a script to follow, choosing between options using evidence from the cluster (AC-6, IA-5, SC-28, SC-7).
 - You read the starting state, choose an identity, move the password into a generated secret and mount it read-only.
 - You apply a default-deny rule and two allow rules so only the approved caller reaches the workload.
-- You harden the container, write a Falco rule, and write a check script that reads seven live settings and exits with 1 on any FAIL.
+- You harden the container, say what a Falco rule must report and pick the matching AI version, and write a check script that reads seven live settings and exits with 1 on any FAIL.
 
-- **Skill:** Secure one workload without a script to follow: choose its identity using evidence, move its password into a secret, write allow rules and a Falco rule, and prove each protection with a check script.
+- **Skill:** Secure one workload without a script to follow: choose its identity using evidence, move its password into a secret, paste allow rules, pick the Falco rule that matches your request, and prove each protection with a check script.
 - **Tools:** `oc` creates the service account and applies secrets, patches and network policies. The AWS CLI reads identity and key state. Falco watches container system calls. `python3 check_workload.py` reads the live workload and prints PASS or FAIL for each protection.
 - **Security Function:** Removes excess access, moves credentials out of the workload definition, blocks unapproved network flows, removes container powers, and detects a shell or a secret-file read in the workload namespace.
 - **NIST AC-6 Least Privilege:** A dedicated service account with no token and no role gives the workload no cluster or cloud access it does not use. The AWS CLI reads which cloud identity is in play. Step 1 collects the evidence, Step 2 applies the change, and a Falco rule reports any shell started in the workload (Step 4, Test 5).
-- **NIST IA-5 Authenticator Management:** A generated secret value is mounted as a read-only file. It is never typed, echoed or stored in the pod spec. Step 2 removes the plain-text variable; Verify Test 1 proves it is gone. A Falco rule you write reports any read of the password file (Step 4, Tests 6 and 7).
+- **NIST IA-5 Authenticator Management:** A generated secret value is mounted as a read-only file. It is never typed, echoed or stored in the pod spec. Step 2 removes the plain-text variable; Verify Test 1 proves it is gone. The Falco rule you pick reports any read of the password file (Step 4, Tests 6 and 7).
 - **NIST SC-28 Protection of Information at Rest:** OpenShift etcd encryption stores secrets as encrypted bytes. Step 1 reads the encryption state; Verify Test 2 reads the stored bytes and confirms the encryption marker.
 - **NIST SC-7 Boundary Protection:** A default-deny NetworkPolicy blocks every flow. An ingress rule and an egress rule open one approved call. Verify Tests 3 and 4 show the allowed call succeeds and all others are blocked.
 
@@ -166,7 +166,7 @@ The table compares three ways to deliver the password:
 - A Falco condition joins tests with the word and, and each test names a Falco field such as proc.name or fd.name.
 - Falco loads rules from a folder mounted from the falco-custom-rules config map, so adding your rule file to that config map and restarting Falco loads your rule.
 - The shell rule supports AC-6 by reporting a shell started in the workload, which a program with no need for extra power should never do.
-- The secret-read rule you write supports IA-5 by reporting a read of the mounted password file, naming the pod and the command but never the password.
+- The secret-read rule you pick supports IA-5 by reporting a read of the mounted password file, naming the pod and the command but never the password.
 
 ### Design decisions
 
@@ -510,6 +510,8 @@ default-deny               <none>            <age>
 | -f default-deny.yaml -f allow-rules.yaml | Applies the two files in one command. | One command saves the closed baseline and the openings together, so there is no gap between them. |
 | oc get networkpolicy | Lists the three policies. | Lists what is now in force, so you can count the three policies before you test. |
 
+![Output from a real lab run: Extract the default-deny file, apply the network policies and list them](img/CPS-4-shot-3b.png)
+
 > **NOTE:** A real workload also needs a rule that allows name lookup (DNS). This module calls the workload by its cluster address so the test needs no lookup.
 
 > **YOUR TURN:** Paste the allow-rules block, then run the last block, which extracts and reads default-deny.yaml before it applies the policies.
@@ -522,19 +524,19 @@ default-deny               <none>            <age>
 
 - **SC-7:** You read the default-deny rule and write an ingress rule and an egress rule for one approved caller, so only that caller reaches the workload.
 
-### Step 4. Harden the container and write a Falco rule (AC-6 Least Privilege, IA-5 Authenticator Management)
+### Step 4. Harden the container and choose a Falco rule (AC-6 Least Privilege, IA-5 Authenticator Management)
 
-**Learning point: A restricted security context removes container powers, and Falco rules report a shell start or a password-file read in secure-lab; you write the second rule.**
+**Learning point: A restricted security context removes container powers, and Falco rules report a shell start or a password-file read in secure-lab; you say what the second must report and pick the matching AI version.**
 
 - The container must run as non-root, gain no extra privilege, have a read-only filesystem and keep no extra powers, with a writable /tmp.
 - The first Falco rule, which you paste, reports any shell started in secure-lab.
-- You write a second rule that reports cat, head or tail reading a file under /etc/sample-api/ in secure-lab, and no other file.
+- You say what a second rule must report, read two versions an AI wrote, and pick the one that reports cat, head or tail reading a file under /etc/sample-api/ in secure-lab, and no other file.
 
 What this step adds (thick lines and outlines are new):
 
 ![One workload, secured four ways, after step 4](img/CPS-4-step-4.png)
 
-- The container loses extra powers, and two Falco rules in the namespace security-tools report any shell opened in secure-lab and any read of the password file (you write the second rule).
+- The container loses extra powers, and two Falco rules in the namespace security-tools report any shell opened in secure-lab and any read of the password file (the second is the one you pick from two AI versions).
 
 #### 4a. Save the runtime patch
 
@@ -628,12 +630,13 @@ Example only.
 | proc.name in (sh, bash) | Only when the program started is a shell. | Normal use of the app never starts a shell, so only shells raise the alert. |
 | output: ...%proc.cmdline | The message printed, with the full command in it. | Makes the alert useful: it names the pod and the exact command. |
 
-#### 4c. Save the rule scaffold (your exercise starts here)
+#### 4c. Save the start of the Falco rule
 
-You will now make the start of your own Falco rule as the file secret-read-rule.yaml.
+You will now make the start of the second Falco rule as the file secret-read-rule.yaml.
 
-- The file is finished except for the end of the condition, which you write in the next block.
+- The file is finished except for the end of the condition, which comes from the version you pick in the next blocks.
 - Paste the whole block at once.
+- Pasting it again starts the file over.
 
 ```bash
 mkdir -p /workspace/cps-4
@@ -665,49 +668,125 @@ Example only.
 | output: ... file=%fd.name | The message printed, with the file path filled in (fd.name is the path of the file the program opened). | The alert names the file, so a responder sees which secret was touched. It never prints the password itself. |
 | evt.type in (...) and evt.is_open_read=true | Matches the moment a program opens a file to read it. | A read starts with opening the file, so this is the event to watch. |
 | container.id != host and k8s.ns.name = secure-lab | Only inside containers of this project, as in the shell rule. | Keeps node activity and other projects out of the alerts. |
-| (missing) program name and file path | Two tests are not here yet: which program, and which file. Falco joins tests with the word and. | Without them the rule would report every file read in secure-lab. You add them next. |
+| (missing) program name and file path | Two tests are not here yet: which program, and which file. Falco joins tests with the word and. | Without them the rule would report every file read in secure-lab. The version you pick adds them. |
 
-#### 4d. Write the two missing condition lines
+#### 4d. Your turn: say what the rule must report
 
-You will now write the two missing condition lines yourself.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- Before you run the block, replace each line that starts with and followed by an angle bracket with a real test, using the table in 4c and the shell rule as your pattern.
-- Keep four spaces at the start of each line.
-- Hint: "is one of" is written as in (a, b, c), and "begins with" is written as the words starts and with joined into one word, with no space.
-- If you make a mistake, paste the scaffold block again and redo this one.
-- If tail prints nothing, or the last line is not 0, paste the scaffold block again and redo this block.
+- The rule must report a read of the mounted password file.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: which programs count as a read, which file or folder it must watch, and what must stay silent.
+- Type the sentences into the lab shell yourself.
+- The block saves them in rule-intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/cps-4
-cat >> secret-read-rule.yaml <<'EOF'
-    and <your line 1: the program name (proc.name) is cat, head or tail>
-    and <your line 2: the file path (fd.name) starts with /etc/sample-api/>
+cat > /workspace/cps-4/rule-intent.txt <<'EOF'
+<type your request here>
 EOF
-tail -n 4 secret-read-rule.yaml
-grep -c '<your' secret-read-rule.yaml || true
+test -s /workspace/cps-4/rule-intent.txt && ! grep -q '<type' /workspace/cps-4/rule-intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. Your wording may differ; the last line must be 0.
-    evt.type in (open, openat, openat2) and evt.is_open_read=true
-    and container.id != host and k8s.ns.name = secure-lab
-    and (your test on the program name)
-    and (your test on the file path)
-0
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > .../rule-intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file rule-intent.txt, in the module folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the programs, the folder and what stays silent is the one an AI cannot widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 4e. Read the two versions the AI wrote
+
+You will now read the two versions of the end of the rule condition that an AI wrote from a request like yours.
+
+- Each version is the two lines that finish the file secret-read-rule.yaml.
+- Compare each one with your request, line by line.
+- Look for these as you read: a program you did not name, and a file test that reaches further than the folder you named (the word that says how the path is matched).
+- Only one version matches your request.
+- The other is valid and loads without an error, so a code editor would not flag it.
+
+```bash
+cat /workspace/cps-4/ai-versions/version-a.txt
+echo "----------"
+cat /workspace/cps-4/ai-versions/version-b.txt
+```
+
+**Expected output:**
+
+```
+Example only. Two pairs of condition lines print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.txt | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.txt | Prints the second version. | Both versions are valid Falco conditions. The difference is in which files they match, so Falco loading the rule will not tell them apart. |
+
+#### 4f. Pick the version that matches your request
+
+You will now add the version you picked to secret-read-rule.yaml.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command adds that version to the end of the file and shows the last lines.
+- If you want to change your pick, run the earlier block that saved the start of the rule, which starts the file over, then run this one again.
+
+```bash
+cd /workspace/cps-4
+VERSION=a
+cat /workspace/cps-4/ai-versions/version-$VERSION.txt >> secret-read-rule.yaml
+tail -n 4 secret-read-rule.yaml
+```
+
+**Expected output:**
+
+```
+Example only. The last four lines print: the two lines already in the file, then the two lines of the version you picked.
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
 | cd ... | Moves into the module folder, where secret-read-rule.yaml is. | Every block starts in the folder that holds its files, so it works on its own. |
-| cat >> secret-read-rule.yaml <<'EOF' | Appends the lines below to the end of the file (two greater-than signs add and do not replace). | The condition is the last thing in the file, so your lines continue it. |
-| and ... proc.name ... | Your test on the program name. Hint: the shell rule uses proc.name in (sh, bash). | Limits the rule to programs that print a file, so the app reading its own password is not the target. |
-| and ... fd.name ... | Your test on the file path. Use the hint above for the word that means begins with. | Limits the rule to the mounted password folder, so reading /etc/hostname stays silent. |
-| tail -n 4 secret-read-rule.yaml | Prints the last four lines so you can read what you wrote. | Catches a missing space or a typo before it reaches Falco. |
-| grep -c '<your' ... \|\| true | Counts lines that still contain the placeholder. 0 means you replaced both. | A placeholder left in the file would break the rule. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../version-$VERSION.txt >> secret-read-rule.yaml | Appends the chosen version to the end of the file (two greater-than signs add and do not replace). | The condition is the last thing in the file, so the chosen lines finish it. |
+| tail -n 4 secret-read-rule.yaml | Prints the last four lines of the file. | You read back what you are about to load into Falco. |
 
-#### 4e. Apply the runtime patch and load the Falco rule
+#### 4g. Check your pick against the request
+
+You will now test your pick against the request.
+
+- The last line prints true when the rule matches only cat, head or tail reading a file whose path starts with /etc/sample-api/, and false when it matches more.
+- The wider version loads in Falco without an error, because it is valid: only your request tells you it is wider than asked.
+- If the last line prints false, you took the wider version: run the block that saved the start of the rule to start the file over, pick the other version, and run this block again.
+
+```bash
+cd /workspace/cps-4
+grep -c 'proc.name' secret-read-rule.yaml
+grep -q '^    and proc.name in (cat, head, tail)$' secret-read-rule.yaml && grep -q '^    and fd.name startswith /etc/sample-api/$' secret-read-rule.yaml && echo true || echo false
+```
+
+**Expected output:**
+
+```
+Example only.
+1
+true
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd ... | Moves into the module folder, where secret-read-rule.yaml is. | Every block starts in the folder that holds its files, so it works on its own. |
+| grep -c 'proc.name' secret-read-rule.yaml | Counts the lines that test the program name. 1 means one test was added, not two. | A pick added twice, or never, shows here before it reaches Falco. |
+| grep -q '^    and proc.name ...$' ... && grep -q '^    and fd.name ...$' ... | Looks for both exact lines in the file. Each grep -q prints nothing and only answers found or not found. | The first line limits the rule to programs that print a file. The second limits it to the mounted password folder, so a path that only contains the name does not match. |
+| && echo true \|\| echo false | Prints true when both lines are found and false otherwise. | A file test with contains also matches a path outside the folder, so it prints false. Pick the other one. |
+
+#### 4h. Apply the runtime patch and load the Falco rule
 
 You will now patch the workload, wait for the new pod, add both rules to the Falco config map, restart Falco, and read your rule back from the config map.
 
@@ -730,27 +809,27 @@ deployment.apps/sample-api patched
 deployment "sample-api" successfully rolled out
 (a line that says the config map was updated)
 daemonset.apps/falco restarted
-(the last two lines of your rule: your two condition lines)
+(the last two lines of your rule: the two condition lines of the version you picked)
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
 | cd ... | Moves into the module folder, where runtime-patch.yaml, secure-lab-rules.yaml and secret-read-rule.yaml are. | Every block starts in the folder that holds its files, so it works on its own. |
 | oc patch ... runtime-patch.yaml | Merges the settings into the live workload. Volumes and mounts add to the ones from Step 2. | Hardens the live workload without replacing the settings from Step 2. |
-| oc set data configmap/falco-custom-rules | Adds your two rules files as keys and keeps any other keys already in the config map. | Delivers the rule to Falco through the config map Falco already reads, without touching other rules. |
-| oc get configmap falco-custom-rules ... jsonpath=... | Prints your rule as the cluster stores it, last two lines only. | Proves the rule you wrote is the one now loaded, not just a file in your folder. |
+| oc set data configmap/falco-custom-rules | Adds the two rules files as keys and keeps any other keys already in the config map. | Delivers the rule to Falco through the config map Falco already reads, without touching other rules. |
+| oc get configmap falco-custom-rules ... jsonpath=... | Prints the secret-read rule as the cluster stores it, last two lines only. | Proves the rule you picked is the one now loaded, not just a file in your folder. |
 | oc rollout restart daemonset/falco | Restarts Falco (a DaemonSet, which runs one copy on every node) so it loads the new rules. You do not wait for it here. It restarts while you write the check in the next step, and Test 5 waits for it. | Falco reads its rules only when it starts, so a restart is what makes the new rule active. |
 
-> **YOUR TURN:** Paste the first two blocks to make runtime-patch.yaml and secure-lab-rules.yaml. Paste the scaffold block, then write the two condition lines yourself. Run the apply block.
+> **YOUR TURN:** Paste the first two blocks to make runtime-patch.yaml and secure-lab-rules.yaml. Paste the start of the rule, write your request, read the two versions, pick one, run the check until it prints true, then run the apply block.
 
-> **CHECKPOINT:** The workload rollout finishes with the new pod Running. The Falco restart has been issued and is not waited on. Your rule file has no placeholder left (the count is 0).
+> **CHECKPOINT:** The workload rollout finishes with the new pod Running. The Falco restart has been issued and is not waited on. The check printed true for your pick.
 
-> **TAKEAWAY:** Deploy what you write; a Falco rule that stays in a file reports nothing.
+> **TAKEAWAY:** Deploy what you choose; a Falco rule that stays in a file reports nothing.
 
 **How this meets the controls**
 
 - **AC-6:** You make the container run as non-root with a read-only filesystem and no extra powers, so a flaw in it gains little. The shell rule reports a shell started in the workload.
-- **IA-5:** The rule you write reports a read of the mounted password file, naming the pod and the command but never the password.
+- **IA-5:** The rule you pick reports a read of the mounted password file, naming the pod and the command but never the password.
 
 ### Step 5. Write the check that proves it (AC-6 Least Privilege, IA-5 Authenticator Management, SC-7 Boundary Protection)
 
@@ -1152,7 +1231,7 @@ exit code: 0
 | Control | What it requires, in plain words | Tool or service | Where this module covers it |
 | --- | --- | --- | --- |
 | AC-6 Least Privilege | Give a process only the access it needs to do its assigned tasks. | A dedicated Kubernetes service account with no token, a restricted security context, a Falco shell rule, and read-only AWS calls to see which identity is in play. Explained in sections 2.1 and 2.5. | Section 3, Step 1: read which cloud identity is in play. Section 3, Step 2: give the workload its own identity with no token and no role. Section 3, Step 4: remove container powers and report a shell. Section 3, Step 5: check the identity settings. Section 4, Test 5. |
-| IA-5 Authenticator Management | Protect passwords and other authenticators. The IA-5(7) enhancement adds: do not embed unencrypted static authenticators in applications or static storage. | A Kubernetes secret mounted as a read-only file, and a Falco rule that reports a read of it. Explained in sections 2.2 and 2.5. | Section 3, Step 2: move the password out of the pod spec into a secret. Section 3, Step 4: write the Falco secret-read rule. Section 3, Step 5: check no plain-text secret returns. Section 4, Test 1: search the live objects for the old value. Section 4, Tests 6 to 8: the rule fires, stays silent on other files, and the check catches a regression. |
+| IA-5 Authenticator Management | Protect passwords and other authenticators. The IA-5(7) enhancement adds: do not embed unencrypted static authenticators in applications or static storage. | A Kubernetes secret mounted as a read-only file, and a Falco rule that reports a read of it. Explained in sections 2.2 and 2.5. | Section 3, Step 2: move the password out of the pod spec into a secret. Section 3, Step 4: say what the Falco secret-read rule must report and pick the matching version. Section 3, Step 5: check no plain-text secret returns. Section 4, Test 1: search the live objects for the old value. Section 4, Tests 6 to 8: the rule fires, stays silent on other files, and the check catches a regression. |
 | SC-28 Protection of Information at Rest | Protect the confidentiality, integrity, or both, of organization-defined information at rest, as selected. | OpenShift etcd encryption (aesgcm), read with oc. Explained in section 2.3. | Section 3, Step 1: read the etcd encryption state. Section 4, Test 2: read the stored secret to prove it is encrypted. |
 | SC-7 Boundary Protection | Control traffic at the boundaries. The SC-7(5) enhancement adds: deny traffic by default and allow it only by exception. | Kubernetes NetworkPolicy, enforced by the OVN-Kubernetes network plugin. Explained in section 2.4. | Section 3, Step 3: use a supplied default-deny rule and paste two allow rules. Section 3, Step 5: check the default-deny policy is present. Section 4, Tests 3 and 4: one call is allowed and one is blocked. |
 

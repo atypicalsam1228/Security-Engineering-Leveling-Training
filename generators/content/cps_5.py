@@ -57,6 +57,8 @@ SCORE = L(
     "print(f\"unsafe workloads refused: {refused} of {len(unsafe)}\")",
 )
 
+import textwrap
+
 MODULE = {
     "id": "CPS-5",
     "slug": "Guardrails",
@@ -93,6 +95,12 @@ MODULE = {
             "caption": "The diagram shows the lab (test) setup. A template and five Kyverno policies protect new namespaces. The template and five policies add a quota and a default-deny rule, add safe settings to workloads and refuse unsafe ones. A score script measures the result. Production applies the policies to every namespace except system ones, starts them in audit mode, and changes the files through a reviewed pipeline. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "TB",
+            "columns": [["template"], ["score", "mut", "gen", "val"], ["wl", "deny", "quota", "bad"]],
+            "font_scale": 1.75,
+            "ranksep": 0.3,
+            "nodesep": 0.2,
+            "max_height_in": 6.6,
+            "fixed_layout": True,
             "step_notes": {
                 1: "Before any guardrail, the score script in your lab shell applies each developer workload to a new namespace, gr-before. You save the script and measure this baseline.",
                 2: "A project template saved in the namespace openshift-config adds a quota to every namespace made with a project request.",
@@ -110,7 +118,7 @@ MODULE = {
             "key": {"brands/gnubash": "Shell session", "aws/group-AWS-Cloud": "AWS Cloud", "k8s/ns": "Kubernetes namespace", "brands/python": "Python script", "k8s/quota": "Kubernetes resource quota", "k8s/netpol": "Kubernetes network policy", "k8s/deploy": "Kubernetes deployment"},
             "nodes": [
                 {"id": "score", "icon": "brands/python", "title": "Score script", "sub": "Python script score.py, percent that pass first try", "zone": "ws", "kind": "warn"},
-                {"id": "tmpl", "title": "Project template", "sub": "OpenShift template guardrail-project-request, adds a quota", "zone": "cfg", "kind": "ok", "s": 2},
+                {"id": "template", "title": "Project template", "sub": "OpenShift template guardrail-project-request, adds a quota", "zone": "cfg", "kind": "ok", "s": 2},
                 {"id": "gen", "title": "Generate policies (Kyverno)", "sub": "Two cluster policies: default-deny and a fallback quota", "zone": "kyv", "kind": "ok", "s": 3},
                 {"id": "mut", "title": "Mutate policy (Kyverno)", "sub": "One cluster policy: adds safe settings and memory defaults", "zone": "kyv", "kind": "ok", "s": 4},
                 {"id": "val", "title": "Validate policies (Kyverno)", "sub": "Two cluster policies: host access and images", "zone": "kyv", "kind": "ok", "s": 4},
@@ -120,12 +128,19 @@ MODULE = {
                 {"id": "bad", "icon": "k8s/deploy", "title": "Refused workload", "sub": "Kubernetes deployments: the four unsafe ones, never created", "zone": "nsz", "kind": "bad", "s": 4},
             ],
             "edges": [
-                {"a": "score", "b": "wl", "label": "Applies"},
-                {"a": "tmpl", "b": "quota", "label": "Creates", "kind": "ok", "s": 2},
+                {"a": "score", "b": "wl", "label": "Applies", "beside": True},
+                {"a": "template", "b": "quota", "label": "Creates", "kind": "ok", "s": 2},
                 {"a": "gen", "b": "deny", "label": "Generates", "kind": "ok", "s": 3},
                 {"a": "gen", "b": "quota", "label": "Fallback quota", "kind": "ok", "s": 3},
                 {"a": "mut", "b": "wl", "label": "Adds defaults", "kind": "ok", "s": 4},
                 {"a": "val", "b": "bad", "label": "Refuses", "kind": "bad", "s": 4},
+                # Hidden arrows that only fix the left-to-right order inside a row.
+                {"a": "score", "b": "mut", "flat": True, "until": 0},
+                {"a": "mut", "b": "gen", "flat": True, "until": 0},
+                {"a": "gen", "b": "val", "flat": True, "until": 0},
+                {"a": "wl", "b": "deny", "flat": True, "until": 0},
+                {"a": "deny", "b": "quota", "flat": True, "until": 0},
+                {"a": "quota", "b": "bad", "flat": True, "until": 0},
             ],
             "why_built": (
                 "You work in lab shell on your laptop, as before, and the score script runs there because it only needs to send workloads to the cluster and read them back. "
@@ -172,11 +187,11 @@ MODULE = {
     "requirement_bullets": [
         "Purpose: build the guardrails a developer inherits so every new namespace starts protected and ordinary workloads pass first try without a hand edit (CM-2, CM-7, SC-7, SC-6).",
         "You save a score script, measure the baseline on a namespace with no guardrails, and record the four numbers: first-try passes, manual edits, unsafe refusals and protection objects.",
-        "You build a project template, two Kyverno generate policies, a mutate policy and two validate policies, including a registry allow-list you write yourself.",
+        "You build a project template, two Kyverno generate policies, a mutate policy and two validate policies, including a registry allow-list you ask an AI for and check against your request.",
         "You run the same score script again on two new namespaces and compare with the baseline.",
     ],
     "objectives": [
-        {"label": "Skill", "text": "Build the protections a developer inherits: a project template, two generate policies, a mutate policy and two validate policies including a registry allow-list you write yourself. Measure the result with a score script before and after."},
+        {"label": "Skill", "text": "Build the protections a developer inherits: a project template, two generate policies, a mutate policy and two validate policies including a registry allow-list you ask an AI for and check against your request. Measure the result with a score script before and after."},
         {"label": "Tools", "text": "The OpenShift project request template adds a quota to every new project. Kyverno ClusterPolicies generate, mutate and validate workloads. `python3 score.py` measures first-try passes and refusals. `oc` applies the template and policies; `jq` reads the JSON replies."},
         {"label": "Security Function", "text": "Blocks unsafe workloads at admission, fills in safe settings on ordinary ones, and gives every new namespace a quota and a default-deny rule. The score script proves the result with before and after numbers."},
         {"label": "NIST CM-2 Baseline Configuration", "text": "The project template and five Kyverno policies are the baseline, stored as files. The score script measures it before and after, on both creation paths."},
@@ -247,7 +262,7 @@ MODULE = {
             "evidence": "Counts from the score script for ordinary and unsafe workloads, before and after.",
             "sufficient": "Unsafe requests are refused by the cluster and ordinary ones pass first try. The organization defines which capabilities are mission essential.",
             "tieoff": "A team that needs an exception asks for it, and the exception is recorded and reviewed.",
-            "tool": "A mutate policy that adds safe settings, and two validate policies that refuse unsafe ones, including the registry allow-list you write yourself for images from outside the approved registries (Step 4).",
+            "tool": "A mutate policy that adds safe settings, and two validate policies that refuse unsafe ones, including the registry allow-list, picked from two AI-written versions and checked against your request, for images from outside the approved registries (Step 4).",
         },
         {
             "control": "SC-7 Boundary Protection",
@@ -273,6 +288,7 @@ MODULE = {
     "terms": [
         ("Project template", "A set of objects that OpenShift creates in every namespace made with a project request (oc new-project)."),
         ("Admission controller", "A gate in the cluster that checks every create or change request before it is saved, and can change or refuse it."),
+        ("AI versions", "Two finished versions of the registry pattern that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
         ("Kyverno", "A free, open source admission controller that reads policies written in YAML."),
         ("Generate policy", "A Kyverno policy that creates other objects, for example a network policy in each new namespace. With synchronize on it also puts the object back if someone deletes it."),
         ("Mutate policy", "A Kyverno policy that changes a request, for example adding safe settings, before it is saved."),
@@ -351,7 +367,7 @@ MODULE = {
                 },
                 {"bullets": [
                     "The validate policy gr-validate-host-access: refuses privileged containers, host networking and host paths in the gr- namespaces.",
-                    "The validate policy gr-validate-images: refuses the latest tag and any image from a registry outside the allow-list you write.",
+                    "The validate policy gr-validate-images: refuses the latest tag and any image from a registry outside the allow-list you pick.",
                     "The mutate policy: adds safe settings to ordinary workloads, so they stay allowed while unsafe ones are refused.",
                 ]},
                 {
@@ -621,13 +637,13 @@ MODULE = {
         },
         {
             "title": "Mutate to safe defaults and validate against unsafe settings",
-            "learn": "A mutate policy adds safe settings ordinary workloads omitted, and validate policies refuse what no default can fix, including images from unapproved registries whose allow-list you write yourself.",
-            "takeaway": "Run the check-registry script until it says 6 of 6 before applying the policy.",
+            "learn": "A mutate policy adds safe settings ordinary workloads omitted, and validate policies refuse what no default can fix, including images from unapproved registries whose allow-list you pick against your own request.",
+            "takeaway": "Run both check scripts until they say 6 of 6 and true before applying the policy.",
             "controls": [
-                {"id": 'CM-7 Least Functionality', "how": 'The validate policies refuse privileged containers, host networking, host paths and the latest tag, and the allow-list you write refuses images from unapproved registries.'},
+                {"id": 'CM-7 Least Functionality', "how": 'The validate policies refuse privileged containers, host networking, host paths and the latest tag, and the allow-list you pick refuses images from unapproved registries.'},
                 {"id": 'SC-6 Resource Availability', "how": 'The mutate policy adds default memory requests and limits, so the quota accepts ordinary workloads.'},
             ],
-            "why": "A mutate policy adds the settings a developer forgot; it never overrides a deliberate choice. The validate policies refuse what no default can fix, running after mutation. You paste the mutate and host-access policies, and write the registry allow-list from the description in 4d.",
+            "why": "A mutate policy adds the settings a developer forgot; it never overrides a deliberate choice. The validate policies refuse what no default can fix, running after mutation. You paste the mutate and host-access policies, state in plain words which images the registry rule must admit, pick the one of two AI-written versions that does exactly that, and check your pick.",
             "blocks": [
                 {
                     "code": FILE("mutate-safe-defaults.yaml", L(
@@ -737,52 +753,81 @@ MODULE = {
                         "        message: \"Images must come from the lab registry or registry.access.redhat.com.\"",
                     )),
                     "label": 'Save the first part of the image policy',
-                    "intro": 'You will now make the first part of a policy with two rules as the file validate-images.yaml. The first rule, no-latest-tag, is complete: it is your model for the next block. The second rule, approved-registry, stops after its message, because you write its pattern yourself. Paste the whole block at once.',
+                    "intro": 'You will now make the first part of a policy with two rules as the file validate-images.yaml. The first rule, no-latest-tag, is complete. The second rule, approved-registry, stops after its message, because its pattern comes from the AI version you pick. Paste the whole block at once.',
                     "expect": 'Example only. The count is the number of lines you pasted.\n24 validate-images.yaml',
                     "lines": [
                         MKROW,
                         CATROW("validate-images.yaml"),
-                        ('image: "!*:latest"', 'Refuses any image (the packaged files a container starts from) whose name ends in :latest, a tag that moves to whatever was pushed last.', 'A moving tag means you cannot say which version is running, so a fixed version is required. Its shape is the model for your rule.'),
-                        ('- name: approved-registry ... message', 'The start of the second rule: which pods it covers, that it refuses, and the message a developer reads. The pattern is missing on purpose.', 'You write the part that decides which registries are allowed.'),
+                        ('image: "!*:latest"', 'Refuses any image (the packaged files a container starts from) whose name ends in :latest, a tag that moves to whatever was pushed last.', 'A moving tag means you cannot say which version is running, so a fixed version is required. Its shape is the model for the allow-list pattern.'),
+                        ('- name: approved-registry ... message', 'The start of the second rule: which pods it covers, that it refuses, and the message a developer reads. The pattern is missing on purpose.', 'The AI version you pick supplies the part that decides which registries are allowed.'),
+                    ],
+                },
+                {
+                    "code": L(
+                        "cat > /workspace/cps-5/intent.txt <<'EOF'",
+                        "<type your request here>",
+                        "EOF",
+                        "test -s /workspace/cps-5/intent.txt && ! grep -q '<type' /workspace/cps-5/intent.txt && echo ok || echo NOT-YET",
+                    ),
+                    "label": 'Your turn: say which images the rule must admit',
+                    "intro": 'You will now write the request you would give an AI, the one part of the module you write. Replace the line <type your request here> with one to three plain sentences. Name three things: which registries the rule admits (the lab registry and registry.access.redhat.com), what it must refuse (every other registry, a name that only looks like an approved one, and a name with no registry at all), and which containers it covers (init containers, the ones that run first, as well as the main ones). Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
+                    "lines": [
+                        ("cat > .../intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your module folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names what is admitted, what is refused and where the rule applies is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": L(
+                        "cat /workspace/cps-5/ai-versions/version-a.txt",
+                        "echo \"----------\"",
+                        "cat /workspace/cps-5/ai-versions/version-b.txt",
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read the two versions of the rest of the approved-registry rule that an AI wrote from a request like yours. Each version is the pattern that goes at the end of validate-images.yaml. Compare each one with your request, line by line. Look for these as you read: whether the init containers and the containers each get a pattern, what stands at the very start of each image pattern, and any star that lets a name through that your request did not name. In an image pattern, a star matches any run of characters and a bar means or. Both versions are valid and both pass the six-name check in the next blocks. Only one does what your request says.',
+                    "expect": 'Example only. Two short pattern blocks print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.txt", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid YAML and look alike. The difference is in what each pattern lets through, so a syntax check will not tell them apart."),
+                        ("=(initContainers):", "Checks init containers (containers that run first, before the main ones) only if the pod has them. The =( ) form is the one you met as =(hostNetwork) in the host-access policy.", "A pod can hide an image in an init container, so the rule covers both lists."),
+                        ("${REGISTRY_HOST}", "The lab registry name, filled in by the apply block later.", "The rule needs the real registry name, and the lab variable holds it."),
                     ],
                 },
                 {
                     "code": L(
                         "cd /workspace/cps-5",
-                        "cat >> validate-images.yaml <<'EOF'",
-                        "# Type your pattern lines here, then delete this line.",
-                        "EOF",
+                        "VERSION=a",
+                        "cat /workspace/cps-5/ai-versions/version-$VERSION.txt >> validate-images.yaml",
+                        "tail -n 8 validate-images.yaml",
                     ),
-                    "label": 'Your turn: write the registry allow-list',
-                    "intro": 'You will now write the rest of the approved-registry rule: its pattern, the shape that an image name must match. The rule must admit an image whose name starts with ${REGISTRY_HOST}/ or with registry.access.redhat.com/. The rule must refuse every other registry. The rule must also refuse a name such as registry.access.redhat.com.example.org, which only starts with the approved name, and a name with no registry at all. The rule must check init containers (containers that run first, before the main ones) as well as containers. The no-latest-tag rule above is your model: same shape, different value. For init containers, use the =( ) form you met as =(hostNetwork) in the host-access policy, which checks the field only if the pod has it. In an image pattern, a star matches any run of characters and a bar means or. Type ${REGISTRY_HOST} exactly as written, because the apply block in 4f fills it in. Type this block yourself instead of pasting it, and put your own lines where the comment is.',
-                    "sequence": [
-                        "Type the two lines that start with cd and cat, then press Enter after the cat line.",
-                        "Type your lines using spaces only, with the word pattern: in the same column as pattern: in the no-latest-tag rule.",
-                        "Finish your lines with a line that says EOF alone.",
-                        "Run the check in the next block. To start over, paste the block before this one again: it makes the file from scratch.",
-                    ],
-                    "expect": 'Example only. Nothing is printed. Your lines are now at the end of validate-images.yaml.',
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now add the version you picked to validate-images.yaml. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of validate-images.yaml and shows the last lines. If you want to change your pick, run the block that saved the first part of the image policy to start the file over, then run this one again.',
+                    "expect": 'Example only. The last eight lines of validate-images.yaml print: the message line and the pattern.',
                     "lines": [
-                        CDROW("where validate-images.yaml is."),
-                        ("cat >> validate-images.yaml <<'EOF'", "Adds the lines you type to the end of the file, up to the line EOF. Two arrows add to the file instead of replacing it.", "Your rule continues the file the previous block made."),
-                        ("# Type your pattern lines here ...", "A comment that stands where your lines go. A comment does nothing in YAML, so if you leave it, the rule has no pattern and the check says so.", "It marks the gap that is yours to fill."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.txt >> validate-images.yaml", "Adds the chosen version to the end of validate-images.yaml. >> adds to a file and > replaces it.", "The chosen version completes the rule that the earlier block started."),
+                        ("tail -n 8 validate-images.yaml", "Prints the last eight lines of the file.", "You read back what you added to the file."),
                     ],
                 },
                 {
                     "code": L(
                         "cd /workspace/cps-5",
                         "python3 check-registry.py validate-images.yaml",
+                        "python3 check-intent.py validate-images.yaml",
                     ),
-                    "label": 'Check your rule against six image names',
-                    "intro": 'You will now run a supplied script, placed in your folder by lab start. The script reads your rule and tests six image names against it, without touching the cluster. If a line says BAD, change your lines and try again. If the script says it cannot find the rule, validate-images.yaml is probably empty: paste the first block again.',
-                    "expect": 'Example only. The second image name begins with your own registry name.\nallow  admitted ok  registry.access.redhat.com/ubi9/ubi-minimal:9.5\nallow  admitted ok  <REGISTRY_HOST>/team/app:1.0\nrefuse refused  ok  docker.io/library/busybox:1.36\nrefuse refused  ok  quay.io/team/app:1.0\nrefuse refused  ok  registry.access.redhat.com.example.org/app:1.0\nrefuse refused  ok  busybox:1.36\nsamples handled as expected: 6 of 6',
+                    "label": 'Check your pick against your request',
+                    "intro": 'You will now run two supplied scripts, placed in your folder by lab start. Each reads your rule and tests image names against it, without touching the cluster. The first tests six names, as before. The second tests four names against your request and prints true when the rule admits only names that start with an approved registry, and false when it admits more. Both versions pass the first script, so only your request tells them apart. If the last line prints false, you took the wider version: run the block that saved the first part of the image policy, pick the other version, and run this block again. If a script says it cannot find the rule, validate-images.yaml is probably empty: paste the first part of the image policy again.',
+                    "expect": 'Example only. The second image name begins with your own registry name.\nallow  admitted ok  registry.access.redhat.com/ubi9/ubi-minimal:9.5\nallow  admitted ok  <REGISTRY_HOST>/team/app:1.0\nrefuse refused  ok  docker.io/library/busybox:1.36\nrefuse refused  ok  quay.io/team/app:1.0\nrefuse refused  ok  registry.access.redhat.com.example.org/app:1.0\nrefuse refused  ok  busybox:1.36\nsamples handled as expected: 6 of 6\nallow  admitted  registry.access.redhat.com/ubi9/ubi-minimal:9.5\nallow  admitted  <REGISTRY_HOST>/team/app:1.0\nrefuse refused  docker.io/registry.access.redhat.com/ubi9/ubi-minimal:9.5\nrefuse refused  quay.io/<REGISTRY_HOST>/team/app:1.0\ntrue',
                     "lines": [
-                        CDROW("where check-registry.py is."),
+                        CDROW("where check-registry.py and check-intent.py are."),
                         ("python3 check-registry.py validate-images.yaml", "Finds the approved-registry rule in your file, reads its image pattern and tests six names.", "You see at once whether your pattern admits what it should and refuses what it should, before anything reaches the cluster."),
                         ("allow ... admitted ok", "A name that must be admitted, and it was.", "The positive check: the allow-list does not block the registries you approved."),
                         ("refuse ... refused ok", "A name that must be refused, and it was.", "The negative check: the third and fourth are other registries, the fifth only looks like an approved one, the sixth has no registry."),
                         ("samples handled as expected: 6 of 6", "The total. Any other number means a line above says BAD.", "Do not apply the policy until this says 6 of 6."),
-                        ("Problem: ...", "Printed if the rule does not check both init containers and containers, or the two image lines differ.", "The spec asks for both, with the same allow-list."),
+                        ("Problem: ...", "Printed if the rule does not check both init containers and containers, or the two image lines differ.", "Your request asks for both, with the same allow-list."),
+                        ("python3 check-intent.py validate-images.yaml", "Tests four more names against your request: the two approved registries, and two names that carry an approved registry name somewhere after another name. It prints true when the first two are admitted and the last two refused.", "A name that only contains an approved registry is not from that registry. The six-name check never tries one, so only this check shows a rule that reaches further than you asked."),
                     ],
                 },
                 {
@@ -801,14 +846,14 @@ MODULE = {
                         CDROW("where the policy files are."),
                         ("envsubst '${REGISTRY_HOST}' < validate-images.yaml > validate-images-ready.yaml", "Writes a copy of the file with the registry name filled in. Naming the one variable keeps envsubst from touching anything else.", "The policy needs the real registry name, and the lab variable holds it."),
                         ("-f mutate-safe-defaults.yaml -f validate-host-access.yaml -f validate-images-ready.yaml", "Applies the mutate policy and the two validate policies.", "Applies the three policies together after a dry run has checked them."),
-                        ("oc get clusterpolicy gr-validate-images -o jsonpath=...", "Prints the pattern of the second rule, the one you wrote, as the cluster stored it.", "Proves the rule running in the cluster is yours and not only a file in your folder."),
+                        ("oc get clusterpolicy gr-validate-images -o jsonpath=...", "Prints the pattern of the second rule, the one you picked, as the cluster stored it.", "Proves the rule running in the cluster is the one you picked and not only a file in your folder."),
                         ("oc get clusterpolicy | grep ...", "Lists all five gr- policies (grep hides policies from other modules). Each should show ready.", "Shows that all five policies, the two generate policies and these three, are accepted."),
                     ],
                 },
             ],
             "tip": "Run a new validate policy in Audit mode first in a real environment, so you count what it would refuse before it refuses anything. This module checks the registry name only; checking a signature needs a signed image and a key, which the lab does not provide.",
-            "action": "Paste the first three blocks (mutate-safe-defaults.yaml, validate-host-access.yaml and the first part of validate-images.yaml). Then type the registry allow-list yourself, run the check until it says 6 of 6, and apply the policies.",
-            "checkpoint": "Your check printed 6 of 6, five policies are listed and ready.",
+            "action": "Paste the first three blocks (mutate-safe-defaults.yaml, validate-host-access.yaml and the first part of validate-images.yaml). Then write your request, read the two versions, pick one, run the checks until they say 6 of 6 and true, and apply the policies.",
+            "checkpoint": "Your checks printed 6 of 6 and true, five policies are listed and ready.",
         },
         {
             "title": "Measure again on both creation paths",
@@ -992,3 +1037,9 @@ MODULE["portability"] = {
         ("Score script", "python3 score.py (uses oc)", "Port to kubectl", "Replace oc with kubectl."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 22, break_long_words=False))

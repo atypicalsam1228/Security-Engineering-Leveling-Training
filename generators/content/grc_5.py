@@ -106,23 +106,6 @@ else:
         print(json.dumps(compare(baseline, snapshot())))
 '''
 
-COMPARE_GAP = '''def compare(base, now):
-    added = sorted(now.keys() - base.keys())
-    removed = ...
-    changed = ...
-    drift = ...
-    return {"drift": drift, "added": added, "removed": removed, "changed": changed}
-'''
-
-CHECK_COMPARE = '''import json
-from compare import compare
-
-base = {"deployment/a": {"images": ["x:1"]}, "rolebinding/b": {"role": "view"}, "networkpolicy/c": {}}
-now = {"deployment/a": {"images": ["x:2"]}, "rolebinding/d": {"role": "edit"}, "networkpolicy/c": {}}
-print(json.dumps(compare(base, now)))
-print(json.dumps(compare(base, base)))
-'''
-
 WORK = "cd /workspace/grc-5/monitor-work\n"
 
 
@@ -163,6 +146,11 @@ MODULE = {
             "caption": "Lab (test) setup: a scheduled job reads the policy reports and cluster state of one team namespace. In production the baseline changes through a reviewed pull request, results go to storage that cannot be edited after writing, and a GitOps tool shows drift as a built-in feature. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["scope", "convert", "drift", "measure"], ["rep", "state"], ["base", "kit", "sa", "cron", "out"]],
+            "font_scale": 1.25,
+            "ranksep": 0.5,
+            "nodesep": 0.3,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "You decide which controls are in scope and which policy gives evidence for each, and save that as scope.json in your lab shell. Two controls will have none, on purpose.",
                 2: "A converter script in your lab shell reads the policy reports from the demo namespace and writes assessment-results style JSON to a file in your lab shell, with observations and findings.",
@@ -171,35 +159,35 @@ MODULE = {
                 5: "You pack the scripts and scope file into a config map in the build project. A scheduled job mounts it, runs all three scripts every 15 minutes as a read-only service account, and writes the results to the results volume. Other teams reuse it by changing the scope file and the namespace name.",
             },
             "zones": [
-                {"id": "lab", "label": "Lab shell (a container on your computer)", "kind": "boundary"},
-                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
-                {"id": "demo", "icon": "brands/openshift", "label": "Demo project (the team's namespace)", "parent": "aws", "kind": "group"},
-                {"id": "build", "icon": "brands/openshift", "label": "Build project (where the monitor runs)", "parent": "aws", "kind": "group"},
+                {"id": "lab", "label": "Lab shell (a container\non your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift\ncluster, in AWS)", "kind": "boundary"},
+                {"id": "demo", "icon": "brands/openshift", "label": "Demo project\n(the team's namespace)", "parent": "aws", "kind": "group"},
+                {"id": "build", "icon": "brands/openshift", "label": "Build project\n(where the monitor runs)", "parent": "aws", "kind": "group"},
             ],
             "key": {"brands/json": "JSON file", "brands/python": "Python script", "k8s/cm": "Kubernetes config map", "k8s/cronjob": "Kubernetes CronJob", "k8s/sa": "Kubernetes service account", "k8s/pvc": "Kubernetes volume claim", "aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project"},
             "nodes": [
-                {"id": "rep", "title": "Policy reports", "sub": "Kyverno results in the cluster", "zone": "demo", "s": 1},
-                {"id": "state", "title": "Live team objects", "sub": "Deployments, role bindings, network policies", "zone": "demo", "s": 3},
-                {"id": "scope", "icon": "brands/json", "title": "Scope file", "sub": "File scope.json", "zone": "lab", "kind": "warn", "s": 1},
-                {"id": "conv", "icon": "brands/python", "title": "Converter script", "sub": "Python script convert.py", "zone": "lab", "s": 2},
-                {"id": "drift", "icon": "brands/python", "title": "Drift check script", "sub": "Python script drift.py", "zone": "lab", "s": 3},
-                {"id": "base", "icon": "k8s/cm", "title": "Baseline", "sub": "Kubernetes config map monitor-baseline", "zone": "build", "kind": "ok", "s": 3},
-                {"id": "meas", "icon": "brands/python", "title": "Measure script", "sub": "Python script measure.py", "zone": "lab", "kind": "ok", "s": 4},
-                {"id": "kit", "icon": "k8s/cm", "title": "Script kit", "sub": "Kubernetes config map monitor-scripts", "zone": "build", "s": 5},
-                {"id": "sa", "icon": "k8s/sa", "title": "Service account", "sub": "Kubernetes service account monitor-reader", "zone": "build", "kind": "warn", "s": 5},
-                {"id": "cron", "icon": "k8s/cronjob", "title": "Scheduled job", "sub": "Kubernetes CronJob control-monitor, every 15 minutes", "zone": "build", "s": 5},
-                {"id": "out", "icon": "k8s/pvc", "title": "Results volume", "sub": "Kubernetes volume claim monitor-pvc", "zone": "build", "kind": "ok", "s": 5},
+                {"id": "rep", "title": "Policy reports", "sub": "Kyverno results", "zone": "demo", "s": 1},
+                {"id": "state", "title": "Live team objects", "sub": "Deployments, role bindings,\nnetwork policies", "zone": "demo", "s": 3},
+                {"id": "scope", "icon": "brands/json", "title": "Scope file", "sub": "scope.json", "zone": "lab", "kind": "warn", "s": 1},
+                {"id": "convert", "icon": "brands/python", "title": "Converter script", "sub": "convert.py", "zone": "lab", "s": 2},
+                {"id": "drift", "icon": "brands/python", "title": "Drift check script", "sub": "drift.py", "zone": "lab", "s": 3},
+                {"id": "base", "icon": "k8s/cm", "title": "Baseline", "sub": "monitor-baseline", "zone": "build", "kind": "ok", "s": 3},
+                {"id": "measure", "icon": "brands/python", "title": "Measure script", "sub": "measure.py", "zone": "lab", "kind": "ok", "s": 4},
+                {"id": "kit", "icon": "k8s/cm", "title": "Script kit", "sub": "monitor-scripts", "zone": "build", "s": 5},
+                {"id": "sa", "icon": "k8s/sa", "title": "Service account", "sub": "monitor-reader", "zone": "build", "kind": "warn", "s": 5},
+                {"id": "cron", "icon": "k8s/cronjob", "title": "Scheduled job", "sub": "control-monitor\nevery 15 minutes", "zone": "build", "s": 5},
+                {"id": "out", "icon": "k8s/pvc", "title": "Results volume", "sub": "monitor-pvc", "zone": "build", "kind": "ok", "s": 5},
             ],
             "edges": [
-                {"a": "scope", "b": "conv", "label": "Guides", "flat": True, "s": 2},
-                {"a": "rep", "b": "conv", "n": 1, "label": "Read by", "s": 2},
-                {"a": "state", "b": "drift", "n": 2, "label": "Read by", "s": 3},
-                {"a": "drift", "b": "base", "label": "Saved as", "s": 3},
-                {"a": "conv", "b": "meas", "n": 3, "label": "Feeds", "s": 4},
-                {"a": "meas", "b": "kit", "n": 4, "label": "Stored in", "s": 5},
-                {"a": "kit", "b": "cron", "n": 5, "label": "Mounted", "flat": True, "s": 5},
-                {"a": "sa", "b": "cron", "n": 6, "label": "Runs as", "flat": True, "s": 5},
-                {"a": "cron", "b": "out", "n": 7, "label": "Writes", "kind": "ok", "flat": True, "s": 5},
+                {"a": "scope", "b": "convert", "label": "Guides", "flat": True, "s": 2},
+                {"a": "convert", "b": "rep", "n": 1, "label": "Reads", "beside": True, "s": 2},
+                {"a": "drift", "b": "state", "n": 2, "label": "Reads", "beside": True, "s": 3},
+                {"a": "drift", "b": "base", "n": 3, "label": "Saved as", "beside": True, "s": 3},
+                {"a": "convert", "b": "measure", "n": 4, "label": "Feeds", "flat": True, "s": 4},
+                {"a": "measure", "b": "kit", "n": 5, "label": "Packed into", "beside": True, "s": 5},
+                {"a": "kit", "b": "cron", "n": 6, "label": "Mounted", "s": 5},
+                {"a": "sa", "b": "cron", "n": 7, "label": "Runs as", "flat": True, "s": 5},
+                {"a": "cron", "b": "out", "n": 8, "label": "Writes", "kind": "ok", "flat": True, "s": 5},
             ],
             "why_built": (
                 "You work with the three scripts in the lab shell on your computer, the same workspace you used in the foundation module and in the earlier GRC modules. "
@@ -210,17 +198,17 @@ MODULE = {
                 "Results go to their own volume so each run leaves a record that outlives its pod."
             ),
             "reading": [
-                "1. Scope file: lists the controls to monitor, the policy that gives evidence for each, and the freshness limit.",
-                "2. Policy reports: the results Kyverno records for objects in the demo namespace; the converter reads them.",
-                "3. Converter script: turns the policy reports into assessment-results style JSON with observations and findings.",
-                "4. Live team objects: deployments, role bindings and network policies in the demo namespace right now.",
-                "5. Drift check script: takes a snapshot of the live objects and compares them with the approved baseline.",
-                "6. Baseline: a saved snapshot of the approved state, kept as a config map in the build project.",
-                "7. Measure script: reads the converter's results file and prints coverage, freshness and age numbers.",
-                "8. Script kit: a config map in the build project that holds the three scripts and the scope file.",
-                "9. Service account: the read-only identity monitor-reader that the scheduled job runs as.",
-                "10. Scheduled job: a CronJob that mounts the script kit and runs all three scripts every 15 minutes.",
-                "11. Results volume: each run writes its own set of result files here.",
+                "Scope file: lists the controls to monitor, the policy that gives evidence for each, and the freshness limit.",
+                "Policy reports: the results Kyverno records for objects in the demo namespace; the converter reads them.",
+                "Converter script: turns the policy reports into assessment-results style JSON with observations and findings.",
+                "Live team objects: deployments, role bindings and network policies in the demo namespace right now.",
+                "Drift check script: takes a snapshot of the live objects and compares them with the approved baseline.",
+                "Baseline: a saved snapshot of the approved state, kept as a config map in the build project.",
+                "Measure script: reads the converter's results file and prints coverage, freshness and age numbers.",
+                "Script kit: a config map in the build project that holds the three scripts and the scope file.",
+                "Service account: the read-only identity monitor-reader that the scheduled job runs as.",
+                "Scheduled job: a CronJob that mounts the script kit and runs all three scripts every 15 minutes.",
+                "Results volume: each run writes its own set of result files here.",
             ],
             "setup": [
                 ("Converter, drift check and measure scripts", "Config map monitor-scripts in the build namespace, run by the scheduled job", "The job needs the scripts inside the cluster, and one config map lets a second team copy the whole monitor."),
@@ -363,7 +351,7 @@ MODULE = {
         ("Snapshot", "A saved copy of the state of chosen objects at one moment."),
         ("GitOps", "A way of running a cluster in which the approved state lives in a git repository and a tool keeps the cluster equal to it."),
         ("Python", "A programming language. The scripts in this module are written in it."),
-        ("Function", "A named piece of code that takes inputs and gives back an answer. You write the compare function in Step 3."),
+        ("Function", "A named piece of code that takes inputs and gives back an answer. You pick the compare function in Step 3."),
         ("Coverage", "The share of controls in scope that have automated evidence."),
         ("Mount", "To make a config map or volume appear as files inside a running pod."),
         ("Dictionary", "A Python collection of names, each with a value. Here each name is an object such as rolebinding/extra-admin and its value is that object's settings."),
@@ -393,7 +381,7 @@ MODULE = {
                     "The scheduled job: a CronJob that runs the three scripts and produces the results and the three numbers (automated evidence, freshness, drift).",
                     "The schedule and the freshness limit: the 15-minute schedule and the 120-minute limit are the lab's own values, not requirements.",
                 ]},
-                "The table shows the four monitoring questions and their numbers:",
+                "The table shows the three questions as four values, because freshness gets two, and what a bad value means:",
             ],
             "table": {
                 "headers": ["Question", "Number", "How it is computed", "What a bad value means"],
@@ -560,18 +548,18 @@ MODULE = {
         },
         {
             "title": "Capture a baseline and detect drift",
-            "learn": "Taking the baseline and writing the compare function makes the drift check name any difference from the approved state.",
+            "learn": "Taking the baseline and choosing between two AI versions of the compare function makes the drift check name any difference from the approved state.",
             "takeaway": "A missing baseline must report unknown, never no drift.",
             "controls": [
                 {"id": 'CM-6 Configuration Settings', "how": 'You take a snapshot and store it as the baseline, so drift is false until something changes. Any difference is named.'},
                 {"id": 'CM-3 Configuration Change Control', "how": 'The baseline is the approved state, kept in a config map a reviewer can read. A difference names a change that skipped review.'},
             ],
-            "why": "The drift script has two modes: snapshot and compare. The baseline is kept as a config map so a reviewer can read it. You write the compare function that decides what counts as drift.",
+            "why": "The drift script has two modes: snapshot and compare. The baseline is kept as a config map so a reviewer can read it. You say what counts as drift and pick the AI version of the compare function that does it.",
             "blocks": [
                 {
                     "code": WORK + heredoc("drift_a.py", DRIFT_A) + heredoc("drift_b.py", DRIFT_B),
                     "label": 'Save the supplied parts of the drift check',
-                    "intro": 'You will now save two supplied files in the monitor-work folder: drift_a.py (takes the snapshot) and drift_b.py (the last part, which reads the baseline file and calls compare). The compare function goes between them, and you write it in the next block. Paste all the lines at once into the lab shell.',
+                    "intro": 'You will now save two supplied files in the monitor-work folder: drift_a.py (takes the snapshot) and drift_b.py (the last part, which reads the baseline file and calls compare). The compare function goes between them, and you pick it in the next blocks. Paste all the lines at once into the lab shell.',
                     "expect": 'Example only. Saving the files prints nothing.',
                     "lines": [
                         ("cd (the working folder)", "Moves into the working folder.", "The files are made in the folder you stand in."),
@@ -585,44 +573,68 @@ MODULE = {
                     ],
                 },
                 {
-                    "code": WORK + heredoc("compare.py", COMPARE_GAP) + "test -s compare.py && echo ok || echo EMPTY\n",
-                    "label": 'Write the compare function (your turn)',
-                    "intro": 'You will now write the compare function yourself. Spec: compare(base, now) gets two snapshots, each a dictionary of object name to settings. base is the approved one and now is the live one. compare returns a dictionary with four fields in this order: drift, added, removed, changed. added lists names that are in now only. removed lists names that are in base only. changed lists names that are in both but whose settings differ. All three lists are sorted. drift is true when any of the three lists has an item, and false when all are empty. The line for added is done for you as the example. Replace each of the three dotted placeholders (written as three dots in the code) with your own expression. Hint: a.keys() - b.keys() is the names in a that are not in b. Hint: a.keys() & b.keys() is the names in both. Hint: base[k] != now[k] is true when the settings differ. Allow about ten minutes. If a placeholder is left in, the check fails with an error that mentions ellipsis, which is the Python name for the three dots. Running the command again replaces the file.',
-                    "expect": 'Example only.\nok',
+                    "code": (
+                        "cat > /workspace/grc-5/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s /workspace/grc-5/intent.txt && ! grep -q '<type' /workspace/grc-5/intent.txt && echo ok || echo NOT-YET"
+                    ),
+                    "label": 'Your turn: say what counts as drift',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the two states the function compares, what it must report, and what counts as drift. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cat > compare.py <<'EOF' ... EOF", "Saves the function as compare.py. The quotes around EOF keep every character as typed.", "No editor is needed; the command is the whole file."),
-                        ("test -s compare.py && echo ok || echo EMPTY", "Prints ok if compare.py has content and EMPTY if it has none.", "Pasting the block twice can leave the file empty. If EMPTY shows, type the block again."),
-                        ("added = sorted(now.keys() - base.keys())", "Done for you: the names in now that are not in base, sorted.", "A new object that the baseline never approved is the clearest kind of drift."),
-                        ("removed = ...", "Yours: the names in base that are not in now, sorted.", "An approved object that has gone is also a difference."),
-                        ("changed = ...", "Yours: names in both whose settings differ, sorted.", "The object is still there but is no longer as approved."),
-                        ("drift = ...", "Yours: true when any of the three lists has an item.", "This single answer is the one the schedule and the team lead read first."),
-                        ("return {...}", "Done for you: the four fields in a fixed order.", "Other scripts read these field names, so they must not change."),
-                    ],
-                },
-                {
-                    "code": WORK + heredoc("check_compare.py", CHECK_COMPARE) + "python3 check_compare.py",
-                    "label": 'Check your function on sample data',
-                    "intro": 'You will now save a short check and run it. The check gives your function two small snapshots where you know the answer: one object changed, one added, one removed, and then the same snapshot compared with itself. The check does not touch the cluster.',
-                    "expect": 'Example only. The check has a known answer, so your two lines should match these exactly.\n{"drift": true, "added": ["rolebinding/d"], "removed": ["rolebinding/b"], "changed": ["deployment/a"]}\n{"drift": false, "added": [], "removed": [], "changed": []}',
-                    "lines": [
-                        ("cat > check_compare.py <<'EOF' ... EOF", "Saves the check as check_compare.py.", "A known answer lets you test your function without a cluster."),
-                        ("base = ... now = ...", "Two sample snapshots: deployment/a changes its image, rolebinding/b is gone, rolebinding/d is new, networkpolicy/c is the same.", "Each of the four fields is exercised once, so a mistake in any one shows."),
-                        ("python3 check_compare.py", "Prints compare(base, now), then compare(base, base).", "The second line must be false with three empty lists, which proves that no change is not reported as drift."),
+                        ("cat > /workspace/grc-5/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the monitor-work folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the two states, the report and the test for drift is the one an AI cannot quietly narrow."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
                     ],
                 },
                 {
                     "code": (
-                        "mkdir -p /workspace/grc-5/reference\n"
-                        "oc extract configmap/monitor-kit -n build --keys=compare-reference.py --to=/workspace/grc-5/reference --confirm\n"
-                        "cat /workspace/grc-5/reference/compare-reference.py"
+                        "cat /workspace/grc-5/ai-versions/version-a.py\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/grc-5/ai-versions/version-b.py"
                     ),
-                    "label": 'Reference answer (open only after you have tried)',
-                    "intro": 'You will now open the reference answer, but only after you have tried. Do not run the reference block until you have run the check on your own version. If your output matches the known answer, run the reference block to compare your lines with the reference. If you are stuck after trying, run the reference block to see one working version, then retype compare.py in your own way and run the check again. Running the reference block again is safe.',
-                    "expect": 'Example only. Your own lines can differ and still be right if the check output matches.\n(a line for the file written)\ndef compare(base, now):\n    added = sorted(now.keys() - base.keys())\n    removed = sorted(base.keys() - now.keys())\n    changed = sorted(k for k in base.keys() & now.keys() if base[k] != now[k])\n    drift = bool(added or removed or changed)\n    return {"drift": drift, "added": added, "removed": removed, "changed": changed}',
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read two versions of the compare function that an AI wrote from a request like yours. compare(base, now) gets two snapshots, each a dictionary of object name to settings: base is the approved one and now is the live one. It returns four fields in this order: drift, added, removed and changed. Compare each version with your request, line by line. Look for these as you read: how each of the three lists is built, and which of them can make drift true. Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two short functions print, one after the other, with a line of dashes between them.',
                     "lines": [
-                        ("mkdir -p (the reference folder)", "Makes a separate folder for the answer.", "Keeps the reference away from your own compare.py, so it cannot overwrite your work."),
-                        ("oc extract configmap/monitor-kit ... --keys=compare-reference.py", "Writes the supplied reference file out of the kit config map that the start state stored.", "The answer is kept in the cluster, so you open it only on purpose."),
-                        ("cat .../compare-reference.py", "Prints the reference function.", "You compare it with yours. A different but correct version is fine if the check passes."),
+                        ("added = sorted(now.keys() - base.keys())", "The names in now that are not in base, sorted.", "A new object that the baseline never approved is the clearest kind of drift."),
+                        ("removed = sorted(base.keys() - now.keys())", "The names in base that are not in now, sorted.", "An approved object that has gone is also a difference."),
+                        ("changed = sorted(k for k in base.keys() & now.keys() if base[k] != now[k])", "The names in both whose settings differ, sorted.", "The object is still there but is no longer as approved."),
+                        ("`drift = bool(...)`", "True when the test inside it finds anything. The test is the line that differs between the two versions.", "This single answer is the one the schedule and the team lead read first."),
+                        ("return {...}", "The four fields in a fixed order.", "Other scripts read these field names, so they must not change."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python and both give the right answer when something is added or changed. The difference shows only in one kind of change, so a code editor will not flag it."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK +
+                        "VERSION=a\n"
+                        "cp /workspace/grc-5/ai-versions/version-$VERSION.py compare.py\n"
+                        "cat compare.py"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to compare.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command copies that version and prints it. If you want to change your pick, run this block again with the other letter: it replaces compare.py.',
+                    "expect": 'Example only. The picked function prints.\ndef compare(base, now):\n    added = sorted(now.keys() - base.keys())\n    ...',
+                    "lines": [
+                        ("cd (the working folder)", "Moves into the working folder.", "compare.py is made in the folder you stand in, beside drift_a.py and drift_b.py."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.py compare.py", "Copies the chosen version to compare.py. A second copy replaces the first.", "The block that joins the parts reads compare.py."),
+                        ("cat compare.py", "Prints the file.", "You read back what you chose."),
+                    ],
+                },
+                {
+                    "code": WORK + "python3 /workspace/grc-5/ai-versions/check_compare.py compare.py",
+                    "label": 'Check your pick against your request',
+                    "intro": 'You will now run your pick on three pairs of small snapshots where you know the answer, with no cluster. In the first, one object changed, one was added and one was removed. In the second, the same snapshot is compared with itself. In the third, one object was removed and nothing else changed. The last line prints true when all three answers are exactly right and false otherwise. The narrower version passes the first two pairs and every later check in this step, including the compare against the live cluster, because nothing has been removed there: only your request tells you it is narrower than asked. If it prints false, you took the narrower version: run the pick block again with the other letter, then run this block again.',
+                    "expect": 'Example only.\ntrue',
+                    "lines": [
+                        ("cd (the working folder)", "Moves into the working folder.", "compare.py is read from here."),
+                        ("python3 .../check_compare.py compare.py", "Runs your pick on the three pairs and compares each answer with the known one.", "A known answer lets you test your function without a cluster."),
+                        ("pair 1: base and now", "deployment/a changes its image, rolebinding/b is gone, rolebinding/d is new, networkpolicy/c is the same. The answer must list one name in each of added, removed and changed, with drift true.", "Each of the four fields is exercised once, so a mistake in any one shows."),
+                        ("pair 2: base and base", "The same snapshot twice. The answer must be drift false with three empty lists.", "It proves that no change is not reported as drift."),
+                        ("pair 3: only a removal", "rolebinding/b is gone and nothing else differs. The answer must be drift true and removed lists rolebinding/b.", "A monitor that does not call a removal drift would stay quiet while an approved control disappears."),
+                        ("false", "At least one of the three answers was wrong.", "It means the version you took reports less than you asked: pick the other one."),
                     ],
                 },
                 {
@@ -635,19 +647,19 @@ MODULE = {
                         "python3 drift.py compare demo baseline.json"
                     ),
                     "label": 'Join the parts, take the baseline and compare with it',
-                    "intro": 'You will now join drift_a.py, your compare.py and drift_b.py into drift.py, check it, save a snapshot as the approved baseline, store it as a config map, and compare. Running this block again replaces the baseline. An error right after the join usually means compare.py is empty: write it again.',
+                    "intro": 'You will now join drift_a.py, the compare.py you picked and drift_b.py into drift.py, check it, save a snapshot as the approved baseline, store it as a config map, and compare. Running this block again replaces the baseline. An error right after the join usually means compare.py is missing: run the pick block again.',
                     "expect": 'Example only. (py_compile prints nothing)\nconfigmap/monitor-baseline created (or configured when you repeat the step)\n{"drift": false, "added": [], "removed": [], "changed": []}',
                     "lines": [
                         ("cd (the working folder)", "Moves into the working folder.", "The parts are found from here."),
                         ("cat drift_a.py compare.py drift_b.py > drift.py", "Joins the three parts, in that order. It replaces drift.py each time, so repeating the step never doubles the code.", "The compare function must come before the part that calls it. The drift check is one complete script."),
                         ("drift.py snapshot demo > baseline.json", "Saves the current state as the approved baseline.", "This is the state you are treating as approved, and everything later is compared with it."),
                         ("oc create configmap monitor-baseline ... | oc apply -f -", "Stores the baseline in the cluster so the scheduled job can read it. Going through apply means a repeat run replaces the baseline instead of failing.", "The scheduled job runs inside the cluster and cannot see files in your lab shell, so the baseline is stored as a config map."),
-                        ("drift.py compare demo baseline.json", "Compares live state with the baseline you just took, using your function.", "Nothing has changed yet, so a false answer here shows the comparison works before you test it with a change."),
+                        ("drift.py compare demo baseline.json", "Compares live state with the baseline you just took, using the function you picked.", "Nothing has changed yet, so a false answer here shows the comparison works before you test it with a change."),
                     ],
                 },
             ],
-            "action": "Paste the first block. Then write compare.py yourself and check it on the sample data. Open the reference only after you have tried. Then run the last block.",
-            "checkpoint": "Your check prints the two known-answer lines exactly as shown. If the check fails with an error that mentions ellipsis, a ... was left in. The compare against the live cluster then prints drift false with empty added, removed and changed lists.",
+            "action": "Paste the first block. Then write your request, read the two versions of compare.py, pick one and run the check until it prints true. Then run the last block.",
+            "checkpoint": "The pick check prints true. The compare against the live cluster then prints drift false with empty added, removed and changed lists.",
         },
         {
             "title": "Measure coverage and evidence age",
@@ -666,7 +678,7 @@ MODULE = {
                         "python3 measure.py results.json scope.json | jq ."
                     ),
                     "label": 'Fetch the supplied measure script and run it',
-                    "intro": 'You will now write the supplied script measure.py into your folder, check it, and run it on the results from Step 2. You wrote the compare function yourself. measure.py is supplied, so you fetch it and run it. Running this block again is safe.',
+                    "intro": 'You will now write the supplied script measure.py into your folder, check it, and run it on the results from Step 2. You picked the compare function. measure.py is supplied, so you fetch it and run it. Running this block again is safe.',
                     "expect": 'Example only. Your time and ages will differ.\n(a line for the file written)\n{\n  "as_of": "<time>",\n  "controls_in_scope": 5,\n  "automated_percent": 60,\n  "fresh_percent": 60,\n  "oldest_age_minutes": <n>,\n  "no_evidence": ["SI-7", "SA-11"],\n  "stale": [],\n  "not_satisfied": ["CM-8"]\n}',
                     "lines": [
                         ("cd (the working folder)", "Moves into the working folder, where results.json from Step 2 is.", "The script reads results.json and scope.json from here."),
@@ -707,7 +719,7 @@ MODULE = {
                         ("cd (the working folder)", "Moves into the working folder.", "The scripts and the job file are found from here."),
                         ("oc extract configmap/monitor-kit ... --keys=control-monitor.yaml", "Writes the supplied control-monitor.yaml into the current folder.", "The job file is supplied, so you fetch it instead of writing it."),
                         ("oc create configmap monitor-scripts ... | oc apply -f -", "Packs the scripts and the scope file into one object the job mounts at /scripts. Going through apply means a repeat run replaces it.", "The job needs the scripts inside the cluster, and one config map keeps them with the scope file, so a second team changes one place."),
-                        ("oc get configmap monitor-scripts ... | grep -c 'def compare'", "Reads drift.py back out of the cluster and counts the lines that define compare. It prints 1.", "It shows the job will run your compare function. 0 means the stored drift.py lacks it; redo Step 3."),
+                        ("oc get configmap monitor-scripts ... | grep -c 'def compare'", "Reads drift.py back out of the cluster and counts the lines that define compare. It prints 1.", "It shows the job will run the compare function you picked. 0 means the stored drift.py lacks it; redo Step 3."),
                         ("oc apply -f control-monitor.yaml", "Saves the CronJob.", "The job runs the three scripts from the config map on a schedule."),
                         ("control-monitor.yaml: schedule and concurrencyPolicy", "Runs every 15 minutes. Forbid stops a new run from starting while the last one is still running.", "A short gap shows several runs in one session, and two overlapping runs would write at the same time."),
                         ("control-monitor.yaml: serviceAccountName monitor-reader", "Runs the job as the read-only identity the lab made, which can read only the team namespace.", "A flaw in a script cannot change the cluster."),
@@ -753,7 +765,7 @@ MODULE = {
                 {"id": 'CM-6 Configuration Settings', "how": 'The control asks that changes to settings be monitored. You add a role binding that is not in the baseline and the drift list must name it.'},
                 {"id": 'CM-3 Configuration Change Control', "how": 'The control asks that only approved changes be implemented. The unapproved role binding is reported by name after the fact; reporting does not block it, so review stays a human step.'},
             ],
-            "why": "Add a role binding the baseline does not know about, as someone might do by hand in a hurry. The next run uses the compare function you wrote and must report the binding by name. Then remove the extra role binding so the lab returns to the approved state.",
+            "why": "Add a role binding the baseline does not know about, as someone might do by hand in a hurry. The next run uses the compare function you picked and must report the binding by name. Then remove the extra role binding so the lab returns to the approved state.",
             "code": (
                 "oc create rolebinding extra-admin --clusterrole=admin --user=contractor -n demo --dry-run=client -o yaml | oc apply -f -\n"
                 "oc delete job monitor-drift -n build --ignore-not-found\n"
@@ -773,7 +785,7 @@ MODULE = {
                 ("added: rolebinding/extra-admin", "The drift result names the new binding.", "A change is reported by name."),
                 ("oc delete rolebinding extra-admin", "Removes the extra binding.", "Returns the namespace to the approved state."),
             ],
-            "checkpoint": "drift is true and the added list names rolebinding/extra-admin. If drift is false, either the snapshot cannot see role bindings or your compare function in Step 3 is wrong; run its sample check again.",
+            "checkpoint": "drift is true and the added list names rolebinding/extra-admin. If drift is false, either the snapshot cannot see role bindings or the compare function you picked in Step 3 is the narrower version; run its check again.",
         },
         {
             "kind": "negative",

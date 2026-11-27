@@ -6,6 +6,8 @@ NIST = "nist-sp-800-53r5-full.md"
 
 MAP = "\"$HOME/arc/map.json\""
 
+import textwrap
+
 MODULE = {
     "intent_at_end": True,
     "id": "ARC-2",
@@ -34,6 +36,12 @@ MODULE = {
             "skip_steps": [3],
             "per_step": True,
             "rankdir": "TB",
+            "columns": [["script", "map"], ["tp1", "tp2"], ["refuse", "record"]],
+            "font_scale": 1.75,
+            "ranksep": 0.3,
+            "nodesep": 0.2,
+            "max_height_in": 6.6,
+            "fixed_layout": True,
             "step_notes": {
                 1: "The lab starts with three parts, the network policies that join them, two Kyverno rules and the supplied script.",
                 2: "The supplied script, run in your lab shell, asks the cluster for its deployments and policies and writes the answer to the file map.json.",
@@ -51,8 +59,8 @@ MODULE = {
                 {"id": "web", "title": "Web part", "icon": "k8s/deploy", "sub": "Kubernetes deployment web", "zone": "lab"},
                 {"id": "api", "title": "Api part", "icon": "k8s/deploy", "sub": "Kubernetes deployment api", "zone": "lab"},
                 {"id": "db", "title": "Database part", "icon": "k8s/deploy", "sub": "Kubernetes deployment db", "zone": "lab"},
-                {"id": "enf", "title": "Refusing rule", "sub": "Kyverno policy, Enforce: non-root", "zone": "kyv", "kind": "ok"},
-                {"id": "aud", "title": "Recording rule", "sub": "Kyverno policy, Audit: latest tag", "zone": "kyv", "kind": "warn"},
+                {"id": "refuse", "title": "Refusing rule", "sub": "Kyverno policy, Enforce: non-root", "zone": "kyv", "kind": "ok"},
+                {"id": "record", "title": "Recording rule", "sub": "Kyverno policy, Audit: latest tag", "zone": "kyv", "kind": "warn"},
                 {"id": "script", "title": "Supplied script", "icon": "brands/python", "sub": "Python script trace_stack.py", "zone": "shell"},
                 {"id": "map", "title": "Map file", "icon": "brands/json", "sub": "JSON file map.json", "zone": "shell", "kind": "ok", "s": 2},
                 {"id": "tp1", "title": "Pod without non-root", "icon": "k8s/pod", "sub": "Kubernetes test pod", "zone": "lab", "kind": "bad", "s": 5},
@@ -63,8 +71,8 @@ MODULE = {
                 {"a": "api", "b": "db", "label": "Allowed", "kind": "ok", "flat": True},
                 {"a": "web", "b": "db", "label": "Blocked", "kind": "bad", "s": 4},
                 {"a": "script", "b": "map", "label": "Writes", "kind": "ok", "s": 2},
-                {"a": "tp1", "b": "enf", "label": "Refused", "kind": "bad", "beside": True, "s": 5},
-                {"a": "tp2", "b": "aud", "label": "Allowed, recorded", "kind": "warn", "s": 5},
+                {"a": "tp1", "b": "refuse", "label": "Refused", "kind": "bad", "beside": True, "s": 5},
+                {"a": "tp2", "b": "record", "label": "Allowed, recorded", "kind": "warn", "s": 5},
             ],
             "why_built": (
                 "You work in your lab shell on your laptop, and the sample project arc-lab runs on your own cluster. "
@@ -569,3 +577,9 @@ MODULE["portability"] = {
         ("Policy report", "The policy report resource in arc-lab (`oc get policyreport -n arc-lab`)", "The same, if Kyverno policy reports are installed", "The tool name and the namespace."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 22))

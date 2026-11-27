@@ -15,7 +15,7 @@
 - The collector is a script the lab supplies. It reads four things from the cluster: the FIPS setting, the required namespaces, the Kyverno policies and the API audit profile.
 - You run the collector by hand, then through a pipeline, and read every field of the evidence file.
 
-- **Skill:** Run a script that collects evidence from the cluster, read it field by field, and write a check of your own.
+- **Skill:** Run a script that collects evidence from the cluster, read it field by field, and ask an AI for a check of your own, then test its two versions.
 - **Tools:** `oc` reads the cluster, `jq` picks values out of the evidence, a Python collector script asks the questions, OpenShift Pipelines (Tekton) runs it without a person, and a config map holds the script on the cluster.
 - **Security Function:** Detects configuration drift. Dated evidence shows whether the FIPS setting, the Kyverno policies and the API audit profile still match the documents. A run that could not read everything is marked incomplete instead of passing.
 - **NIST CA-7 Continuous Monitoring:** OpenShift Pipelines runs the collector without a person. Each run is one pass of monitoring, and its time and complete flag show how recent and how complete it was.
@@ -155,7 +155,7 @@ What the picture shows:
 
 ### Step 1. Fetch and read the collector
 
-**Learning point: Get a copy of the collector so you can run it yourself in Step 2 and add your own check in Step 5. Reading it first shows it only reads the cluster.**
+**Learning point: Get a copy of the collector so you can run it yourself in Step 2 and add a check of your own in Step 5. Reading it first shows it only reads the cluster.**
 
 #### 1a. Fetch the script and check that it only reads
 
@@ -420,6 +420,8 @@ same
 | tee pipeline-evidence.json | Saves that line in a file as well as passing it on to jq. | A saved copy lets you read the result again without running the pipeline a second time. |
 | diff <(...) <(...) && echo same | Compares the evidence from Step 2 with this evidence, leaving out collected_at, which always differs. It prints same when everything else matches and the differing lines when it does not. | It answers the Step 2 versus Step 3 question with one word instead of reading two files by eye. |
 
+![Output from a real lab run: Start the pipeline, read its evidence and compare it with Step 2](img/GRC-2-shot-3b.png)
+
 > **CHECKPOINT:** The pipeline run succeeds, its evidence has complete true, and the last command prints same. If it prints lines instead, the pipeline and your run disagree: read them before you go on.
 
 > **TAKEAWAY:** Least privilege applies to the collector too: it can read the system and cannot change it.
@@ -483,22 +485,22 @@ true
 
 - **SC-13:** The node's answer (1 means FIPS mode is on) is the fact and the collector's value is evidence about it. If they disagree, a person has to find out which is wrong.
 
-### Step 5. Write one check of your own (CM-6 Configuration Settings)
+### Step 5. Ask for one check of your own (CM-6 Configuration Settings)
 
-**Learning point: Writing a check that counts deployments whose pods are not required to run as non-root, and testing it two ways shows how to extend the collector with a question your team asks.**
+**Learning point: Saying what a check must count, choosing between two AI versions of it, and testing the choice shows how to extend the collector with a question your team asks.**
 
 - Each check in the collector is one small function that asks the cluster one question.
-- You will write one more: deployments whose pods do not require a non-root user.
+- You will ask an AI for one more: deployments whose pods do not require a non-root user.
 - You read the deployments (what the team declared) because OpenShift adds a non-root setting to running pods on its own.
 - A container running as root gives an attacker more room if it is compromised.
-- Look at the data, write the check, test it two ways (a right answer, and a broken question that must fail cleanly).
+- Look at the data, say what the check must count, read the two versions the AI wrote, pick one, and test it three ways (against your request, against the cluster, and with a broken question that must fail cleanly).
 
-#### 5a. Look at the data before you write
+#### 5a. Look at the data before you ask
 
 You will now print the security settings the two sample deployments in grc2-workloads declare for their pods.
 
 - You read the deployments and not the running pods because OpenShift adds its own non-root setting to a running pod, which hides what the team declared.
-- The output shows where the non-root setting lives before you write code that reads it, and nothing changes in the cluster.
+- The output shows where the non-root setting lives before you say what the check must count, and nothing changes in the cluster.
 
 ```bash
 cd /workspace/grc-2
@@ -530,55 +532,130 @@ Example only. One deployment has "runAsNonRoot": true under pod. The other has n
 | jq '.items[] \| {name, pod, containers}' | Keeps only the deployment name, the pod-level security settings in its template and each container's security settings. | Shows where runAsNonRoot can be set: on the pod, or on each container. |
 | oc explain pod.spec.securityContext.runAsNonRoot | Prints what the field means, straight from the cluster. | You can look up any field the same way, without guessing. |
 
-![Output from a real lab run: Look at the data before you write](img/GRC-2-shot-5a.png)
+![Output from a real lab run: Look at the data before you ask](img/GRC-2-shot-5a.png)
 
-#### 5b. Write the check
+#### 5b. Your turn: say what the check must count
 
-You will now save a short function in my_check.py.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- One line is yours to write: replace the marked line in the command below before you press Enter.
-- A deployment enforces non-root when runAsNonRoot is true in its pod template, or on every container in the template (under spec.template.spec).
-- Hint: kyverno_policies in Step 1 shows how to keep items that meet a condition.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the object the check looks at, the test that makes one of them count, and what the check must not assume.
+- The objects are the deployments in grc2-workloads.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/grc-2
-cat > my_check.py <<'EOF'
-def root_pods():
-    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]
-    risky = []  # replace this line with your own: keep the deployments whose pod template does not enforce non-root
-    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}
+cat > /workspace/grc-2/intent.txt <<'EOF'
+<type your request here>
 EOF
-cat my_check.py
-test -s my_check.py && echo "ok: my_check.py has content" || echo "EMPTY: write my_check.py again"
+test -s /workspace/grc-2/intent.txt && ! grep -q '<type' /workspace/grc-2/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. The file prints back with your line where the marked one was, then ok.
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > /workspace/grc-2/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, in the module folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the object, the test and the limit is the one an AI cannot quietly widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 5c. Read the two versions the AI wrote
+
+You will now read two versions of the check that an AI wrote from a request like yours.
+
+- Each is the function root_pods, which gives back the deployments that do not require non-root.
+- Compare each one with your request, line by line.
+- Look for these as you read: how a deployment is counted as requiring non-root (on the pod, or on its containers) and whether one container is enough or every container must set it.
+- Only one version does exactly what your request says.
+
+```bash
+cat /workspace/grc-2/ai-versions/version-a.py
+echo "----------"
+cat /workspace/grc-2/ai-versions/version-b.py
+```
+
+**Expected output:**
+
+```
+Example only. Two short functions print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.py | Prints the second version. | Both versions are valid Python and both give the right answer on the two sample deployments. The difference shows only on a pod with more than one container, so a code editor will not flag it. |
+
+#### 5d. Pick the version that matches your request
+
+You will now copy the version you picked to my_check.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command copies that version to my_check.py and prints it.
+- If you want to change your pick, run this block again with the other letter: it replaces my_check.py.
+
+```bash
+cd /workspace/grc-2
+VERSION=a
+cp /workspace/grc-2/ai-versions/version-$VERSION.py my_check.py
+cat my_check.py
+```
+
+**Expected output:**
+
+```
+Example only. The picked function prints.
 def root_pods():
     items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]
-    risky = <your line>
-    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}
-ok: my_check.py has content
+    ...
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
 | cd (the module folder) | Moves into the module folder from Step 1. | The new file must sit beside collect_facts.py. |
-| cat > my_check.py <<'EOF' | Writes everything up to the line EOF into a file named my_check.py. | There is no editor in lab shell, so you write a file this way, as in ENG-0. |
-| oc_json("get", "deployments", "-n", "grc2-workloads") | Uses the collector's own helper to run oc get deployments in the sample namespace and read the JSON answer. | Your check asks its question the same way the other four do. |
-| risky = [] ... | The line you write. It must keep the deployments whose pod template does not enforce non-root. | This is the one decision in the function: what counts as not enforcing non-root. |
-| return {...} | Gives back the deployment count, the risky count and the risky deployment names. | A check returns facts as a small dictionary, so the evidence file can show them. |
-| test -s my_check.py ... | Says ok if the file has content and EMPTY if it has none. | Pasting the heredoc twice leaves the file empty, and the next step then fails with a confusing error. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../version-$VERSION.py my_check.py | Copies the chosen version to my_check.py. A second copy replaces the first. | The later blocks read my_check.py, so the chosen version is the one that runs. |
+| cat my_check.py | Prints the file. | You read back what you chose. |
 
-#### 5c. Add your check to a copy of the collector and compare with the cluster
+#### 5e. Check your pick against your request
+
+You will now test your pick on four sample deployments saved in a file, with no cluster.
+
+- One has two containers and only one of them requires non-root.
+- The last line prints true when the check lists exactly the deployments that do not require non-root on every container, and false when it lists fewer.
+- The wider version passes everything else in this step, including the comparison with the cluster, because the two real sample deployments have one container each: only your request tells you it is wider than asked.
+- If it prints false, you took the wider version: run the pick block again with the other letter, then run this block again.
+
+```bash
+python3 /workspace/grc-2/ai-versions/check_pick.py my_check.py
+```
+
+**Expected output:**
+
+```
+Example only.
+true
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| python3 .../check_pick.py my_check.py | Runs your picked function against four sample deployments saved in a file, in place of the cluster, and compares its answer with the known one. | The sample holds the case the cluster does not: a pod with two containers where only one requires non-root. |
+| true | The function listed exactly legacy-batch and mixed-sidecar, and counted four deployments. | A deployment that does not require non-root on every container is a finding, even when one container does. |
+| false | The function missed a deployment that should have been listed. | It means the version you took allows more than you asked: pick the other one. |
+
+#### 5f. Add your check to a copy of the collector and compare with the cluster
 
 You will now build a copy of the collector that also runs your check.
 
 - You then compare its answer with the deployments' own settings.
 - collect_facts.py is not changed.
-- A NameError means my_check.py is probably empty: write it again.
+- A NameError means my_check.py is probably missing: run the pick block again.
 
 ```bash
 cd /workspace/grc-2
@@ -610,7 +687,7 @@ payments-api	true
 | select(.id=="root-pods") | Prints only your check's value. | You read the one fact you added. |
 | ... \| @tsv | Lists each deployment and the pod-level runAsNonRoot setting in its template, or unset. | A known answer from a different route to compare against: the deployment marked unset must be the one your check lists. If not, your line is wrong. |
 
-#### 5d. Break the question on purpose and check that it fails cleanly
+#### 5g. Break the question on purpose and check that it fails cleanly
 
 You will now ask for a resource that does not exist.
 
@@ -640,34 +717,9 @@ Example only.
 | complete | False when any check failed. | A reader must not take an incomplete run as a clean one. |
 | root_pods: ... .status | Your check's status. It must say error, not collected. | An error recorded honestly is better evidence than a crash or a made-up number. |
 
-#### 5e. Compare your line with the reference answer (after you tried)
+> **CHECKPOINT:** The pick check prints true, your check lists the same deployment that the last command shows as unset, the broken copy shows complete false with root_pods error and no crash; the true or false line from your pick check says whether your pick matched your request.
 
-Do this only after your check gave the right result.
-
-- You will now print the reference version of the function and compare it with yours.
-
-```bash
-oc get configmap evidence-reference -n build -o jsonpath='{.data.my_check\.py}'
-```
-
-**Expected output:**
-
-```
-Example only. Yours may be written differently and still be right.
-def root_pods():
-    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]
-    risky = [d for d in items if not (d["spec"]["template"]["spec"].get("securityContext", {}).get("runAsNonRoot") is True or all(c.get("securityContext", {}).get("runAsNonRoot") is True for c in d["spec"]["template"]["spec"]["containers"]))]
-    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| oc get configmap evidence-reference | Reads the config map that holds the reference answer. | It is stored on the cluster so it stays out of your way until you ask. |
-| jsonpath='{.data.my_check\.py}' | Picks out the file my_check.py. The backslash is needed because the file name has a dot. | Prints only the function, as in Step 1. |
-
-> **CHECKPOINT:** Your check lists the same deployment that the last command shows as unset, the broken copy shows complete false with root_pods error and no crash; compare your line with the reference only after it works.
-
-> **TAKEAWAY:** A check you cannot break on purpose is a check you cannot trust: prove it fails cleanly.
+> **TAKEAWAY:** A check you did not write is still yours to prove: test it against your request, then break it on purpose and watch it fail cleanly.
 
 **How this meets the control**
 
@@ -902,22 +954,28 @@ oc debug node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled
 jq -c '.checks[] | select(.id=="fips-configured") | .value.fips' facts.json
 ```
 
-#### Step 5. Write one check of your own
+#### Step 5. Ask for one check of your own
 
 ```bash
 cd /workspace/grc-2
 oc get deployments -n grc2-workloads -o json | jq '.items[] | {name: .metadata.name, pod: .spec.template.spec.securityContext, containers: [.spec.template.spec.containers[] | {name, securityContext}]}'
 oc explain pod.spec.securityContext.runAsNonRoot
 
-cd /workspace/grc-2
-cat > my_check.py <<'EOF'
-def root_pods():
-    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]
-    risky = []  # replace this line with your own: keep the deployments whose pod template does not enforce non-root
-    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}
+cat > /workspace/grc-2/intent.txt <<'EOF'
+<type your request here>
 EOF
+test -s /workspace/grc-2/intent.txt && ! grep -q '<type' /workspace/grc-2/intent.txt && echo ok || echo NOT-YET
+
+cat /workspace/grc-2/ai-versions/version-a.py
+echo "----------"
+cat /workspace/grc-2/ai-versions/version-b.py
+
+cd /workspace/grc-2
+VERSION=a
+cp /workspace/grc-2/ai-versions/version-$VERSION.py my_check.py
 cat my_check.py
-test -s my_check.py && echo "ok: my_check.py has content" || echo "EMPTY: write my_check.py again"
+
+python3 /workspace/grc-2/ai-versions/check_pick.py my_check.py
 
 cd /workspace/grc-2
 python3 - <<'EOF'
@@ -933,8 +991,6 @@ oc get deployments -n grc2-workloads -o json | jq -r '.items[] | [.metadata.name
 cd /workspace/grc-2
 sed 's/"get", "deployments"/"get", "nonexistent"/' my_collect.py > my_collect_bad.py
 python3 my_collect_bad.py | jq '{complete, root_pods: (.checks[] | select(.id=="root-pods") | .status)}'
-
-oc get configmap evidence-reference -n build -o jsonpath='{.data.my_check\.py}'
 ```
 
 #### Verify. The collected evidence can be found and read again
@@ -1004,7 +1060,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Function | A named block of code that does one job and gives back an answer. Each check in the collector is one function. |
 | grep | A command that prints only the lines that match a pattern. |
 | Hash | A short fixed-length fingerprint of data. If the data changes, the hash changes. |
-| Heredoc | A shell way to write a multi-line file: type text until a marker line such as EOF. |
 | Image | A packaged copy of a program and everything it needs to run. A container starts from an image. |
 | jq | A tool that picks one value out of JSON text. |
 | JSON | A plain-text format for data: names and values written inside curly braces. |

@@ -79,7 +79,8 @@ def main():
     print("ok     run " + run + "  " + str(count) + " rejected requests")
 
 
-main()
+if __name__ == "__main__":
+    main()
 '''
 
 
@@ -167,6 +168,11 @@ MODULE = {
             "caption": "In the lab (test) setup, the gateway log is sent to Loki, a counting script reads it, and a rule raises an alert when too many requests are refused. The runbook and a new token close the case. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["gw", "token"], ["ship"], ["loki"], ["counts", "detect", "run"]],
+            "font_scale": 1.4,
+            "ranksep": 0.5,
+            "nodesep": 0.3,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "A shipping script sends the gateway log to Loki, and a count shows the requests by result.",
                 2: "Abuse shows up as a run of refused requests from one source.",
@@ -180,13 +186,13 @@ MODULE = {
             ],
             "key": {"k8s/deploy": "Kubernetes deployment", "k8s/secret": "Kubernetes secret", "brands/python": "Python script", "brands/loki": "Loki log store", "k8s/cm": "Runbook"},
             "nodes": [
-                {"id": "gw", "icon": "k8s/deploy", "title": "Model gateway", "sub": "Writes one log line per request", "zone": "ns"},
-                {"id": "tok", "icon": "k8s/secret", "title": "Token secret", "sub": "Replaced in step 4", "zone": "ns", "kind": "ok", "s": 4},
-                {"id": "ship", "icon": "brands/python", "title": "Log shipper", "sub": "Script ship.py sends the log to Loki", "zone": "ws", "kind": "ok", "s": 1},
+                {"id": "gw", "icon": "k8s/deploy", "title": "Model gateway", "sub": "Writes one log line per\nrequest", "zone": "ns"},
+                {"id": "token", "icon": "k8s/secret", "title": "Token secret", "sub": "Replaced in step 4", "zone": "ns", "kind": "ok", "s": 4},
+                {"id": "ship", "icon": "brands/python", "title": "Log shipper", "sub": "Script ship.py sends the\nlog to Loki", "zone": "ws", "kind": "ok", "s": 1},
                 {"id": "loki", "icon": "brands/loki", "title": "Loki", "sub": "Stores the gateway log", "zone": "ws", "s": 1},
-                {"id": "counts", "icon": "brands/python", "title": "Counts", "sub": "Script counts.py counts requests by result", "zone": "ws", "kind": "ok", "s": 2},
-                {"id": "detect", "icon": "brands/python", "title": "Alert rule", "sub": "Script detect.py: more than 5 refused", "zone": "ws", "kind": "warn", "s": 3},
-                {"id": "run", "icon": "k8s/cm", "title": "Runbook", "sub": "What to do when the alert fires", "zone": "ws", "kind": "ok", "s": 4},
+                {"id": "counts", "icon": "brands/python", "title": "Counts", "sub": "Script counts.py counts\nrequests by result", "zone": "ws", "kind": "ok", "s": 2},
+                {"id": "detect", "icon": "brands/python", "title": "Alert rule", "sub": "Script detect.py: more\nthan 5 refused", "zone": "ws", "kind": "warn", "s": 3},
+                {"id": "run", "icon": "k8s/cm", "title": "Runbook", "sub": "What to do when the\nalert fires", "zone": "ws", "kind": "ok", "s": 4},
             ],
             "edges": [
                 {"a": "gw", "b": "ship", "label": "Log", "s": 1},
@@ -194,7 +200,7 @@ MODULE = {
                 {"a": "counts", "b": "loki", "label": "Reads", "kind": "ok", "s": 2},
                 {"a": "detect", "b": "loki", "label": "Reads", "kind": "ok", "s": 3},
                 {"a": "detect", "b": "run", "label": "Alert", "kind": "warn", "s": 4},
-                {"a": "run", "b": "tok", "label": "Replace", "kind": "ok", "s": 4},
+                {"a": "run", "b": "token", "label": "Replace", "kind": "ok", "s": 4},
             ],
             "reading": [
                 "1. Model gateway: writes one log line for every request.",
@@ -222,10 +228,10 @@ MODULE = {
         "A refusal that nobody reads protects the system but tells nobody anything. "
         "So the system sends the gateway's request records to a log store, searches them for a pattern of refusals that points to abuse, raises an alert when it finds one, "
         "and has a written set of steps for the people who must act on it. "
-        "This module sends the gateway records to Loki, writes the rule that raises the alert, and follows the steps to stop and recover from the abuse."
+        "This module sends the gateway records to Loki, checks the rule that raises the alert, and follows the steps to stop and recover from the abuse."
     ),
     "objectives": [
-        {"label": "Skill", "text": "Ship gateway request records to a log store, write a rule that alerts on a burst of refusals, and follow a runbook to contain and recover."},
+        {"label": "Skill", "text": "Ship gateway request records to a log store, pick and check a rule that alerts on a burst of refusals, and follow a runbook to contain and recover."},
         {"label": "Tools", "text": "`ship.py` sends gateway records to Loki; `detect.py` searches them with LogQL and raises the alert; `oc` and `openssl` replace the token."},
         {"label": "Security Function", "text": "Detects repeated refused requests to the model gateway and starts a response that cuts off the abuser."},
         {"label": "NIST SI-4 System Monitoring", "text": "`detect.py` watches the gateway records for refused requests and raises an alert on a burst."},
@@ -234,7 +240,7 @@ MODULE = {
     ],
     "requirement_bullets": [
         "Purpose: show that refusals at the gateway are watched, that a rule turns a burst of them into an alert, and that a person has steps to follow when it fires.",
-        "You send records, search them, write one rule yourself, and carry out the response. The first rule you are given misses the abuse, so you see why it must be written.",
+        "You send records, search them, say in plain words what the rule must do, pick the AI version of the decision line that matches, and carry out the response. The first rule you are given misses the abuse, so you see why the decision line matters.",
         "You test one run that must not alert, one that must, and one token that must stop working.",
     ],
     "mapping": [
@@ -464,13 +470,13 @@ MODULE = {
             "checkpoint": "The loop prints 8 401, and the count shows 401 with 8.",
         },
         {
-            "title": "Write the rule that raises the alert",
-            "learn": "A rule has two parts: a search that counts and a decision line that compares the count with a limit. The first version always says no, and so it misses the abuse you just made.",
+            "title": "Pick the rule that raises the alert",
+            "learn": "A rule has two parts: a search that counts and a decision line that compares the count with a limit. The first version always says no, and so it misses the abuse you just made. Two AI versions of the decision line look alike, and only a check against your request tells them apart.",
             "takeaway": "Run a rule on a known bad case, because a rule that has never alerted may never be able to.",
             "controls": [
-                {"id": "SI-4 System Monitoring", "how": "You write the decision line that turns the count of refused requests into an alert."},
+                {"id": "SI-4 System Monitoring", "how": "You say what the decision line must do, pick the AI version that matches and check it, so the count of refused requests turns into an alert."},
             ],
-            "why": "detect.py is supplied with the search, the limit and the output. The decision line is a stub that returns False. You write the one line that compares the count with the limit. The reference line is in the lines table of the second block, so try before you read it.",
+            "why": "detect.py is supplied with the search, the limit and the output. The decision line is a stub that returns False. You write only your request in plain words: what happens above the limit, and what happens at the limit or below it. Two versions of the one line that compares the count with the limit, written by an AI from a request like yours, are placed for you to read. You pick one, and a check prints true or false against your request.",
             "blocks": [
                 {
                     "code": (
@@ -489,31 +495,75 @@ MODULE = {
                         ("return int(float(result[0][\"value\"][1])) if result else 0", "Takes the number out of Loki's answer, or 0 when nothing matched.", "No matching record means no refusals."),
                         ("return False  # replace this line", "The stub. It never says abuse.", "It misses the abuse run, which is the gap to close."),
                         ("sys.exit(2)", "Ends with status 2 when it alerts.", "A schedule or a person can tell an alert from a normal run by this number."),
+                        ("if __name__ == \"__main__\": main()", "Runs the search only when you start the file, not when another script loads it.", "The check in this step loads the file to test the decision line alone, without asking Loki."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat > /workspace/ai-3/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s /workspace/ai-3/intent.txt && ! grep -q '<type' /workspace/ai-3/intent.txt && echo ok || echo NOT-YET"
+                    ),
+                    "label": "Your turn: say what the decision line must do",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: what the line must answer when the count of refused requests is more than the limit, what it must answer when the count is exactly the limit or less, and where the limit comes from (the named value THRESHOLD, not a number typed into the line). Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. The check after you pick a version measures the pick against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
+                    "lines": [
+                        ("cat > /workspace/ai-3/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your working folder.", "Your request is the standard the check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that says what happens at the limit as well as above it is one an AI cannot quietly shift by one."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/ai-3/ai-versions/version-a.txt\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/ai-3/ai-versions/version-b.txt"
+                    ),
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the decision line that an AI wrote from a request like yours. Each is one line that takes the place of the stub. Compare each one with your request, character by character. Look for these as you read: where the limit comes from, and the symbol that compares the count with it. Only one version stays quiet at exactly the limit.",
+                    "expect": "Example only. Two lines print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.txt", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid Python and both alert on the abuse run, so running the rule on the two runs will not tell them apart. The difference is at the limit."),
                     ],
                 },
                 {
                     "code": (
                         "cd /workspace/ai-3\n"
-                        "cat > rule.txt <<'EOF'\n"
-                        "    return count > THRESHOLD\n"
-                        "EOF\n"
-                        "sed -i -e '/return False  # replace this line/r rule.txt' -e '/return False  # replace this line/d' detect.py\n"
-                        "python3 detect.py normal-1; echo \"exit status: $?\"\n"
-                        "python3 detect.py abuse-1; echo \"exit status: $?\""
+                        "VERSION=a\n"
+                        "sed -i -e \"/return False  # replace this line/r /workspace/ai-3/ai-versions/version-$VERSION.txt\" -e '/return False  # replace this line/d' detect.py\n"
+                        "sed -n '/^def is_abuse/,/^def main/p' detect.py"
                     ),
-                    "label": "Write the decision line and run both runs again",
-                    "intro": "You will now write the decision line yourself. In rule.txt, write one line, indented four spaces, that returns true when the count is greater than the limit. The block shows the answer in its lines table. Replace the line in rule.txt with your own and compare.",
-                    "expect": "Example only.\nok     run normal-1  0 rejected requests\nexit status: 0\nALERT  run abuse-1  8 rejected requests, limit 5\nexit status: 2",
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now put the version you picked in place of the stub in detect.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command swaps the stub for that version and shows the function. If you want to change your pick, paste the first block of this step again to save detect.py with the stub, then run this one again.",
+                    "expect": "Example only. The decision function prints with the line you picked in place of the stub.\ndef is_abuse(count):\n    return count > THRESHOLD\n\n\ndef main():",
                     "lines": [
-                        ("return count > THRESHOLD", "The reference line. True when the count is more than the limit.", "This is the decision. Greater than means exactly 5 refusals do not alert and 6 do."),
-                        ("sed -i -e '/return False  # replace this line/r rule.txt' -e '/return False  # replace this line/d' detect.py", "Puts the contents of rule.txt after the stub line and then deletes the stub line.", "You change the file without retyping it."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("sed -i -e '/return False  # replace this line/r .../version-$VERSION.txt' -e '/return False  # replace this line/d' detect.py", "Puts the chosen version after the stub line and then deletes the stub line.", "You change the file without retyping it."),
+                        ("sed -n '/^def is_abuse/,/^def main/p' detect.py", "Prints the file from the line def is_abuse to the line def main.", "You read back what you added, in the place it will run."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cd /workspace/ai-3\n"
+                        "python3 detect.py normal-1; echo \"exit status: $?\"\n"
+                        "python3 detect.py abuse-1; echo \"exit status: $?\"\n"
+                        "python3 -c \"import detect; print(str(detect.is_abuse(5) is False and detect.is_abuse(6) is True).lower())\""
+                    ),
+                    "label": "Check your pick and run both runs again",
+                    "intro": "You will now run the rule on both runs and test your pick against your request. The last line prints true when a count of 5 gives no alert and a count of 6 does, and false otherwise. Both versions give the same answers on the two runs, because the abuse run has 8 refusals, so the last line is the one that tells them apart. If it prints false, you took the version that alerts at the limit: paste the first block of this step again, pick the other version, and run this block again.",
+                    "expect": "Example only.\nok     run normal-1  0 rejected requests\nexit status: 0\nALERT  run abuse-1  8 rejected requests, limit 5\nexit status: 2\ntrue",
+                    "lines": [
                         ("python3 detect.py abuse-1; echo \"exit status: $?\"", "Runs the rule on the abuse run and prints the exit status.", "The abuse run that passed before must now alert with status 2."),
+                        ("python3 -c \"import detect; ...\"", "Loads detect.py and asks the decision line two questions: does a count of 5 alert, and does a count of 6 alert. Prints true only when the answers are no and yes.", "A limit of 5 means more than 5 refusals is abuse. Exactly 5 must stay quiet. A version that alerts at 5 is valid, passes both runs, and raises a false alarm one request early."),
                     ],
                 },
             ],
-            "tip": "If the second block is run twice, the stub is already gone and the file is unchanged, so the result is the same. To start over, paste the first block again.",
-            "action": "Paste the first block, write the line in rule.txt, then paste the second block.",
-            "checkpoint": "Before the line, both runs print ok. After it, normal-1 prints ok with status 0 and abuse-1 prints ALERT with status 2.",
+            "tip": "Once the stub is gone, running the pick block again changes nothing. To start over, or to pick the other version, paste the first block of this step again to save detect.py with the stub.",
+            "action": "Paste the first block, write your request, read the two versions, pick one, then run the last block to check your pick.",
+            "checkpoint": "Before the line, both runs print ok. After it, normal-1 prints ok with status 0, abuse-1 prints ALERT with status 2, and the last line prints true.",
         },
         {
             "title": "Find the source, write the runbook and replace the token",

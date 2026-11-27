@@ -62,25 +62,8 @@ spec:
                     name: evidence-source
 '''
 
-CRON_TAIL_SKELETON = '''              env:
-                - name: EVIDENCE_DIR
-                  value: /evidence
-                - name: PATH
-                  value: /oc-bin:/opt/app-root/bin:/usr/bin:/bin
-              command: ["/bin/sh", "-c"]
-              args:
-                - # WRITE one shell line: fetch the collector from main, then run it
-              volumeMounts:
-                - name: evidence
-                  mountPath: /evidence
-                - name: oc-bin
-                  mountPath: /oc-bin
-          serviceAccountName: evidence-runner
-'''
-
 HEREDOC_B = "cat > collect_b.py <<'EOF'\n" + COLLECT_B + "EOF\ntest -s collect_b.py && echo ok || echo EMPTY\ncat collect_a.py collect_b.py > evidence-scripts/collect_evidence.py\n"
 HEREDOC_CRON_HEAD = "cat > cronjob-head.yaml <<'EOF'\n" + CRON_HEAD + "EOF\n" + "test -s cronjob-head.yaml && echo ok || echo EMPTY\n"
-HEREDOC_CRON_TAIL = "cat > cronjob-tail.yaml <<'EOF'\n" + CRON_TAIL_SKELETON + "EOF\n" + "test -s cronjob-tail.yaml && echo ok || echo EMPTY\n"
 
 STATUS_URL = "\"$GITEA_URL/api/v1/repos/$GITEA_USER/evidence-scripts"
 AUTH = "-H \"Authorization: token $GITEA_TOKEN\" -H \"Content-Type: application/json\""
@@ -96,7 +79,7 @@ MODULE = {
         "The gate runs as a Tekton pipeline that a Gitea push webhook starts through a Tekton Triggers EventListener and that posts a commit status named evidence-review-gate. "
         "The Gitea fields branch protection `enable_status_check`, `status_check_contexts` and `block_admin_merge_override`, the combined status endpoint `commits/{ref}/status`, the status post `statuses/{sha}`, the raw file endpoint with `?ref=` and the merge refusal code 405 for a failed required check were checked against the Gitea main source on 2026-10-29. The Gitea version the lab runs is not pinned, so run `curl -s \"$GITEA_URL/api/v1/version\"` and re-check if it is old. The Tekton Triggers v1beta1 EventListener with an inline binding that has a value matches the Triggers documentation; the push payload field `after` is confirmed on a live Gitea only. "
         "The lab must also allow Gitea to call a private cluster address from a webhook, which Gitea blocks by default. The collector reads the FIPS flag the same way as GRC-2 and carries the same assumption about `spec.fips`. "
-        "Step 5 is a writing exercise: the learner writes one line of the end of the CronJob (the fetch-and-run command) against a table, and the identity and evidence folder are supplied and explained, and the supplied check-cronjob.py (it needs PyYAML, which the lab image has) holds the file to the spec. The joined reference answer was checked here to parse and to equal the earlier full CronJob. The check script, the exercise and the `oc auth can-i --as` impersonation lines have not run on a live cluster, and the supplied collect_a.py is now placed by the start state (its start-state kit folder) instead of being pasted."
+        "Step 5 is an intent-and-check exercise: the learner writes one to three sentences saying what the fetch-and-run command must do, reads two AI-written versions of the end of the CronJob (they differ only in curl -sf against curl -s) and picks one, and the supplied check-cronjob.py (it needs PyYAML, which the lab image has) holds the file to the spec and prints true or false. Version a was checked here to parse and to equal the earlier full CronJob. The check script, the exercise and the `oc auth can-i --as` impersonation lines have not run on a live cluster, and the supplied collect_a.py is now placed by the start state (its start-state kit folder) instead of being pasted."
     ),
     "controls": ["CA-7", "CM-3", "CM-6"],
     "mentions": ["CM-7", "CM-8", "SI-7"],
@@ -125,6 +108,11 @@ MODULE = {
             "per_step": True,
             "skip_steps": (1,),
             "rankdir": "LR",
+            "columns": [["script", "local"], ["pr", "prot", "main"], ["gate", "cron", "volume"]],
+            "font_scale": 1.25,
+            "ranksep": 0.9,
+            "nodesep": 0.3,
+            "max_height_in": 6.6,
             "step_notes": {
                 2: "You read and run the three control checks, which are functions in a collector script in your lab shell.",
                 3: "You add the time stamp, the hash and the safe write to the collector, then run the script and the gate in your lab shell.",
@@ -140,23 +128,23 @@ MODULE = {
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/gitea": "Gitea git server", "brands/openshift": "OpenShift project", "brands/python": "Python script", "brands/gnubash": "Shell session", "brands/tekton": "Tekton pipeline", "k8s/cronjob": "Kubernetes CronJob", "k8s/pvc": "Kubernetes volume claim"},
             "nodes": [
-                {"id": "script", "icon": "brands/python", "title": "Your collector", "sub": "Python script collect_evidence.py", "zone": "shell", "s": 2},
-                {"id": "local", "icon": "brands/gnubash", "title": "Test in the lab shell", "sub": "Shell session: run the collector, then the gate script", "zone": "shell", "kind": "ok", "s": 3},
-                {"id": "pr", "title": "Pull request on Gitea", "sub": "From your pushed branch add-collector", "zone": "gitea", "s": 4},
+                {"id": "script", "icon": "brands/python", "title": "Your collector", "sub": "Python script\ncollect_evidence.py", "zone": "shell", "s": 2},
+                {"id": "local", "icon": "brands/gnubash", "title": "Test in the lab shell", "sub": "Shell session: run the\ncollector, then the\ngate script", "zone": "shell", "kind": "ok", "s": 3},
+                {"id": "pr", "title": "Pull request on Gitea", "sub": "From your pushed\nbranch add-collector", "zone": "gitea", "s": 4},
                 {"id": "main", "title": "Branch main", "sub": "The approved source", "zone": "gitea"},
                 {"id": "prot", "title": "Branch protection", "sub": "Needs a passing status", "zone": "gitea", "kind": "ok", "s": 4},
-                {"id": "cron", "icon": "k8s/cronjob", "title": "Scheduled job", "sub": "Kubernetes CronJob evidence-collect, every 15 minutes", "zone": "build", "s": 5},
-                {"id": "vol", "icon": "k8s/pvc", "title": "Evidence volume", "sub": "Kubernetes volume claim evidence-pvc", "zone": "build", "kind": "ok", "s": 5},
-                {"id": "gate", "icon": "brands/tekton", "title": "Review gate", "sub": "Tekton pipeline that checks the script text", "zone": "build", "kind": "warn", "s": 4},
+                {"id": "cron", "icon": "k8s/cronjob", "title": "Scheduled job", "sub": "Kubernetes CronJob\nevidence-collect,\nevery 15 minutes", "zone": "build", "s": 5},
+                {"id": "volume", "icon": "k8s/pvc", "title": "Evidence volume", "sub": "Kubernetes volume\nclaim evidence-pvc", "zone": "build", "kind": "ok", "s": 5},
+                {"id": "gate", "icon": "brands/tekton", "title": "Review gate", "sub": "Tekton pipeline that\nchecks the script text", "zone": "build", "kind": "warn", "s": 4},
             ],
             "edges": [
                 {"a": "script", "b": "local", "label": "Tested by", "flat": True, "s": 3},
-                {"a": "script", "b": "pr", "n": 1, "label": "Pushed to Gitea", "s": 4},
-                {"a": "pr", "b": "gate", "n": 2, "label": "Push starts, by webhook", "s": 4},
-                {"a": "gate", "b": "prot", "n": 3, "label": "Posts pass or fail to Gitea", "kind": "ok", "s": 4},
+                {"a": "script", "b": "pr", "n": 1, "label": "Pushed", "s": 4, "beside": True},
+                {"a": "pr", "b": "gate", "n": 2, "label": "Webhook starts", "s": 4},
+                {"a": "gate", "b": "prot", "n": 3, "label": "Posts result", "kind": "ok", "s": 4, "beside": True},
                 {"a": "prot", "b": "main", "label": "Guards", "flat": True, "s": 4},
-                {"a": "main", "b": "cron", "label": "Fetched by", "s": 5},
-                {"a": "cron", "b": "vol", "label": "Writes", "kind": "ok", "s": 5},
+                {"a": "main", "b": "cron", "label": "Fetched by", "s": 5, "beside": True},
+                {"a": "cron", "b": "volume", "label": "Writes", "kind": "ok", "s": 5, "flat": True},
             ],
             "why_built": (
                 "You write and test the collector in the lab shell on your laptop, the same workspace you used in ENG-0, and nothing leaves it until the gate script passes there. "
@@ -596,13 +584,13 @@ MODULE = {
             "checkpoint": "The status check is success, the merge returns 200, and main now holds collect_evidence.py.",
         },
         {
-            "title": "Write the CronJob that runs it on a schedule",
-            "learn": "Writing the fetch line and deploying the CronJob makes the collector run without a person and fetch only from main, so the schedule inherits the review.",
+            "title": "Ask for the CronJob that runs it on a schedule",
+            "learn": "Saying what the fetch line must do, choosing between two AI versions of it and deploying the CronJob makes the collector run without a person and fetch only from main, so the schedule inherits the review.",
             "takeaway": "A collector that only runs what main holds cannot skip the gate.",
             "controls": [
-                {"id": 'CA-7 Continuous Monitoring', "how": 'You write the fetch-and-run command; the identity and the evidence folder are supplied. Each run writes a time-stamped evidence file to the volume.'},
+                {"id": 'CA-7 Continuous Monitoring', "how": 'You say what the fetch-and-run command must do and pick the AI version that does it; the identity and the evidence folder are supplied. Each run writes a time-stamped evidence file to the volume.'},
             ],
-            "why": "The CronJob fetches the collector from main on every run, so only reviewed code can reach the schedule. The job's only writable location is the evidence volume. You write the fetch-and-run command; the identity and the evidence folder are supplied and explained.",
+            "why": "The CronJob fetches the collector from main on every run, so only reviewed code can reach the schedule. The job's only writable location is the evidence volume. You say what the fetch-and-run command must do and pick the AI version that does it; the identity and the evidence folder are supplied and explained.",
             "blocks": [
                 {
                     "code": WORK + HEREDOC_CRON_HEAD,
@@ -620,16 +608,54 @@ MODULE = {
                     ],
                 },
                 {
-                    "code": WORK + HEREDOC_CRON_TAIL,
-                    "label": 'Finish the end of the CronJob',
-                    "intro": 'You will now save the rest of the file as cronjob-tail.yaml. Three of its parts are filled in for you and explained in the table: the evidence folder, the mount path and the identity. One line is yours to write: replace the WRITE line with your answer, using the table below. Line up the spaces with the lines around it, because YAML reads the spaces as structure. If you paste the block unchanged, the check in 5c fails on purpose. The block prints ok when the file has content; if EMPTY shows, type it again.',
-                    "expect": 'Example only.\nok',
+                    "code": (
+                        "cat > /workspace/grc-3/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s /workspace/grc-3/intent.txt && ! grep -q '<type' /workspace/grc-3/intent.txt && echo ok || echo NOT-YET"
+                    ),
+                    "label": 'Your turn: say what the job must fetch and run',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: where each run gets the collector from, when the job may run it, and what it must never run. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("env EVIDENCE_DIR (already filled in)", "The folder the evidence volume appears at inside the container: /evidence. The same word is used in the volume mount below.", "The collector reads this name and the gate checks that every write starts from it, so the pod and the script must agree on one folder."),
-                        ("env PATH (already filled in)", "Puts the oc-bin folder first in PATH, the list of folders the shell searches for programs, so the shell finds the oc that get-oc left there.", "Without it the collector cannot find oc, because oc is not in the Python image."),
-                        ("args (you write this)", "Write one line for the shell to run. Use curl with -sf (-s is quiet, -f fails on a web error) to fetch collect_evidence.py from the main branch and save it as /tmp/collect_evidence.py. The address is $GITEA_URL/$GITEA_USER/evidence-scripts/raw/branch/main/collect_evidence.py. Join the next command to it with && so it runs only if the download worked: python3 /tmp/collect_evidence.py.", "Fetching from main on every run is what makes the schedule inherit the review, and && stops a failed download from running an old or empty file. Write the two variables as shown; the pod fills them in."),
-                        ("volumeMounts evidence (already filled in)", "The mountPath is the same folder as EVIDENCE_DIR, /evidence.", "A path that differs from EVIDENCE_DIR would send the evidence to the pod's own disk, which is lost when the pod ends."),
-                        ("serviceAccountName (already filled in)", "Runs the job as evidence-runner, the read-only identity the lab made. It sits at the same indent as containers: above, after the container entry.", "The job holds read access only, so a flaw in the collector cannot change the cluster."),
+                        ("cat > /workspace/grc-3/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the evidence-work folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the source, the condition and the limit is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/grc-3/ai-versions/version-a.txt\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/grc-3/ai-versions/version-b.txt"
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read the two versions of the end of the CronJob that an AI wrote from a request like yours. Each version is the rest of the file after the part you saved: the evidence folder, the fetch-and-run command, the volume mounts and the identity. Compare each one with your request, line by line. The explanation table below covers the parts both versions share. Look for these as you read: where the collector is fetched from, the flags on curl, and what joins the fetch to the run. Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two copies of the end of the file print, one after the other, with a line of dashes between them. They look the same except for one line.',
+                    "lines": [
+                        ("env EVIDENCE_DIR", "The folder the evidence volume appears at inside the container: /evidence. The same word is used in the volume mount below.", "The collector reads this name and the gate checks that every write starts from it, so the pod and the script must agree on one folder."),
+                        ("env PATH", "Puts the oc-bin folder first in PATH, the list of folders the shell searches for programs, so the shell finds the oc that get-oc left there.", "Without it the collector cannot find oc, because oc is not in the Python image."),
+                        ("args (the line that differs)", "One line for the shell to run. It uses curl to fetch collect_evidence.py from the main branch and save it as /tmp/collect_evidence.py, then joins python3 /tmp/collect_evidence.py to it with &&. The address is built from $GITEA_URL and $GITEA_USER, which the pod fills in. In one version curl has -sf (-s is quiet, -f fails on a web error); in the other curl has -s only.", "Fetching from main on every run is what makes the schedule inherit the review. && runs the collector only if curl succeeded, and curl succeeds on a web error unless it has -f, so the two versions behave differently when the download fails."),
+                        ("volumeMounts evidence", "The mountPath is the same folder as EVIDENCE_DIR, /evidence.", "A path that differs from EVIDENCE_DIR would send the evidence to the pod's own disk, which is lost when the pod ends."),
+                        ("serviceAccountName", "Runs the job as evidence-runner, the read-only identity the lab made. It sits at the same indent as containers: above, after the container entry.", "The job holds read access only, so a flaw in the collector cannot change the cluster."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid YAML and the cluster accepts both, so a formatting check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK +
+                        "VERSION=a\n"
+                        "cp /workspace/grc-3/ai-versions/version-$VERSION.txt cronjob-tail.yaml\n"
+                        "grep -n 'curl' cronjob-tail.yaml"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to cronjob-tail.yaml. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command copies that version and prints its fetch line. If you want to change your pick, run this block again with the other letter: it replaces cronjob-tail.yaml.',
+                    "expect": 'Example only. The line number and the fetch line print.\n8:                - curl -sf "$GITEA_URL/$GITEA_USER/evidence-scripts/raw/branch/main/collect_evidence.py" -o /tmp/collect_evidence.py && python3 /tmp/collect_evidence.py',
+                    "lines": [
+                        ("cd (the working folder)", "Moves into the working folder, where the first part of the file is.", "The two parts are joined from here in the next block."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.txt cronjob-tail.yaml", "Copies the chosen version to cronjob-tail.yaml. A second copy replaces the first.", "The next block joins this file to the first part."),
+                        ("grep -n 'curl' cronjob-tail.yaml", "Prints the fetch line with its line number.", "You read back the one line that decides what the schedule runs."),
                     ],
                 },
                 {
@@ -643,28 +669,15 @@ MODULE = {
                         "oc auth can-i list namespaces --as=system:serviceaccount:build:default"
                     ),
                     "label": 'Check your file against the spec, then check the check',
-                    "intro": "You will now join your two parts, run the lab's check on the result, run the same check on a copy with the wrong identity, and ask the cluster what each identity may read. If a line starts with FAIL, read the message, which names the property that is wrong, fix it by running the 5b block again with your corrected answer, and then run this block again. An error right after the join usually means cronjob-tail.yaml or cronjob-head.yaml is empty: write it again.",
-                    "expect": "Example only. A file that follows the spec prints PASS for every property.\nPASS service account\nPASS evidence folder\nPASS path holds oc\nPASS volume mount\nPASS fetch from main\nPASS address from variables\nPASS stop on bad download\nPASS runs the collector\nFAIL service account: serviceAccountName must be evidence-runner\nyes\n(a warning that namespaces is not namespace scoped may print before each answer; it is harmless)\nno",
+                    "intro": "You will now join your two parts, run the lab's check on the result, run the same check on a copy with the wrong identity, and ask the cluster what each identity may read. The last line of the check prints true when every property holds and false when one does not. The wider version passes the file checks in this module and the cluster accepts it, because it is valid: only the check of the fetch line, and your request, tell you it is wider than asked. If a line starts with FAIL, read the message, which names the property that is wrong. You took the wider version: run the pick block again with the other letter, then run this block again. An error right after the join usually means cronjob-tail.yaml or cronjob-head.yaml is missing: run the earlier block again.",
+                    "expect": "Example only. A file that follows the spec prints PASS for every property.\nPASS service account\nPASS evidence folder\nPASS path holds oc\nPASS volume mount\nPASS fetch from main\nPASS address from variables\nPASS stop on bad download\nPASS runs the collector\ntrue\nFAIL service account: serviceAccountName must be evidence-runner\nfalse\nyes\n(a warning that namespaces is not namespace scoped may print before each answer; it is harmless)\nno",
                     "lines": [
                         ("cat cronjob-head.yaml cronjob-tail.yaml > evidence-cronjob.yaml", "Joins the two parts, the lab's first and yours second, into the file you will apply. It replaces the file each time, so repeating it is safe.", "oc reads one complete file."),
-                        ("python3 check-cronjob.py evidence-cronjob.yaml", "Reads your file and prints PASS or FAIL for eight properties: identity, evidence folder, PATH, volume mount, where the collector is fetched from, that the address comes from variables, that a failed download stops the run, and that the collector is run.", "This is the known answer your file is held to. It reads the file only and does not touch the cluster."),
+                        ("python3 check-cronjob.py evidence-cronjob.yaml", "Reads your file and prints PASS or FAIL for eight properties: identity, evidence folder, PATH, volume mount, where the collector is fetched from, that the address comes from variables, that a failed download stops the run, and that the collector is run. The last line is true when all eight pass and false when any fails.", "This is the known answer your file is held to. It reads the file only and does not touch the cluster."),
                         ("sed ... default ... > bad-cronjob.yaml", "Makes a copy that runs as the default service account instead of evidence-runner.", "The check should fail on this copy, because its identity is wrong."),
-                        ("check-cronjob.py bad-cronjob.yaml | grep -v '^PASS'", "Runs the check on the bad copy and hides the PASS lines, so only the failure shows.", "A check that has only been seen to pass is not proven. This shows it can say no."),
+                        ("check-cronjob.py bad-cronjob.yaml | grep -v '^PASS'", "Runs the check on the bad copy and hides the PASS lines, so only the failure and the false line show.", "A check that has only been seen to pass is not proven. This shows it can say no."),
                         ("oc auth can-i ... --as=...evidence-runner", "Asks the cluster whether the evidence-runner service account may list namespaces. It answers yes.", "The collector needs this read access to do its job."),
                         ("oc auth can-i ... --as=...default", "Asks the same about the default service account. It answers no.", "It shows why the identity line matters: the bad copy would start, and then every check in the collector would fail with a permission error."),
-                    ],
-                },
-                {
-                    "code": (
-                        WORK +
-                        "oc get configmap cronjob-reference -n build -o jsonpath='{.data.cronjob-tail\\.yaml}'"
-                    ),
-                    "label": 'If you are stuck, or when you have passed: see the reference answer',
-                    "intro": 'You will now print the reference tail from the lab and compare it with your own. Do not open the reference until you have tried and run the check in 5c at least once. The three filled-in parts will match; compare the args line. Yours may differ in wording and still be right if the check passes.',
-                    "expect": "Example only. The text of the reference tail, from env: to serviceAccountName: evidence-runner.",
-                    "lines": [
-                        ("oc get configmap cronjob-reference ...", "Prints the lab's reference version of the end of the CronJob from the config map the lab saved.", "It lets you see one correct version after you have tried your own."),
-                        ("-o jsonpath='{.data.cronjob-tail\\.yaml}'", "Picks the one stored file out of the config map. The backslash keeps the dot in the name from being read as a step in the path.", "Prints only the file text and nothing else."),
                     ],
                 },
                 {
@@ -694,8 +707,8 @@ MODULE = {
                     ],
                 },
             ],
-            "action": "Save the first part, write the one fetch line from the table, run the check until every line says PASS, then apply the file and run the job once.",
-            "checkpoint": "Every property prints PASS for your file and the bad copy prints FAIL for the service account. The job completes, and the first two lines of job.txt are FILE with an evidence name and SHA256 with 64 characters.",
+            "action": "Save the first part, write your request, read the two versions, pick one, run the check until it prints true, then apply the file and run the job once.",
+            "checkpoint": "Every property prints PASS for your file, the last line prints true, and the bad copy prints FAIL for the service account and false. The job completes, and the first two lines of job.txt are FILE with an evidence name and SHA256 with 64 characters.",
         },
     ],
     "verify": [

@@ -182,6 +182,18 @@ def _code(b: DocBuilder, block: dict) -> None:
             b.table(["Part", "What it does"], rows)
 
 
+SHOT_MAX_HEIGHT_IN = 5.0
+
+
+def _fit_height(png: Path, width_in: float) -> float:
+    """Narrow a tall screenshot so it prints no taller than SHOT_MAX_HEIGHT_IN and fits more often on a page."""
+    from PIL import Image
+
+    with Image.open(png) as im:
+        w, h = im.size
+    return min(width_in, SHOT_MAX_HEIGHT_IN * w / h)
+
+
 def _shot(b: DocBuilder, block: dict, auto: str = "", label: str = "") -> None:
     """A cropped screenshot of the relevant part of a real run, shown under the block's expected output.
     With no explicit screenshot key, a file named <ID>-shot-<step>.png in img/ is used when it exists."""
@@ -189,7 +201,8 @@ def _shot(b: DocBuilder, block: dict, auto: str = "", label: str = "") -> None:
     if not shot and auto and (OUT_DIR / "img" / f"{auto}.png").exists():
         shot = {"file": f"{auto}.png", "alt": f"Output from a real lab run: {label or auto}", "width": 6.3}
     if shot:
-        b.image(OUT_DIR / "img" / shot["file"], shot["alt"], "", width_in=shot.get("width", 6.0))
+        png = OUT_DIR / "img" / shot["file"]
+        b.image(png, shot["alt"], "", width_in=_fit_height(png, shot.get("width", 6.0)))
 
 
 def _intro(b: DocBuilder, block: dict) -> None:
@@ -227,11 +240,17 @@ def _setup(b: DocBuilder, m: dict) -> None:
 
 def _steps(b: DocBuilder, m: dict) -> None:
     b.h1("Section 3. Implement")
-    b.bullet(f"Start: type `{m['lab']['start']}` in the terminal on your own computer (PowerShell on Windows, Terminal on Mac), not in the lab shell.")
+    if m.get("hosted"):
+        b.bullet(f"Start: sign in to the access server as in Before you start, then type `{m['lab']['start']}` there, not in the lab shell.")
+    else:
+        b.bullet(f"Start: type `{m['lab']['start']}` in the terminal on your own computer (PowerShell on Windows, Terminal on Mac), not in the lab shell.")
     b.bullet("Enter lab shell with `lab shell`. Every other command in this module runs inside lab shell.")
     if m.get("architect"):
         b.bullet("Architect learners design each step first using the brief in Section 1.")
-    b.bullet(f"If a step fails: run `lab reset {m['id'].lower()}` on your own computer and repeat the step once. If it still fails, copy the whole command and error and ask your AI assistant. Do not skip the step.")
+    if m.get("hosted"):
+        b.bullet("If a step fails: leave lab shell, run `lab reset eng-0` on the access server and repeat the step once. If it still fails, copy the whole command and error and ask your trainer. Do not skip the step.")
+    else:
+        b.bullet(f"If a step fails: run `lab reset {m['id'].lower()}` on your own computer and repeat the step once. If it still fails, copy the whole command and error and ask your AI assistant. Do not skip the step.")
     _setup(b, m)
     for n, s in enumerate(m["steps"], start=1):
         b.h2(f"Step {n}. {s['title']}", ", ".join(c["id"] for c in s.get("controls", [])))

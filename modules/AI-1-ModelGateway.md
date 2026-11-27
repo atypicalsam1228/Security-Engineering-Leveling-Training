@@ -12,7 +12,7 @@
 ## Section 1. Module Overview
 
 - Purpose: show that a model service is reached through one managed entry point, that the entry point enforces who may use it, and that it limits how much one caller can use.
-- You build the gateway settings, a NetworkPolicy, a token check and the rate limit. You write one line yourself: the rate limit rule.
+- You build the gateway settings, a NetworkPolicy, a token check and the rate limit. You say in plain words what the rate limit must do, read two AI versions of the rule, and pick the one that matches.
 - You test one request that must pass and three that must be refused.
 
 - **Skill:** Put a model service behind a gateway, close the direct path with a NetworkPolicy, require a token, and limit the rate and size of requests.
@@ -87,7 +87,7 @@ Each tool name links to its official overview. The table columns say how each to
 
 *The control asks the organization to protect against, or limit the effects of, denial-of-service events, using controls it selects. NIST leaves the types of events and the controls to the organization. This is done using:*
 
-- limit_req_zone and the limit_req rule you write: refuse a caller that asks faster than the zone allows, after the burst.
+- limit_req_zone and the limit_req rule you pick: refuse a caller that asks faster than the zone allows, after the burst.
 - client_max_body_size: refuses a request body larger than the cap before it reaches the model.
 
 The table lists the answers the gateway can give and why.
@@ -145,7 +145,7 @@ What this step adds (thick lines and outlines are new):
 You will now paste the gateway settings as a heredoc and store them in two config maps.
 
 - The rate zone is defined here, but nothing uses it yet.
-- You write the rule that uses it in Step 3.
+- The rule that uses it comes in Step 3.
 
 ```bash
 mkdir -p /workspace/ai-1 && cd /workspace/ai-1
@@ -431,14 +431,15 @@ deployment "model-gateway" successfully rolled out
 
 - **AC-3:** You make a random token, store it in a Secret, and make the gateway refuse any request that does not carry it.
 
-### Step 3. Limit how often and how much, and write the rate rule yourself (SC-5 Denial-of-Service Protection)
+### Step 3. Limit how often and how much, and pick the rate rule that matches your request (SC-5 Denial-of-Service Protection)
 
-**Learning point: Defining a rate zone does nothing until a rule uses it, which you see by testing before and after you write the rule. A size cap, which the gateway checks before it reads the request in full, comes first.**
+**Learning point: Defining a rate zone does nothing until a rule uses it, which you see by testing before and after you apply the rule. A size cap, which the gateway checks before it reads the request in full, comes first.**
 
 - You are supplied the size cap, because it is one line with no choice in it.
-- You write the rate rule yourself, because the choice in it is the learning: which zone, and how large a burst.
+- For the rate rule you write only your request in plain words: which zone, how large a burst, and what happens to the rest.
+- Two versions of the rule, written by an AI from a request like yours, are placed for you to read.
+- You pick one, and a check prints true or false against your request.
 - The first burst test shows that the zone from Step 1 has done nothing.
-- The reference line is in the lines table of the second block, so try before you read it.
 
 What this step adds (thick lines and outlines are new):
 
@@ -483,20 +484,110 @@ deployment "model-gateway" successfully rolled out
 | for i in 1 2 3 4 5 6 7 8 9 10; do curl ... done | Sends ten requests with the token and prints only each status code. | The codes show what the gateway did with each. |
 | sort \| uniq -c | Counts how many times each code appeared. | Ten 200 answers means the zone from Step 1 refused nothing. |
 
-#### 3b. Write the rate rule, apply it and send the ten requests again
+#### 3b. Your turn: say what the rate rule must do
 
-You will now apply the rate rule.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- Write the line yourself before you run this block.
-- It must name the zone perclient from Step 1 and allow a burst of 2 requests with nodelay, which serves the burst at once and refuses the rest.
-- The block shows the answer in its lines table.
-- Replace the echo line with your own and compare.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the zone the rule counts against (perclient, from Step 1), how large a burst it allows (2 requests), and what must happen to every request after the burst (refused at once, not delayed).
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- The check after you pick a version measures the pick against what you wrote.
+
+```bash
+cat > /workspace/ai-1/intent.txt <<'EOF'
+<type your request here>
+EOF
+test -s /workspace/ai-1/intent.txt && ! grep -q '<type' /workspace/ai-1/intent.txt && echo ok || echo NOT-YET
+```
+
+**Expected output:**
+
+```
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > /workspace/ai-1/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt in your working folder. | Your request is the standard the check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the zone, the burst and what happens to the rest is one an AI cannot quietly widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 3c. Read the two versions the AI wrote
+
+You will now read the two versions of the rate rule that an AI wrote from a request like yours.
+
+- Each is one line that goes into the policy file.
+- Compare each one with your request, word by word.
+- Look for these as you read: the zone it names, the size of the burst, and whether the rest are refused at once.
+- Only one version allows exactly the burst your request says.
+
+```bash
+cat /workspace/ai-1/ai-versions/version-a.conf
+echo "----------"
+cat /workspace/ai-1/ai-versions/version-b.conf
+```
+
+**Expected output:**
+
+```
+Example only. Two lines print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.conf | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.conf | Prints the second version. | Both versions are valid nginx. The difference is in how much they let through, so a syntax check will not tell them apart. |
+
+#### 3d. Pick the version that matches your request and check it
+
+You will now add the version you picked to the policy file and test the pick against your request.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The last line prints true when the rule counts against perclient with a burst of 2, and false when it does not.
+- If it prints false, you took the wider version: change the letter and run this block again, which replaces the rule and never leaves two.
+
+```bash
+cd /workspace/ai-1
+VERSION=a
+sed -i '/^limit_req zone/d' policy.conf
+cat /workspace/ai-1/ai-versions/version-$VERSION.conf >> policy.conf
+cat policy.conf
+test "$(grep -c '^limit_req zone=perclient burst=2 nodelay;$' policy.conf)" = 1 && echo true || echo false
+```
+
+**Expected output:**
+
+```
+Example only. The policy file prints, ending with the rule you picked, and the last line is true or false.
+if ($token_ok = 0) {
+    return 401;
+}
+client_max_body_size 1k;
+limit_req zone=perclient burst=2 nodelay;
+true
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| sed -i '/^limit_req zone/d' policy.conf | Deletes any earlier rate rule from the policy file. | A second rule would make nginx refuse to start, and this lets you run the block again with the other letter. |
+| cat .../version-$VERSION.conf >> policy.conf | Adds the chosen version to the end of the policy file. >> adds to a file and > replaces it. | The chosen rule is what the gateway will apply. |
+| cat policy.conf | Prints the whole policy file. | You read back what you are about to deploy. |
+| test "$(grep -c '...')" = 1 && echo true \|\| echo false | Counts the lines that are exactly the rule with the zone perclient and a burst of 2. Prints true when there is one, false when there is none. | A burst of 2 is what the request asks for. A rule with a larger burst is valid and would pass every syntax check, but it lets far more through than you asked. |
+
+#### 3e. Apply the rule and send the ten requests again
+
+You will now store the policy file in the cluster, restart the gateway and send the ten fast requests again.
+
+- If the check before this block printed false, go back and pick again first: the wider rule would let all ten through.
 
 ```bash
 cd /workspace/ai-1
 GW=http://model-gateway.ai-lab.svc:8080
 TOKEN=$(cat token)
-echo 'limit_req zone=perclient burst=2 nodelay;' >> policy.conf
 oc create configmap gateway-policy -n ai-lab --from-file=policy.conf --dry-run=client -o yaml | oc apply -f -
 oc rollout restart deploy/model-gateway -n ai-lab
 oc rollout status deploy/model-gateway -n ai-lab --timeout=120s
@@ -519,21 +610,21 @@ deployment "model-gateway" successfully rolled out
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| echo 'limit_req zone=perclient burst=2 nodelay;' >> policy.conf | The reference line. It applies the zone perclient, lets 2 extra requests through at once on top of the steady rate, and answers the rest at once with 429 and not after a delay. | This is the line that turns the rate zone from a definition into a limit. |
-| limit_req zone=perclient | Names the zone to count against. | The zone only counts for rules that name it. |
-| burst=2 nodelay | Allows a short burst and serves it without waiting. | Real callers send a few requests together, and a burst of 2 is generous for a lab that sends one at a time. |
+| oc create configmap gateway-policy ... \| oc apply -f - | Builds the config map from the policy file and applies it. | The gateway reads its rules from this config map, so the picked rule reaches it here. |
+| oc rollout restart deploy/model-gateway ... | Restarts the gateway. | nginx reads its settings only when it starts. |
+| sort \| uniq -c | Counts how many times each code appeared. | Some 429 answers show the rule turned the zone from a definition into a limit. Ten 200 answers mean it did not. |
 
-> **TIP:** If you run the second block twice, policy.conf holds the rule twice, and nginx refuses to start. Open policy.conf, remove the repeat, and apply the config map again.
+> **TIP:** If the check prints false, change VERSION to the other letter and run the pick block again. It replaces the rule, so policy.conf never holds two.
 
-> **YOUR TURN:** Paste the first block, write your rate rule, then run the second block with your line in place of the reference.
+> **YOUR TURN:** Paste the first block, write your request, read the two versions, pick one, then apply it and send the ten requests.
 
-> **CHECKPOINT:** Before the rate rule all ten answers are 200. After it some are 429.
+> **CHECKPOINT:** Before the rate rule all ten answers are 200. The check prints true for your pick. After the rule is applied some are 429.
 
 > **TAKEAWAY:** Defining a limit is not applying it. Test that the limit refuses something.
 
 **How this meets the control**
 
-- **SC-5:** You add a request size cap, see that the rate zone alone refuses nothing, then write the one rule that applies it.
+- **SC-5:** You add a request size cap, see that the rate zone alone refuses nothing, then say what the rule must do, pick the AI version that matches and check it.
 
 ## Section 4. Verify It Works
 
@@ -717,7 +808,7 @@ Each table below says what the control is trying to prevent and how this module'
 | The operational question | How fast can one caller ask, how large can a request be, and what does the gateway do when either is exceeded? |
 | What evidence proves it | A fast burst that gets some 429 answers, and an oversize request that gets 413. |
 | How much is enough | The gateway sets a rate per caller address with a small burst allowance and a body size cap. NIST leaves the kinds of denial-of-service events and the controls to the organization, and the lab picks two: a rate limit and a size limit. The numbers are the lab's choice and not a NIST value. |
-| How the tool in this module satisfies it | A limit_req_zone in the gateway settings with the limit_req rule you write in Step 3, and a client_max_body_size line. |
+| How the tool in this module satisfies it | A limit_req_zone in the gateway settings with the limit_req rule you pick in Step 3, and a client_max_body_size line. |
 
 ## Section 6. Next Steps
 
@@ -756,6 +847,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Drift | When the real system no longer matches what the files say it should be. |
 | Exit status | A number a command leaves behind when it ends. 0 means success and anything else means a problem. |
 | Gateway | A front door program. Every request to the model goes through it, and it decides whether to pass the request on. |
+| grep | A command that prints only the lines that match a pattern. |
 | Header | A line of extra information sent with a web request, such as a sign-in token. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |
@@ -790,6 +882,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Rule | A written condition that a tool checks. |
 | Secret | A cluster object that holds a sensitive value such as a password or token, kept apart from ordinary settings. |
 | Secret (cluster) | Like a config map, but meant for sensitive values such as a token. The cluster handles it with more care. |
+| sed | A command that edits text as it passes through, often to replace one string with another. |
 | Signature | A value made with a private key that shows who made something and that it was not changed. |
 | Stub model service | A small program that stands in for a model and returns a fixed answer for each request id. It needs no key and no internet access. |
 | Token | A long secret string that works like a password for one program. Anyone who holds it can use the gateway, so never commit it or print it into a log. |

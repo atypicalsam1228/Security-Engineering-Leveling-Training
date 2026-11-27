@@ -434,6 +434,8 @@ Four network policies in arc-ref, each with the same arc-flows=<hash> label.
 | for try in 1 2 3; do ... && break; ...; done | Tries the apply up to three times, stopping at the first success and pausing 15 seconds between tries. | If Kyverno restarts at the wrong moment, a second try succeeds, so a short outage does not stop you. |
 | --show-labels | Shows the flows hash on every network policy. | Confirms each policy carries the current hash. |
 
+![Output from a real lab run: Generate both files and apply them](img/ARC-5-shot-2c.png)
+
 > **TIP:** Because both generators write in a fixed order, running them twice gives byte-identical files. Test 2 checks that.
 
 > **CHECKPOINT:** Four network policies, each with the same arc-flows label, and the admission policy is ready.

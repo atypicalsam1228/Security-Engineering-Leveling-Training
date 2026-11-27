@@ -15,6 +15,11 @@ TRACK = [
 ]
 
 
+# Variants of a track module for another way of running the lab. They take the original's place in the
+# order and are not listed in TRACK, so the lab command and the track documents are unchanged.
+VARIANTS = {"ENG-0H": "ENG-0"}
+
+
 def position(module_id: str) -> tuple[int, int]:
     """Return (1-based position, total) for a module id within the track."""
-    return TRACK.index(module_id) + 1, len(TRACK)
+    return TRACK.index(VARIANTS.get(module_id, module_id)) + 1, len(TRACK)

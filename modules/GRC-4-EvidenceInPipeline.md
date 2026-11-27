@@ -143,7 +143,7 @@ The table shows four design choices in this module, the two options for each, an
 
 #### Policy check by server-side dry run
 
-- How: The policy task runs a short script you write: it sends the candidate manifest to the cluster with a server-side dry run, records the answer and message in a file, and fails the task if the change was denied.
+- How: The policy task runs a short script that an AI writes from your request and you choose: it sends the candidate manifest to the cluster with a server-side dry run, records the answer and message in a file, and fails the task if the change was denied.
 - Why: The dry run asks the same admission question the cluster will ask at deploy time and stops a bad change before any object exists, while policy reports exist only for objects that were already created.
 - Alternatives: Advantage of reading policy reports instead: the pipeline needs no permission to dry-run in the target namespace. Drawback: a report appears only after the object exists, so the bad change is already in the cluster when anyone learns of it. Cost of the dry run: it sees only policies in Enforce mode.
 
@@ -299,9 +299,9 @@ Error from server: ... denied the request ... grc-enforce-no-latest-tag ...
 
 - **CM-6:** The dry run is refused with a message naming the policy. The report count is zero because nothing was created.
 
-### Step 3. Save the tasks, and write the policy check script yourself (SA-11 Developer Testing and Evaluation, CM-6 Configuration Settings, SI-7 Software, Firmware, and Information Integrity)
+### Step 3. Save the tasks, and ask for the policy check script (SA-11 Developer Testing and Evaluation, CM-6 Configuration Settings, SI-7 Software, Firmware, and Information Integrity)
 
-**Learning point: Saving the three tasks and writing the policy check script builds the pipeline's core: a gate that stops the run before any bundle exists.**
+**Learning point: Saving the three tasks and choosing between two AI versions of the policy check script builds the pipeline's core: a gate that stops the run before any bundle exists.**
 
 - Each task can be read and reused on its own.
 - A task that exits with an error stops the pipeline there.
@@ -380,7 +380,7 @@ Example only. Saving the file prints nothing.
 
 You will now copy the policy check task out of the config map and print it.
 
-- The lab supplies the task, and the last step of the task runs a Python file called admit.py, which you write in the next block.
+- The lab supplies the task, and the last step of the task runs a Python file called admit.py, which an AI writes from your request in the next blocks.
 
 ```bash
 cd /workspace/grc-4
@@ -412,62 +412,130 @@ spec:
 
 ![Output from a real lab run: Get the policy check task](img/GRC-4-shot-3b.png)
 
-#### 3c. Save admit.py: supplied lines around your part (about 10 minutes)
+#### 3c. Your turn: say what the policy check must do
 
-You will now save admit.py in one paste.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- The first lines and the last two lines are supplied.
-- Your part is the gap between them, which is about four lines.
-- Before you press Enter, replace the comment lines that start with # inside the block with your own lines, using the spec in those comments.
-- Use run, result and text as the names, because the last two supplied lines use result and text.
-- Do not open the reference answer yet: try first.
-- The block prints ok when admit.py has content and a dry-run line.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: what the script asks the cluster about the candidate change, what it must record, and when it must fail the run.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/grc-4
-cat > admit.py <<'EOF'
-import json
-import os
-import subprocess
-
-manifest = os.environ["MANIFEST"]
-path = os.environ["CANDIDATE"] + "/" + manifest
-# Your lines go here (about four). Use these names, the last two lines need them:
-#   run     the result of running: oc apply --dry-run=server -n demo -f <path>
-#           (capture the output as text)
-#   result  "admitted" if the exit code of run is 0, otherwise "denied"
-#   text    json.dumps of a dictionary with the keys manifest, result, message
-#           (message is the output and the error text of run joined together)
-# Then write text to the file policy-check.json in the folder named by EVIDENCE.
-print(text)
-raise SystemExit(0 if result == "admitted" else 1)
+cat > /workspace/grc-4/intent.txt <<'EOF'
+<type your request here>
 EOF
-test -s admit.py && grep -q 'dry-run=server' admit.py && echo "ok: admit.py has your lines" || echo "NOT READY: admit.py is empty or has no dry-run line; write your lines and run the block again"
-
+test -s /workspace/grc-4/intent.txt && ! grep -q '<type' /workspace/grc-4/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. Your lines will differ.
-ok: admit.py has your lines
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat > admit.py <<'EOF' ... EOF | Saves everything between the first and last line as admit.py in one go. The quotes around EOF keep the text as typed. | One file, one paste: the supplied lines and yours end up together in the same file. |
-| `import json, os, subprocess` (supplied) | Loads the three Python tools the script needs: JSON text, environment variables and running another program (`subprocess`). | Your lines use all three. |
-| manifest = os.environ["MANIFEST"] (supplied) | Reads the candidate file name, for example good.yaml. | The same script then works for any candidate. |
-| path = ... (supplied) | Joins the candidate folder and the file name. | This is the file you hand to oc. |
-| run (yours) | The finished process of oc apply with --dry-run=server, -n demo and -f path. Use `subprocess.run` with `capture_output=True` and `text=True`. | The cluster, through Kyverno, answers whether it would admit the change, and nothing is created. |
-| result (yours) | The word admitted when `run.returncode` is 0, otherwise denied. | The bundle records a clear word and not only an exit code. |
-| text (yours) | json.dumps of a dictionary with manifest, result and message (`run.stdout` plus `run.stderr`). | The bundle task reads manifest and result from this file, so the key names must match. |
-| write to policy-check.json (yours) | Writes text to the file policy-check.json in the folder named by the EVIDENCE variable. | The record must exist even when the change is denied, so it is written before the script can exit. |
-| print(text) (supplied) | Shows the record in the task log. | You read the answer in the log of the run. |
-| raise SystemExit(0 if result == "admitted" else 1) (supplied) | Ends the script with success for an admitted change and an error for a denied one. | A denied change must stop the run, so that no bundle is made for it. |
-| test -s admit.py && grep -q 'dry-run=server' admit.py && echo ok \|\| echo NOT READY | Prints ok if admit.py has content and a dry-run line, and NOT READY if not. | Pasting the block without writing your lines leaves no dry run in the file, and the policy check would fail later with a Python error. |
+| cat > /workspace/grc-4/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, in the module folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the question, the record and the failure is the one an AI cannot quietly widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 3d. Save the bundle task
+#### 3d. Read the two versions the AI wrote
+
+You will now read two versions of admit.py that an AI wrote from a request like yours.
+
+- Compare each one with your request, line by line.
+- The explanation table below covers the parts both versions share.
+- Look for these as you read: the kind of dry run, what is written to policy-check.json before the script ends, and the exit code when the change is denied.
+- Only one version does exactly what your request says.
+
+```bash
+cat /workspace/grc-4/ai-versions/version-a.py
+echo "----------"
+cat /workspace/grc-4/ai-versions/version-b.py
+```
+
+**Expected output:**
+
+```
+Example only. Two short Python files print, one after the other, with a line of dashes between them. They look almost the same.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| `import json, os, subprocess` | Loads the three Python tools the script needs: JSON text, environment variables and running another program (`subprocess`). | The script uses all three. |
+| manifest = os.environ["MANIFEST"] | Reads the candidate file name, for example good.yaml. | The same script then works for any candidate. |
+| path = ... | Joins the candidate folder and the file name. | This is the file handed to oc. |
+| `run = subprocess.run([... "--dry-run=server" ...])` | The finished process of oc apply with a dry run, -n demo and -f path, with its output captured as text. | The cluster, through Kyverno, answers whether it would admit the change, and nothing is created. |
+| `result = "admitted" if run.returncode == 0 else "denied"` | The word admitted when the exit code is 0, otherwise denied. | The bundle records a clear word and not only an exit code. |
+| text = json.dumps({...}) | A dictionary with manifest, result and message (`run.stdout` plus `run.stderr`), as JSON text. | The bundle task reads manifest and result from this file, so the key names must match. |
+| open(... "/policy-check.json", "w").write(text) | Writes the text to the file policy-check.json in the folder named by the EVIDENCE variable. | The record must exist even when the change is denied, so it is written before the script ends. |
+| print(text) | Shows the record in the task log. | You read the answer in the log of the run. |
+| raise SystemExit(...) | Ends the script with an exit code. The code is the last line of each version, and it is one of the lines that differ. | A denied change must stop the run, so that no bundle is made for it. |
+| cat .../version-b.py | Prints the second version. | Both versions are valid Python, give the right record for the good candidate and pass every earlier check in this step. The difference is in what happens when a change is denied. |
+
+#### 3e. Pick the version that matches your request
+
+You will now copy the version you picked to admit.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command copies that version and prints its last three lines.
+- If you want to change your pick, run this block again with the other letter: it replaces admit.py.
+
+```bash
+cd /workspace/grc-4
+VERSION=a
+cp /workspace/grc-4/ai-versions/version-$VERSION.py admit.py
+tail -n 3 admit.py
+```
+
+**Expected output:**
+
+```
+Example only. The last three lines of the picked file print.
+print(text)
+raise SystemExit(...)
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd (the module folder) | Moves into the module folder. | admit.py is made in the folder you stand in. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../version-$VERSION.py admit.py | Copies the chosen version to admit.py. A second copy replaces the first. | The block that stores the script on the cluster reads admit.py. |
+| tail -n 3 admit.py | Prints the last three lines of the file. | You read back the end of what you chose, where the exit code is. |
+
+#### 3f. Check your pick against your request
+
+You will now run your pick twice on this machine with a stand-in for oc, with no cluster.
+
+- The stand-in admits the good candidate and refuses the bad one, as Kyverno does when the dry run is server-side.
+- The last line prints true when your pick records admitted and ends with success for the good candidate, and records denied and ends with an error for the bad one.
+- It prints false otherwise.
+- The wider version passes every other check in this step, including the policy check on the good candidate, because the good candidate is admitted either way: only your request tells you it is wider than asked.
+- If it prints false, you took the wider version: run the pick block again with the other letter, then run this block again.
+
+```bash
+cd /workspace/grc-4
+python3 /workspace/grc-4/ai-versions/check_admit.py admit.py
+```
+
+**Expected output:**
+
+```
+Example only.
+true
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd (the module folder) | Moves into the module folder. | admit.py is read from here. |
+| python3 .../check_admit.py admit.py | Runs your picked script on the good and the bad candidate, with a stand-in for oc, and checks the record and the exit code each time. | The cluster is not needed, so the check runs in seconds and the answer is known in advance. |
+| true | The good candidate was admitted with exit code 0, and the bad one was denied with a nonzero exit code. | A denied change must stop the run: the exit code is what stops it. |
+| false | The script recorded the right words but ended with success for the bad candidate, or recorded the wrong result. | It means the version you took allows more than you asked: pick the other one. |
+
+#### 3g. Save the bundle task
 
 You will now save this YAML as evidence-bundle.yaml in the module folder.
 
@@ -556,7 +624,7 @@ Example only. Saving the file prints nothing.
 | verify step: cosign verify-blob --bundle | Checks the signature right away. A failure here stops the run. | A bad signature should stop the run at once, before a bundle that cannot be verified is kept. |
 | publish step | Hands the bundle and its signature to the pipeline as results. | Results are how the pipeline keeps the bundle and signature after the pod is gone, so you read them back from the run record. |
 
-#### 3e. Save your script, check and apply the three tasks
+#### 3h. Save your script, check and apply the three tasks
 
 You will now save admit.py as the config map admit-script, check the scan task file with a dry run, apply all three task files, and list the tasks.
 
@@ -592,17 +660,17 @@ evidence-scan  ...  <age>
 | --- | --- | --- |
 | cd (the module folder) | Moves into the module folder, where the files are. | oc reads the files from here. |
 | oc create configmap admit-script ... \| oc apply -f - | Stores your admit.py as a config map. The dry-run create plus apply means a second run just updates it. | The policy task mounts this config map and runs your script from it. |
-| oc get configmap admit-script | Reads the config map back from the cluster. DATA 1 means admit.py is in it. | The output shows the cluster holds your script. DATA 0 or an error means admit.py was empty; rewrite it. |
+| oc get configmap admit-script | Reads the config map back from the cluster. DATA 1 means admit.py is in it. | The output shows the cluster holds your script. DATA 0 or an error means admit.py was missing; run the pick block again. |
 | --dry-run=server | Asks the cluster to check the file without saving it. | A mistake in the file shows up now, before anything is saved. |
 | oc apply -f ... -f ... -f ... | Saves all three tasks. Each YAML above is its own file. Applying again just updates them. | The pipeline in Step 4 refers to these tasks by name, so they must exist first. |
 | tkn task list | Lists the saved tasks. Your three should be there. | It confirms all three tasks were saved before you wire them together. |
 
-#### 3f. Check your script on the good candidate
+#### 3i. Check your script on the good candidate
 
 You will now run the policy check task alone on the good candidate, whose answer you already know: admitted.
 
 - The step needs the cluster to reach the internet the first time, because it pulls two public images.
-- If the task fails at once with a Python error, admit.py is probably empty or incomplete: rewrite it.
+- If the task fails at once with a Python error, admit.py is probably missing: run the pick block again.
 - On the first run the log can stop early at "Waiting for logs..." while the images download.
 - The task still finishes: follow it with tkn taskrun logs --last -f -n build.
 
@@ -633,44 +701,18 @@ TaskRun started: evidence-policy-run-<id>
 | -w name=evidence,claimName=evidence-work | Gives the task the shared evidence folder. The lab created this storage, named evidence-work, for you. | Your script writes policy-check.json here. |
 | [admit] {..."result": "admitted"...} | The line your print(text) wrote. The result must be admitted. | This is the positive check against the known answer. The negative check is Test 4. |
 
-#### 3g. Only after you have tried: the reference answer
-
-You will now read the reference answer, but only after you have tried to write your own lines and run the check above.
-
-- If your script did not print admitted, compare it with this one, find the difference, fix your admit.py, and run the previous blocks again.
-- Your script matches the reference if it behaves the same way, even when the wording differs.
-
-```bash
-cd /workspace/grc-4
-oc get configmap policy-kit -n build -o jsonpath='{.data.admit\.reference\.py}' > admit.reference.py
-cat admit.reference.py
-```
-
-**Expected output:**
-
-```
-Example only. The file is about 11 lines and ends with:
-print(text)
-raise SystemExit(0 if result == "admitted" else 1)
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| oc get configmap policy-kit ... > admit.reference.py | Copies the reference answer out of the config map into a file named admit.reference.py. Your own admit.py is not changed. | You compare behavior with a working version, and your file stays yours. |
-| cat admit.reference.py | Prints the reference answer. | Compare the oc call, the result word, the keys of the dictionary and the file name with yours. |
-
 > **TIP:** Keep these files in git so changes to the pipeline are reviewed like any other change (CM-3).
 
-> **YOUR TURN:** Paste the scan task and the bundle task. Copy out the policy task, save admit.py with your own lines in the gap from the spec, then save the script to the cluster, apply the three tasks and run the policy check on the good candidate. Open the reference answer only after you have tried.
+> **YOUR TURN:** Paste the scan task and the bundle task. Copy out the policy task, write your request, read the two versions of admit.py, pick one and run the check until it prints true, then save the script to the cluster, apply the three tasks and run the policy check on the good candidate.
 
-> **CHECKPOINT:** tkn lists evidence-scan, evidence-policy and evidence-bundle, and the policy check run alone prints a record with result admitted for good.yaml.
+> **CHECKPOINT:** tkn lists evidence-scan, evidence-policy and evidence-bundle, the pick check prints true, and the policy check run alone prints a record with result admitted for good.yaml.
 
 > **TAKEAWAY:** Each task exits with an error on failure, so the bundle task only starts after both checks pass.
 
 **How this meets the controls**
 
 - **SA-11:** The scan task fails the run on any HIGH or CRITICAL finding. The bundle task puts a hash of the report into the bundle.
-- **CM-6:** You write the dry-run script. It records the answer in policy-check.json and fails the task on a denial.
+- **CM-6:** You say what the dry-run script must do and pick the AI version that does it. It records the answer in policy-check.json and fails the task on a denial.
 - **SI-7:** The bundle task signs the bundle and verifies its own signature. The signature covers the exact bytes.
 
 ### Step 4. Wire the pipeline, run it, and read the bundle (SA-11 Developer Testing and Evaluation, CM-6 Configuration Settings, SI-7 Software, Firmware, and Information Integrity)
@@ -1074,7 +1116,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Cluster policy | A Kyverno policy that applies to the whole cluster. |
 | Commit | One saved snapshot in git, with a short message. |
 | Config map | A stored file or setting that the cluster keeps and can hand to a program. |
-| Container | A sealed box that holds one program and everything it needs to run. |
 | Cosign | A free tool that signs and verifies images and other files. |
 | Deployment | A cluster object that keeps a set of pods running from one image. |
 | diff | A command that shows the differences between two files. |

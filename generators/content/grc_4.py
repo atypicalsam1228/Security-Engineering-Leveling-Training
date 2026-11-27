@@ -147,28 +147,6 @@ spec:
 
 WORK = "cd /workspace/grc-4\n"
 
-ADMIT_HEAD = '''import json
-import os
-import subprocess
-
-manifest = os.environ["MANIFEST"]
-path = os.environ["CANDIDATE"] + "/" + manifest
-'''
-
-ADMIT_GAP_HINT = '''# Your lines go here (about four). Use these names, the last two lines need them:
-#   run     the result of running: oc apply --dry-run=server -n demo -f <path>
-#           (capture the output as text)
-#   result  "admitted" if the exit code of run is 0, otherwise "denied"
-#   text    json.dumps of a dictionary with the keys manifest, result, message
-#           (message is the output and the error text of run joined together)
-# Then write text to the file policy-check.json in the folder named by EVIDENCE.
-'''
-
-ADMIT_TAIL = '''print(text)
-raise SystemExit(0 if result == "admitted" else 1)
-'''
-
-
 def heredoc(name, text):
     return "cat > " + name + " <<'EOF'\n" + text + "EOF\n"
 
@@ -227,6 +205,11 @@ MODULE = {
             "caption": "This is the lab (test) setup. Each run scans the image, asks Kyverno whether a candidate change would be admitted, and signs one evidence bundle. In production the signing key lives in a key management service, bundles are stored where they cannot be edited after they are written, and verification runs in a separate system. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["target"], ["pl"], ["bun", "pol", "scan"], ["result", "key"], ["verifier"]],
+            "font_scale": 2.3,
+            "ranksep": 0.4,
+            "nodesep": 0.15,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "You create a signing key for evidence as a secret in the build project, keep the public half in a file in your lab shell, and check the scanner and the signing flags.",
                 2: "You test the policy check two ways against a bad change and keep the one that stops it before anything is created in the demo namespace.",
@@ -235,31 +218,31 @@ MODULE = {
             },
             "zones": [
                 {"id": "lab", "label": "Your lab", "kind": "boundary"},
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "parent": "lab", "kind": "boundary"},
+                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (OpenShift, in AWS)", "parent": "lab", "kind": "boundary"},
                 {"id": "build", "icon": "brands/openshift", "label": "Build project", "parent": "cluster", "kind": "group"},
-                {"id": "kyv", "icon": "brands/openshift", "label": "Kyverno project (the policy engine)", "parent": "cluster", "kind": "group"},
-                {"id": "demo", "icon": "brands/openshift", "label": "Demo project (the application)", "parent": "cluster", "kind": "group"},
-                {"id": "shell", "label": "Lab shell (a container on your computer)", "parent": "lab", "kind": "group"},
+                {"id": "kyv", "icon": "brands/openshift", "label": "Kyverno project (policy engine)", "parent": "cluster", "kind": "group"},
+                {"id": "demo", "icon": "brands/openshift", "label": "Demo project", "parent": "cluster", "kind": "group"},
+                {"id": "shell", "label": "Lab shell (on your computer)", "parent": "lab", "kind": "group"},
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project", "k8s/secret": "Kubernetes secret", "brands/tekton": "Tekton task", "brands/trivy": "Trivy image scanner", "brands/json": "JSON evidence bundle", "brands/gnubash": "Shell session"},
             "nodes": [
-                {"id": "key", "title": "Evidence signing key", "icon": "k8s/secret", "sub": "Kubernetes secret evidence-signing, a Cosign key pair", "zone": "build", "kind": "warn", "s": 1},
-                {"id": "scan", "icon": "brands/trivy", "title": "Scan task", "sub": "Tekton task running Trivy; fails on HIGH or CRITICAL", "zone": "build", "s": 3},
-                {"id": "pol", "icon": "brands/tekton", "title": "Policy check task", "sub": "Tekton task: server-side dry run", "zone": "build", "s": 3},
-                {"id": "bun", "icon": "brands/tekton", "title": "Bundle task", "sub": "Tekton task: builds and signs with Cosign", "zone": "build", "kind": "ok", "s": 3},
-                {"id": "res", "icon": "brands/json", "title": "Pipeline result", "sub": "Bundle and signature kept on the pipeline run", "zone": "build", "kind": "ok", "s": 4},
-                {"id": "pl", "title": "Kyverno policy", "sub": "Kyverno cluster policy that refuses the latest tag", "zone": "kyv"},
-                {"id": "dep", "title": "Target namespace demo", "sub": "Target of the dry run; nothing is created", "zone": "demo"},
-                {"id": "ver", "icon": "brands/gnubash", "title": "Your verification", "sub": "Shell session: cosign checks with the public key", "zone": "shell", "kind": "ok", "s": 4},
+                {"id": "key", "title": "Evidence signing key", "icon": "k8s/secret", "sub": "Kubernetes\nsecret evidence-\nsigning, a\nCosign key pair", "zone": "build", "kind": "warn", "s": 1},
+                {"id": "scan", "icon": "brands/trivy", "title": "Scan task", "sub": "Tekton task\nrunning Trivy;\nfails on HIGH or\nCRITICAL", "zone": "build", "s": 3},
+                {"id": "pol", "icon": "brands/tekton", "title": "Policy check task", "sub": "Tekton task:\nserver-side dry\nrun", "zone": "build", "s": 3},
+                {"id": "bun", "icon": "brands/tekton", "title": "Bundle task", "sub": "Tekton task:\nbuilds and signs\nwith Cosign", "zone": "build", "kind": "ok", "s": 3},
+                {"id": "result", "icon": "brands/json", "title": "Pipeline result", "sub": "Bundle and\nsignature kept\non the pipeline\nrun", "zone": "build", "kind": "ok", "s": 4},
+                {"id": "pl", "title": "Kyverno policy", "sub": "Kyverno cluster\npolicy that\nrefuses the\nlatest tag", "zone": "kyv"},
+                {"id": "target", "title": "Target namespace demo", "sub": "Target of the\ndry run; nothing\nis created", "zone": "demo"},
+                {"id": "verifier", "icon": "brands/gnubash", "title": "Your verification", "sub": "Shell session:\ncosign checks\nwith the public\nkey", "zone": "shell", "kind": "ok", "s": 4},
             ],
             "edges": [
-                {"a": "scan", "b": "pol", "n": 1, "label": "Then", "s": 3},
-                {"a": "pol", "b": "bun", "n": 2, "label": "Then", "s": 3},
+                {"a": "scan", "b": "pol", "n": 1, "label": "Then", "s": 3, "flat": True},
+                {"a": "pol", "b": "bun", "n": 2, "label": "Then", "s": 3, "flat": True},
                 {"a": "key", "b": "bun", "label": "Signs with", "flat": True, "s": 3},
-                {"a": "pol", "b": "pl", "label": "Dry run answered by", "s": 3},
-                {"a": "pl", "b": "dep", "label": "Judges a change for", "flat": True},
-                {"a": "bun", "b": "res", "n": 3, "label": "Keeps", "kind": "ok", "s": 4},
-                {"a": "res", "b": "ver", "label": "Copied to the lab shell", "kind": "ok", "s": 4},
+                {"a": "pol", "b": "pl", "label": "Dry run by", "s": 3},
+                {"a": "pl", "b": "target", "label": "Judges for", "flat": True},
+                {"a": "bun", "b": "result", "n": 3, "label": "Keeps", "kind": "ok", "s": 4},
+                {"a": "result", "b": "verifier", "label": "Copied to shell", "kind": "ok", "s": 4},
             ],
             "why_built": (
                 "You work in the lab shell on your laptop, as in the foundation module, and you start the pipeline and check its output from there. "
@@ -593,12 +576,12 @@ MODULE = {
             "checkpoint": "The mode is Enforce, the dry run is refused with a message that names `grc-enforce-no-latest-tag`, and the report count for the candidate is 0 because nothing was created. The dry run is the option that stops a bad change before it exists, so the pipeline uses it.",
         },
         {
-            "title": "Save the tasks, and write the policy check script yourself",
-            "learn": "Saving the three tasks and writing the policy check script builds the pipeline's core: a gate that stops the run before any bundle exists.",
+            "title": "Save the tasks, and ask for the policy check script",
+            "learn": "Saving the three tasks and choosing between two AI versions of the policy check script builds the pipeline's core: a gate that stops the run before any bundle exists.",
             "takeaway": "Each task exits with an error on failure, so the bundle task only starts after both checks pass.",
             "controls": [
                 {"id": 'SA-11 Developer Testing and Evaluation', "how": 'The scan task fails the run on any HIGH or CRITICAL finding. The bundle task puts a hash of the report into the bundle.'},
-                {"id": 'CM-6 Configuration Settings', "how": 'You write the dry-run script. It records the answer in policy-check.json and fails the task on a denial.'},
+                {"id": 'CM-6 Configuration Settings', "how": 'You say what the dry-run script must do and pick the AI version that does it. It records the answer in policy-check.json and fails the task on a denial.'},
                 {"id": 'SI-7 Software, Firmware, and Information Integrity', "how": 'The bundle task signs the bundle and verifies its own signature. The signature covers the exact bytes.'},
             ],
             "why": "Each task can be read and reused on its own. A task that exits with an error stops the pipeline there. The scan fails on a finding; the policy task fails on a refusal; the bundle task signs and verifies in the same run.",
@@ -627,7 +610,7 @@ MODULE = {
                         "cat evidence-policy.yaml"
                     ),
                     "label": 'Get the policy check task',
-                    "intro": 'You will now copy the policy check task out of the config map and print it. The lab supplies the task, and the last step of the task runs a Python file called admit.py, which you write in the next block.',
+                    "intro": 'You will now copy the policy check task out of the config map and print it. The lab supplies the task, and the last step of the task runs a Python file called admit.py, which an AI writes from your request in the next blocks.',
                     "expect": 'Example only. The first lines of the file are shown; the rest follows the same layout.\napiVersion: tekton.dev/v1\nkind: Task\nmetadata:\n  name: evidence-policy\n  namespace: build\nspec:\n  ...',
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder.", "The file is saved in the folder you stand in."),
@@ -639,22 +622,70 @@ MODULE = {
                     ],
                 },
                 {
-                    "code": WORK + heredoc("admit.py", ADMIT_HEAD + ADMIT_GAP_HINT + ADMIT_TAIL) + "test -s admit.py && grep -q 'dry-run=server' admit.py && echo \"ok: admit.py has your lines\" || echo \"NOT READY: admit.py is empty or has no dry-run line; write your lines and run the block again\"\n",
-                    "label": 'Save admit.py: supplied lines around your part (about 10 minutes)',
-                    "intro": 'You will now save admit.py in one paste. The first lines and the last two lines are supplied. Your part is the gap between them, which is about four lines. Before you press Enter, replace the comment lines that start with # inside the block with your own lines, using the spec in those comments. Use run, result and text as the names, because the last two supplied lines use result and text. Do not open the reference answer yet: try first. The block prints ok when admit.py has content and a dry-run line.',
-                    "expect": 'Example only. Your lines will differ.\nok: admit.py has your lines',
+                    "code": (
+                        "cat > /workspace/grc-4/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s /workspace/grc-4/intent.txt && ! grep -q '<type' /workspace/grc-4/intent.txt && echo ok || echo NOT-YET"
+                    ),
+                    "label": 'Your turn: say what the policy check must do',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: what the script asks the cluster about the candidate change, what it must record, and when it must fail the run. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cat > admit.py <<'EOF' ... EOF", "Saves everything between the first and last line as admit.py in one go. The quotes around EOF keep the text as typed.", "One file, one paste: the supplied lines and yours end up together in the same file."),
-                        ("`import json, os, subprocess` (supplied)", "Loads the three Python tools the script needs: JSON text, environment variables and running another program (`subprocess`).", "Your lines use all three."),
-                        ("manifest = os.environ[\"MANIFEST\"] (supplied)", "Reads the candidate file name, for example good.yaml.", "The same script then works for any candidate."),
-                        ("path = ... (supplied)", "Joins the candidate folder and the file name.", "This is the file you hand to oc."),
-                        ("run (yours)", "The finished process of oc apply with --dry-run=server, -n demo and -f path. Use `subprocess.run` with `capture_output=True` and `text=True`.", "The cluster, through Kyverno, answers whether it would admit the change, and nothing is created."),
-                        ("result (yours)", "The word admitted when `run.returncode` is 0, otherwise denied.", "The bundle records a clear word and not only an exit code."),
-                        ("text (yours)", "json.dumps of a dictionary with manifest, result and message (`run.stdout` plus `run.stderr`).", "The bundle task reads manifest and result from this file, so the key names must match."),
-                        ("write to policy-check.json (yours)", "Writes text to the file policy-check.json in the folder named by the EVIDENCE variable.", "The record must exist even when the change is denied, so it is written before the script can exit."),
-                        ("print(text) (supplied)", "Shows the record in the task log.", "You read the answer in the log of the run."),
-                        ("raise SystemExit(0 if result == \"admitted\" else 1) (supplied)", "Ends the script with success for an admitted change and an error for a denied one.", "A denied change must stop the run, so that no bundle is made for it."),
-                        ("test -s admit.py && grep -q 'dry-run=server' admit.py && echo ok || echo NOT READY", "Prints ok if admit.py has content and a dry-run line, and NOT READY if not.", "Pasting the block without writing your lines leaves no dry run in the file, and the policy check would fail later with a Python error."),
+                        ("cat > /workspace/grc-4/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, in the module folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the question, the record and the failure is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/grc-4/ai-versions/version-a.py\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/grc-4/ai-versions/version-b.py"
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read two versions of admit.py that an AI wrote from a request like yours. Compare each one with your request, line by line. The explanation table below covers the parts both versions share. Look for these as you read: the kind of dry run, what is written to policy-check.json before the script ends, and the exit code when the change is denied. Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two short Python files print, one after the other, with a line of dashes between them. They look almost the same.',
+                    "lines": [
+                        ("`import json, os, subprocess`", "Loads the three Python tools the script needs: JSON text, environment variables and running another program (`subprocess`).", "The script uses all three."),
+                        ("manifest = os.environ[\"MANIFEST\"]", "Reads the candidate file name, for example good.yaml.", "The same script then works for any candidate."),
+                        ("path = ...", "Joins the candidate folder and the file name.", "This is the file handed to oc."),
+                        ("`run = subprocess.run([... \"--dry-run=server\" ...])`", "The finished process of oc apply with a dry run, -n demo and -f path, with its output captured as text.", "The cluster, through Kyverno, answers whether it would admit the change, and nothing is created."),
+                        ("`result = \"admitted\" if run.returncode == 0 else \"denied\"`", "The word admitted when the exit code is 0, otherwise denied.", "The bundle records a clear word and not only an exit code."),
+                        ("text = json.dumps({...})", "A dictionary with manifest, result and message (`run.stdout` plus `run.stderr`), as JSON text.", "The bundle task reads manifest and result from this file, so the key names must match."),
+                        ("open(... \"/policy-check.json\", \"w\").write(text)", "Writes the text to the file policy-check.json in the folder named by the EVIDENCE variable.", "The record must exist even when the change is denied, so it is written before the script ends."),
+                        ("print(text)", "Shows the record in the task log.", "You read the answer in the log of the run."),
+                        ("raise SystemExit(...)", "Ends the script with an exit code. The code is the last line of each version, and it is one of the lines that differ.", "A denied change must stop the run, so that no bundle is made for it."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python, give the right record for the good candidate and pass every earlier check in this step. The difference is in what happens when a change is denied."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK +
+                        "VERSION=a\n"
+                        "cp /workspace/grc-4/ai-versions/version-$VERSION.py admit.py\n"
+                        "tail -n 3 admit.py"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to admit.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command copies that version and prints its last three lines. If you want to change your pick, run this block again with the other letter: it replaces admit.py.',
+                    "expect": 'Example only. The last three lines of the picked file print.\nprint(text)\nraise SystemExit(...)',
+                    "lines": [
+                        ("cd (the module folder)", "Moves into the module folder.", "admit.py is made in the folder you stand in."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.py admit.py", "Copies the chosen version to admit.py. A second copy replaces the first.", "The block that stores the script on the cluster reads admit.py."),
+                        ("tail -n 3 admit.py", "Prints the last three lines of the file.", "You read back the end of what you chose, where the exit code is."),
+                    ],
+                },
+                {
+                    "code": WORK + "python3 /workspace/grc-4/ai-versions/check_admit.py admit.py",
+                    "label": 'Check your pick against your request',
+                    "intro": 'You will now run your pick twice on this machine with a stand-in for oc, with no cluster. The stand-in admits the good candidate and refuses the bad one, as Kyverno does when the dry run is server-side. The last line prints true when your pick records admitted and ends with success for the good candidate, and records denied and ends with an error for the bad one. It prints false otherwise. The wider version passes every other check in this step, including the policy check on the good candidate, because the good candidate is admitted either way: only your request tells you it is wider than asked. If it prints false, you took the wider version: run the pick block again with the other letter, then run this block again.',
+                    "expect": 'Example only.\ntrue',
+                    "lines": [
+                        ("cd (the module folder)", "Moves into the module folder.", "admit.py is read from here."),
+                        ("python3 .../check_admit.py admit.py", "Runs your picked script on the good and the bad candidate, with a stand-in for oc, and checks the record and the exit code each time.", "The cluster is not needed, so the check runs in seconds and the answer is known in advance."),
+                        ("true", "The good candidate was admitted with exit code 0, and the bad one was denied with a nonzero exit code.", "A denied change must stop the run: the exit code is what stops it."),
+                        ("false", "The script recorded the right words but ended with success for the bad candidate, or recorded the wrong result.", "It means the version you took allows more than you asked: pick the other one."),
                     ],
                 },
                 {
@@ -687,7 +718,7 @@ MODULE = {
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder, where the files are.", "oc reads the files from here."),
                         ("oc create configmap admit-script ... | oc apply -f -", "Stores your admit.py as a config map. The dry-run create plus apply means a second run just updates it.", "The policy task mounts this config map and runs your script from it."),
-                        ("oc get configmap admit-script", "Reads the config map back from the cluster. DATA 1 means admit.py is in it.", "The output shows the cluster holds your script. DATA 0 or an error means admit.py was empty; rewrite it."),
+                        ("oc get configmap admit-script", "Reads the config map back from the cluster. DATA 1 means admit.py is in it.", "The output shows the cluster holds your script. DATA 0 or an error means admit.py was missing; run the pick block again."),
                         ("--dry-run=server", "Asks the cluster to check the file without saving it.", "A mistake in the file shows up now, before anything is saved."),
                         ("oc apply -f ... -f ... -f ...", "Saves all three tasks. Each YAML above is its own file. Applying again just updates them.", "The pipeline in Step 4 refers to these tasks by name, so they must exist first."),
                         ("tkn task list", "Lists the saved tasks. Your three should be there.", "It confirms all three tasks were saved before you wire them together."),
@@ -703,7 +734,7 @@ MODULE = {
                         "  --showlog"
                     ),
                     "label": 'Check your script on the good candidate',
-                    "intro": 'You will now run the policy check task alone on the good candidate, whose answer you already know: admitted. The step needs the cluster to reach the internet the first time, because it pulls two public images. If the task fails at once with a Python error, admit.py is probably empty or incomplete: rewrite it. On the first run the log can stop early at "Waiting for logs..." while the images download. The task still finishes: follow it with tkn taskrun logs --last -f -n build.',
+                    "intro": 'You will now run the policy check task alone on the good candidate, whose answer you already know: admitted. The step needs the cluster to reach the internet the first time, because it pulls two public images. If the task fails at once with a Python error, admit.py is probably missing: run the pick block again. On the first run the log can stop early at "Waiting for logs..." while the images download. The task still finishes: follow it with tkn taskrun logs --last -f -n build.',
                     "expect": 'Example only. Your run name and message will differ.\nTaskRun started: evidence-policy-run-<id>\n[admit] {"manifest": "good.yaml", "result": "admitted", "message": "deployment.apps/candidate-app created (server dry run)\\n"}',
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder.", "Every block starts from a known folder."),
@@ -715,24 +746,10 @@ MODULE = {
                         ("[admit] {...\"result\": \"admitted\"...}", "The line your print(text) wrote. The result must be admitted.", "This is the positive check against the known answer. The negative check is Test 4."),
                     ],
                 },
-                {
-                    "code": (
-                        WORK +
-                        "oc get configmap policy-kit -n build -o jsonpath='{.data.admit\\.reference\\.py}' > admit.reference.py\n"
-                        "cat admit.reference.py"
-                    ),
-                    "label": 'Only after you have tried: the reference answer',
-                    "intro": 'You will now read the reference answer, but only after you have tried to write your own lines and run the check above. If your script did not print admitted, compare it with this one, find the difference, fix your admit.py, and run the previous blocks again. Your script matches the reference if it behaves the same way, even when the wording differs.',
-                    "expect": 'Example only. The file is about 11 lines and ends with:\nprint(text)\nraise SystemExit(0 if result == "admitted" else 1)',
-                    "lines": [
-                        ("oc get configmap policy-kit ... > admit.reference.py", "Copies the reference answer out of the config map into a file named admit.reference.py. Your own admit.py is not changed.", "You compare behavior with a working version, and your file stays yours."),
-                        ("cat admit.reference.py", "Prints the reference answer.", "Compare the oc call, the result word, the keys of the dictionary and the file name with yours."),
-                    ],
-                },
             ],
             "tip": "Keep these files in git so changes to the pipeline are reviewed like any other change (CM-3).",
-            "action": "Paste the scan task and the bundle task. Copy out the policy task, save admit.py with your own lines in the gap from the spec, then save the script to the cluster, apply the three tasks and run the policy check on the good candidate. Open the reference answer only after you have tried.",
-            "checkpoint": "tkn lists evidence-scan, evidence-policy and evidence-bundle, and the policy check run alone prints a record with result admitted for good.yaml.",
+            "action": "Paste the scan task and the bundle task. Copy out the policy task, write your request, read the two versions of admit.py, pick one and run the check until it prints true, then save the script to the cluster, apply the three tasks and run the policy check on the good candidate.",
+            "checkpoint": "tkn lists evidence-scan, evidence-policy and evidence-bundle, the pick check prints true, and the policy check run alone prints a record with result admitted for good.yaml.",
         },
         {
             "title": "Wire the pipeline, run it, and read the bundle",
@@ -924,7 +941,7 @@ MODULE = {
     "design": [
         {
             "decision": "Policy check by server-side dry run",
-            "how": "The policy task runs a short script you write: it sends the candidate manifest to the cluster with a server-side dry run, records the answer and message in a file, and fails the task if the change was denied.",
+            "how": "The policy task runs a short script that an AI writes from your request and you choose: it sends the candidate manifest to the cluster with a server-side dry run, records the answer and message in a file, and fails the task if the change was denied.",
             "why": "The dry run asks the same admission question the cluster will ask at deploy time and stops a bad change before any object exists, while policy reports exist only for objects that were already created.",
             "alternatives": "Advantage of reading policy reports instead: the pipeline needs no permission to dry-run in the target namespace. Drawback: a report appears only after the object exists, so the bad change is already in the cluster when anyone learns of it. Cost of the dry run: it sees only policies in Enforce mode.",
         },

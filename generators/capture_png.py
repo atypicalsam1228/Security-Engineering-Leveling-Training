@@ -20,13 +20,16 @@ FONT_SIZE, PAD, MAX_COLS, MAX_LINES = 15, 16, 110, 60
 
 ANSI = re.compile(r"\[[0-9;?]*[A-Za-z]")  # colour codes in a captured terminal would draw as boxes
 
+# A long lowercase path such as workspace/grc-5/reference/compare-reference is not a secret.
+PATH_LIKE = re.compile(r"^[a-z0-9._-]+(/[a-z0-9._-]+)+$")
+
 REDACTIONS = [
     (re.compile(r"[a-z0-9.-]+\.lab\.[a-z0-9-]+\.[a-z]{2,}"), "<lab-domain>"),
     (re.compile(r"[\w.+-]+@(?!example\.invalid)[\w-]+\.[\w.]+"), "<email>"),
     (re.compile(r"(?i)" + re.escape(getpass.getuser()) + r"[\w.-]*"), "<user>"),
     (re.compile(r"\b\d{12}\b"), "<account-id>"),
-    (re.compile(r"(?i)(token|password|secret|authorization)([\"' =:]+)[^\s\"',}]{6,}"), r"\1\2<redacted>"),
-    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}\b"), "<redacted>"),
+    (re.compile(r"(?i)(token|password|secret|authorization)([\"' =:]+)(?!\$)[^\s\"',}]{6,}"), r"\1\2<redacted>"),
+    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}\b"), lambda m: m.group(0) if PATH_LIKE.match(m.group(0)) else "<redacted>"),
 ]
 
 

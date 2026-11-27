@@ -10,6 +10,8 @@ LIVE_NET = 'import json\nimport subprocess\nfrom concurrent.futures import Threa
 DRIFT_RULES = 'from live_net import oc_json\n\n\ndef deployed_apps(ns):\n    items = (oc_json(["get", "deployment", "-n", ns]) or {"items": []})["items"]\n    return {d["spec"]["template"]["metadata"]["labels"].get("app", "?") for d in items}\n\n\ndef policy_hashes(ns):\n    items = (oc_json(["get", "networkpolicy", "-n", ns]) or {"items": []})["items"]\n    return {p["metadata"].get("labels", {}).get("arc-flows", "none") for p in items}\n\n\ndef admission_hash():\n    item = oc_json(["get", "clusterpolicy", "arc-ref-flows"])\n    if not item:\n        return None\n    rule = item["spec"]["rules"][0]["validate"]\n    return rule["pattern"]["metadata"]["labels"]["arc-flows"] if rule.get("failureAction") == "Enforce" else "not-enforced"\n\n\ndef find_drift(ns, listed, apps, digest, by_policy, by_traffic):\n    drift = []\n    for kind, live in (("policy", by_policy), ("traffic", by_traffic)):\n        drift += [(kind + " missing", f) for f in sorted(listed - live)]\n        drift += [(kind + " extra", f) for f in sorted(live - listed)]\n    drift += [("unlisted component", (a,)) for a in sorted(deployed_apps(ns) - set(apps))]\n    drift += [("stale network policy", (h,)) for h in sorted(policy_hashes(ns) - {digest})]\n    if admission_hash() != digest:\n        drift.append(("admission check", (str(admission_hash()),)))\n    return drift'
 CONFORMANCE = 'import hashlib\nimport json\nimport sys\nimport time\n\nimport yaml\n\nfrom drift_rules import find_drift\nfrom live_net import policy_flows, reachable\n\npath = sys.argv[1]\nstarted = time.perf_counter()\ndata = yaml.safe_load(open(path))\nns = data["namespace"]\ndigest = hashlib.sha256(open(path, "rb").read()).hexdigest()[:12]\nlisted = {(f["from"], f["to"], f["port"]) for f in data["flows"]}\napps = sorted({name for flow in listed for name in flow[:2]})\nby_policy, _ = policy_flows(ns)\nby_traffic, tested = reachable(ns, apps, sorted({f[2] for f in listed}))\ndrift = find_drift(ns, listed, apps, digest, by_policy, by_traffic)\nconfirmed = len(listed & by_policy & by_traffic)\nreport = {\n    "flows_listed": len(listed),\n    "flows_confirmed": confirmed,\n    "coverage_percent": round(100 * confirmed / len(listed)),\n    "pairs_tested": tested,\n    "unlisted_pairs_blocked": tested - len(listed) - len(by_traffic - listed),\n    "drift": [[kind, list(item)] for kind, item in drift],\n    "seconds": round(time.perf_counter() - started, 1),\n}\nprint(json.dumps(report, indent=2))\nsys.exit(1 if drift else 0)'
 
+import textwrap
+
 MODULE = {
     "intent_at_end": True,
     "terms_at_end": True,
@@ -38,6 +40,12 @@ MODULE = {
             "caption": "This is the lab (test) setup: you run everything from your lab shell against one project on your own cluster. In production the generators and the conformance test would run in a pipeline on a schedule, and a failure would be sent to a person. Each step adds one thing, drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["flows", "timer"], ["gen", "conf"], ["np", "apps", "change"], ["adm"]],
+            "font_scale": 2.4,
+            "ranksep": 0.3,
+            "nodesep": 0.2,
+            "max_height_in": 6.6,
+            "fixed_layout": True,
             "step_notes": {
                 1: "You write the list of allowed flows in your arc folder in lab shell and check it. The project arc-ref on the cluster runs four components and no policies yet.",
                 2: "The generators read the list and write the network policies and the admission check into files in your arc folder. You then apply them to the cluster: the admission rule goes to Kyverno and the network policies go to the project arc-ref.",
@@ -48,8 +56,8 @@ MODULE = {
             "zones": [
                 {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
                 {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster", "kind": "boundary"},
-                {"id": "ref", "icon": "brands/openshift", "label": "Project arc-ref", "parent": "cluster", "kind": "group"},
                 {"id": "kyv", "icon": "brands/openshift", "label": "Project kyverno", "parent": "cluster", "kind": "group", "labeljust": "r"},
+                {"id": "ref", "icon": "brands/openshift", "label": "Project arc-ref", "parent": "cluster", "kind": "group"},
             ],
             "key": {"brands/python": "Python script", "k8s/deploy": "Kubernetes deployment", "k8s/netpol": "Kubernetes network policy", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
@@ -59,7 +67,7 @@ MODULE = {
                 {"id": "timer", "title": "Drift timer", "icon": "brands/python", "sub": "Supplied Python script drift_timer.py", "zone": "shell", "s": 5},
                 {"id": "apps", "title": "Four components", "icon": "k8s/deploy", "sub": "Kubernetes deployments web, api, db, cache", "zone": "ref"},
                 {"id": "np", "title": "Network policies", "icon": "k8s/netpol", "sub": "Kubernetes network policies, one per listed flow", "zone": "ref", "s": 2},
-                {"id": "chg", "title": "Unlisted change", "sub": "Hand-made policy, extra pod or deletion", "zone": "ref", "kind": "bad", "s": 4},
+                {"id": "change", "title": "Unlisted change", "sub": "Hand-made policy, extra pod or deletion", "zone": "ref", "kind": "bad", "s": 4},
                 {"id": "adm", "title": "Kyverno admission rule", "sub": "Kyverno cluster policy, refuses unlisted parts", "zone": "kyv", "kind": "ok", "s": 2},
             ],
             "edges": [
@@ -67,10 +75,10 @@ MODULE = {
                 {"a": "gen", "b": "np", "label": "Generates, you apply", "s": 2},
                 {"a": "gen", "b": "adm", "label": "Generates, you apply", "s": 2},
                 {"a": "conf", "b": "apps", "label": "Reads and probes", "s": 3},
-                {"a": "adm", "b": "chg", "label": "Refuses", "kind": "bad", "s": 4},
-                {"a": "conf", "b": "chg", "label": "Detects", "kind": "warn", "beside": True, "s": 5},
+                {"a": "adm", "b": "change", "label": "Refuses", "kind": "bad", "s": 4},
+                {"a": "conf", "b": "change", "label": "Detects", "kind": "warn", "beside": True, "s": 5},
                 {"a": "timer", "b": "conf", "label": "Runs it", "s": 5},
-                {"a": "timer", "b": "chg", "label": "Causes", "kind": "bad", "s": 5},
+                {"a": "timer", "b": "change", "label": "Causes", "kind": "bad", "s": 5},
             ],
             "why_built": (
                 "You write the list and run the scripts in lab shell on your laptop, as in the foundation module, and everything they act on runs on your cluster. "
@@ -819,3 +827,9 @@ MODULE["portability"] = {
         ("Detection limit", "300 seconds, the FedRAMP five-minute maximum for CM-8(3)", "The value your authorization assigns", "The limit in the jq query at the end of Step 5."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 20, break_long_words=False))

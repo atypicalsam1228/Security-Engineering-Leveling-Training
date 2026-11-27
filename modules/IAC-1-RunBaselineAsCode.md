@@ -576,6 +576,8 @@ exit code: 2
 | echo "exit code: $?" | Prints the exit code of the plan command, the one just before it. | Shows the signal a script would use. Here it is 2, which means changes. |
 | grep -E 'will be\|pods' | Keeps only the lines that name the object being changed and the pod values. | Cuts a long plan down to the lines that tell you what Terraform wants to change back. |
 
+![Output from a real lab run: Ask Terraform what it sees](img/IAC-1-shot-3b.png)
+
 #### 3c. Repair the change and check again
 
 You will now apply the repair plan, which puts the limit back, and then check that Terraform sees no differences.
@@ -820,6 +822,8 @@ ansible: 1 change(s) the playbook would make
 | oc patch configmap settings-record ... | Changes the value in the settings record by hand. | The settings record is in the playbook but not in the Terraform files. |
 | second bash summary.sh | Runs the same script again. | Terraform still says it matches, because it does not know about the record. Ansible says one change. |
 | --check --diff \| grep ... | Shows what Ansible would change back, keeping the lines with baseline in them: the before and after values. | For an object that already exists you get a diff, so you can see what was changed. |
+
+![Output from a real lab run: Run the summary, change something by hand, run it again](img/IAC-1-shot-5a.png)
 
 #### 5b. Repair the record and run the summary once more
 

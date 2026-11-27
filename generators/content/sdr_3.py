@@ -6,12 +6,27 @@ GRAFANA_AUTH = '-u "$GRAFANA_USER:$GRAFANA_PASSWORD"'
 LOKI_CALL = 'curl -sG --cacert "$LOKI_CA_FILE" -u "$LOKI_USER:$LOKI_PASSWORD"'
 
 SECRET_START = 'sum(count_over_time({lab_seed="sdr-3", seed_run="RUNID", log_type="audit"} | json | user_username="lab-user7" [6h]))'
-HD_SECRET_START = "cd /workspace/sdr-3\ncat > secret-reads.logql <<'EOF'\n" + SECRET_START + "\nEOF\nwc -l secret-reads.logql"
+INTENT_SECRET = (
+    "cat > /workspace/sdr-3/intent.txt <<'EOF'\n<type your request here>\nEOF\n"
+    "test -s /workspace/sdr-3/intent.txt && ! grep -q '<type' /workspace/sdr-3/intent.txt && echo ok || echo NOT-YET"
+)
+READ_VERSIONS = (
+    "cat /workspace/sdr-3/ai-versions/version-a.logql\n"
+    "echo \"----------\"\n"
+    "cat /workspace/sdr-3/ai-versions/version-b.logql"
+)
+PICK_SECRET = (
+    "cd /workspace/sdr-3\n"
+    "VERSION=a\n"
+    "cp /workspace/sdr-3/ai-versions/version-$VERSION.logql secret-reads.logql\n"
+    "cat secret-reads.logql"
+)
 CHECK_SECRET = (
     "cd /workspace/sdr-3\n"
     "RUN=$(oc get configmap sdr-review -n siem -o jsonpath='{.data.anchor\\.txt}')\n"
     "COUNT=$(" + LOKI_CALL + " \"$LOKI_URL/loki/api/v1/query\" --data-urlencode \"query=$(sed \"s/RUNID/$RUN/\" secret-reads.logql)\" | jq -r '.data.result[0].value[1]')\n"
-    "echo \"$COUNT\" | grep -qx 4 && echo 'ok: 4 secret reads' || echo \"not yet right: your search counted $COUNT\""
+    "echo \"counted: $COUNT\"\n"
+    "echo \"$COUNT\" | grep -qx 4 && echo true || echo false"
 )
 
 MODULE = {
@@ -46,6 +61,11 @@ MODULE = {
             "caption": "You search the stored records in Loki (the log store) to understand the incident. You set a threshold (the count above which a rule fires). You change the alert rule (a saved search plus a limit) and the dashboard panel (one chart on a Grafana dashboard) in Grafana. A review gate (an automated check that passes or fails the work) then replays recorded events (sends them through Loki again) against the result. Each step below adds one part, drawn with thick lines. The lab (test) setup runs the gate by hand, while in production the rule would sit in version control and the gate would run on every change to it.",
             "per_step": True,
             "rankdir": "TB",
+            "columns": [["panel", "rule", "loki"], ["thr", "gate", "find"]],
+            "font_scale": 1.25,
+            "ranksep": 0.45,
+            "nodesep": 0.25,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "You search the sign-in records in Loki from lab shell and separate steady noise (harmless failures that happen all day) from two bursts.",
                 2: "You follow the compromised account into the audit records in Loki and write your facts to the file findings.json in lab shell.",
@@ -56,25 +76,25 @@ MODULE = {
                 {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
                 {"id": "siem", "icon": "brands/openshift", "label": "Project siem", "parent": "cluster", "kind": "group"},
                 {"id": "graf", "icon": "brands/grafana", "label": "Grafana (alerts and dashboards)", "parent": "siem", "kind": "group"},
-                {"id": "shell", "label": "Lab shell (on your computer)", "kind": "boundary"},
+                {"id": "shell", "label": "Lab shell\n(on your computer)", "kind": "boundary"},
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project", "brands/grafana": "Grafana", "brands/loki": "Loki", "brands/json": "JSON file", "brands/python": "Python script"},
             "nodes": [
                 {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Sign-in and audit records", "zone": "siem"},
-                {"id": "rule", "title": "Alert rule (in Grafana)", "sub": "Rule failed-login-burst: count above a threshold", "zone": "graf", "kind": "warn"},
-                {"id": "panel", "title": "Dashboard panel (in Grafana)", "sub": "Panel on dashboard sdr-auth-overview with a threshold line", "zone": "graf", "kind": "warn"},
-                {"id": "find", "icon": "brands/json", "title": "Findings file", "sub": "JSON file findings.json with six facts", "zone": "shell", "s": 2},
+                {"id": "rule", "title": "Alert rule (in Grafana)", "sub": "Rule failed-login-burst:\ncount above a threshold", "zone": "graf", "kind": "warn"},
+                {"id": "panel", "title": "Dashboard panel (in Grafana)", "sub": "Panel on dashboard sdr-auth-overview\nwith a threshold line", "zone": "graf", "kind": "warn"},
+                {"id": "find", "icon": "brands/json", "title": "Findings file", "sub": "JSON file findings.json\nwith six facts", "zone": "shell", "s": 2},
                 {"id": "thr", "title": "Chosen threshold", "sub": "The number 6, set once in a variable", "zone": "shell", "s": 3},
-                {"id": "gate", "icon": "brands/python", "title": "Review gate", "sub": "Python script review_gate.py, from config map sdr-review", "zone": "shell", "kind": "ok", "s": 4},
+                {"id": "gate", "icon": "brands/python", "title": "Review gate", "sub": "Python script review_gate.py,\nfrom config map sdr-review", "zone": "shell", "kind": "ok", "s": 4},
             ],
             "edges": [
                 {"a": "loki", "b": "rule", "label": "Searched by", "kind": "warn", "flat": True},
-                {"a": "loki", "b": "find", "label": "Facts read from", "s": 2},
-                {"a": "thr", "b": "rule", "label": "Applied to rule", "kind": "warn", "s": 3},
-                {"a": "thr", "b": "panel", "label": "Applied to panel", "kind": "warn", "s": 3},
+                {"a": "loki", "b": "find", "label": "Facts read from", "s": 2, "beside": True},
+                {"a": "thr", "b": "rule", "label": "Applied to rule", "kind": "warn", "s": 3, "beside": True},
+                {"a": "thr", "b": "panel", "label": "Applied to panel", "kind": "warn", "s": 3, "beside": True},
                 {"a": "find", "b": "gate", "label": "Checked by", "kind": "ok", "flat": True, "s": 4},
-                {"a": "gate", "b": "loki", "label": "Replays events into", "kind": "ok", "s": 4},
-                {"a": "gate", "b": "rule", "label": "Reads rule and panel", "kind": "ok", "s": 4},
+                {"a": "gate", "b": "loki", "label": "Replays events into", "kind": "ok", "s": 4, "beside": True},
+                {"a": "gate", "b": "rule", "label": "Reads rule and panel", "kind": "ok", "s": 4, "beside": True},
             ],
             "why_built": (
                 "You work in lab shell on your computer. Every search, change and check you run there reaches the cluster over the network with the lab variables (named values the lab sets for you), so no password is typed. "
@@ -105,7 +125,7 @@ MODULE = {
         },
     ],
     "prereq": [
-        "SDR-2 Triage an Alert by Runbook (you ran supplied LogQL searches and read their evidence; here you write your own)",
+        "SDR-2 Triage an Alert by Runbook (you ran supplied LogQL searches and read their evidence; here you also say what a search must count and check an AI's version of it)",
         "ENG-0 Terminal, Git and Your Lab (you can open lab shell, type commands, and read their output)",
     ],
     "lab_needs": [],
@@ -118,7 +138,7 @@ MODULE = {
         {"label": "Tools", "text": "Loki LogQL searches the stored sign-in and audit records. Grafana holds the alert rule and the dashboard panel you change. curl and jq call the Grafana API and read the answers. oc copies the review gate from the cluster, and Python runs the gate."},
         {"label": "Security Function", "text": "Detects attacks and keeps detection usable. The tuned rule stops firing on harmless noise but still fires on both real bursts, and a replay of recorded events proves it."},
         {"label": "NIST SI-4 System Monitoring", "text": "Loki searches and the Grafana alert rule failed-login-burst analyze the detected events, and you adjust the rule threshold and the dashboard panel to match what you found."},
-        {"label": "NIST AU-6 Audit Record Review, Analysis, and Reporting", "text": "Your own LogQL searches over the audit records show what the taken-over account did, and findings.json states the impact."},
+        {"label": "NIST AU-6 Audit Record Review, Analysis, and Reporting", "text": "LogQL searches over the audit records show what the taken-over account did, and findings.json states the impact."},
         {"label": "NIST IR-4 Incident Handling", "text": "The file findings.json and the review gate (review_gate.py) cover the detection and analysis phase and make the facts checkable."},
     ],
     "requirement": (
@@ -128,7 +148,7 @@ MODULE = {
     ),
     "requirement_bullets": [
         "Purpose: analyze what monitoring found and keep the monitoring useful (SI-4, AU-6, IR-4).",
-        "You investigate one seeded incident in Loki with your own searches and write six facts about it in findings.json.",
+        "You investigate one seeded incident in Loki, say what the secret-read count must include and check an AI's two versions of it, and write six facts about the incident in findings.json.",
         "You tune the noisy alert rule failed-login-burst and its dashboard panel in Grafana, then run a review gate that replays recorded events against the result.",
     ],
     "mapping": [
@@ -217,6 +237,7 @@ MODULE = {
         ("Dashboard", "A page of charts in Grafana. Each chart on it is a panel."),
         ("Noise", "Failures that happen all day for harmless reasons, such as a monitoring client with a wrong password."),
         ("Signal", "A count that rises because something real is happening, such as a small burst of probing before a larger attack."),
+        ("AI versions", "Two finished versions of the secret-read search that the start state placed for you, as if an AI had written them from your request. Only one counts exactly what you asked."),
         ("LogQL", "Loki's search language. A search names a label such as log_type and then filters or counts the lines."),
         ("Regexp", "Short for regular expression: a pattern that picks named pieces out of a line of text, such as an address or an account name."),
         ("Label", "A key=value tag on log lines in Loki, such as log_type=audit. Searches start from labels."),
@@ -362,7 +383,7 @@ MODULE = {
             "title": "Follow the account and write the facts",
             "controls": [
                 {"id": 'AU-6 Audit Record Review, Analysis, and Reporting', "how": 'The control asks for audit records to be reviewed for unusual activity and its potential impact. Here you list what the taken-over account did in the audit records and count its secret reads. The count goes into findings.json as the stated impact.'},
-                {"id": 'IR-4 Incident Handling', "how": 'The control asks for results that are comparable and predictable. You turn your own searches into six facts in findings.json, each one something a script can recompute. Another analyst repeating your searches should reach the same values.'},
+                {"id": 'IR-4 Incident Handling', "how": 'The control asks for results that are comparable and predictable. You turn your searches into six facts in findings.json, each one something a script can recompute. Another analyst repeating your searches should reach the same values.'},
             ],
             "learn": "Listing what the taken-over account did, and counting its failures, first success and secret reads, gives you six facts that a script can check.",
             "takeaway": "State an incident's impact as numbers taken from the records.",
@@ -390,26 +411,48 @@ MODULE = {
                 },
                 {
                     "lang": "bash",
-                    "code": HD_SECRET_START,
-                    "label": 'Your turn: write the secret-read count',
-                    "intro": 'You will now write a starter search into the file secret-reads.logql. It counts every request the account made, not only reads of secrets. Run the block once so the file exists. Then write the finished search yourself from the note below this block by running the same command again with your own line.',
-                    "expect": 'Example only.\n1 secret-reads.logql',
+                    "code": INTENT_SECRET,
+                    "label": 'Your turn: say what the count must include',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the account the count is about, the kind of object and the kind of request it must count, and what it must leave out. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cat > secret-reads.logql <<'EOF' ... EOF", "Writes the line between the first line and EOF into the file. Running the command again with a different line replaces the file.", "This is how you edit without an editor: write the whole file again."),
-                        ("seed_run=\"RUNID\"", "A marker for the run number. The next blocks put the real number in place of RUNID.", "The run number differs on every lab start, so the file holds a marker and not a fixed number."),
-                        ("| user_username=\"lab-user7\"", "Keeps the requests made by the taken-over account. This part is already right.", "The impact you state is about this one account."),
-                        ("[6h]", "Counts over the last 6 hours, the same window as the other facts.", "The incident began earlier than the default window of 1 hour."),
+                        ("cat > /workspace/sdr-3/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your module folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the account, the kind of object, the kind of request and the limit is one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": READ_VERSIONS,
+                    "label": 'Read the two searches the AI wrote',
+                    "intro": 'You will now read two versions of the secret-read count that an AI wrote from a request like yours. Compare each one with your request, line by line. Look for these as you read: the account, the kind of object, the kind of request (verb) and whether it names one kind or a pattern that allows several (=~ instead of =). The run marker RUNID is replaced with the real run number later. Only one version counts exactly what your request says.',
+                    "expect": 'Example only. Two one-line searches print, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.logql", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.logql", "Prints the second version.", "Both versions are valid LogQL and both run. The difference is in what they count, so a syntax check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": PICK_SECRET,
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked into the file secret-reads.logql. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces the file with that version and shows it. If the check after this block prints false, change the letter to the other version and run this block again.',
+                    "expect": 'Example only. The one-line search you picked prints.',
+                    "lines": [
+                        ("cd /workspace/sdr-3", "Moves into the module folder made in Step 1.", "The search file and the later blocks use this folder."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.logql secret-reads.logql", "Copies the chosen version to secret-reads.logql, replacing what was there.", "The later blocks read secret-reads.logql, so this is how your pick reaches them."),
+                        ("cat secret-reads.logql", "Prints the file.", "You read back what you picked."),
                     ],
                 },
                 {
                     "code": CHECK_SECRET,
-                    "label": 'Check your secret-read count',
-                    "intro": 'You will now run your search against Loki. Run the check again after every change to secret-reads.logql.',
-                    "expect": 'Example only. When your search is right:\nok: 4 secret reads\n(when it is not, the line "not yet right:" and the number your search counted)',
+                    "label": 'Check your pick against the records',
+                    "intro": 'You will now run the search you picked against Loki. The last line prints true when it counts exactly the four reads of secrets by the account that the records hold, and false when it counts more or fewer. The wider version runs without any error: only the number tells you it counted something your request did not ask for. If the last line prints false, you took the wider version: go back to the pick block, set the other letter and run it again, then run this block again.',
+                    "expect": 'Example only. When your pick is right:\ncounted: 4\ntrue\n(when it is not, the number it counted and false)',
                     "lines": [
                         ("sed \"s/RUNID/$RUN/\" secret-reads.logql", "Prints your file with the run number in place of RUNID.", "Loki receives a search that names this lab start, so old records stay out of the count."),
                         ("jq -r '.data.result[0].value[1]'", "Picks the one number out of Loki's answer.", "The check needs the count and nothing else."),
-                        ("echo \"$COUNT\" | grep -qx 4 && echo ...", "Prints ok when the count is 4 and the line not yet right: when it is not.", "The exercise records hold exactly 4 reads of secrets by the account, so any other number means the search keeps too much or too little."),
+                        ("echo \"$COUNT\" | grep -qx 4 && echo true || echo false", "Prints true when the count is 4 and false when it is not.", "The exercise records hold exactly 4 get requests on secrets by the account, and one more request of another kind (list) on secrets, so any number other than 4 means the search counts too much or too little."),
                     ],
                 },
                 {
@@ -430,15 +473,14 @@ MODULE = {
                         ("cd /workspace/sdr-3, START=... and RUN=...", "Moves into the module folder and sets the start time and the run number again.", "A block must run on its own, even in a new lab shell, so it does not rely on the block before it."),
                         ("FAILED=$(...)", "Counts the failed sign-ins that name the account. Expect 12.", "The failure count is the first fact for findings.json. The gate recomputes it, so it must come from the records and not from memory."),
                         ("SUCCESS=$(...)", "Finds the first sign-in with type LOGIN for the account and turns its time into a readable time in UTC (the world's standard time). direction=forward makes Loki return the oldest match first; the default is newest first.", "The first success after the failures is the moment the account was taken over, so its time belongs in the findings."),
-                        ("SECRETS=$(...)", "Runs the search you wrote in secret-reads.logql, with the run number put in place of RUNID. It counts requests of kind get on secrets by the account. A secret is a stored password or key.", "How many secrets the account read is the impact of the takeover, the fact a report must neither overstate nor understate."),
+                        ("SECRETS=$(...)", "Runs the search you picked in secret-reads.logql, with the run number put in place of RUNID. It counts requests of kind get on secrets by the account. A secret is a stored password or key.", "How many secrets the account read is the impact of the takeover, the fact a report must neither overstate nor understate."),
                         ("jq -n --arg ... --argjson ...", "Builds the findings object. --arg passes text, --argjson passes a number.", "Building the file with jq puts your values into valid JSON without typing quotes by hand, so the gate can read it."),
                         ("> findings.json", "Writes the object to a file. The gate reads this file.", "The review gate in Step 4 reads this exact file name, so it has to be saved here."),
                     ],
                 },
             ],
             "security": "The findings name an account and an address, so keep the file private. Never paste secret values you might find into it.",
-            "note": "Spec for the search: it must count the requests of kind get on secrets made by the account lab-user7 in the last 6 hours, and nothing else. Keep the three parts that are already right (the run marker, the account and the 6 hours), and add two filters, one line each, starting with the pipe character: the kind of object (objectRef_resource) must be secrets and the request kind (verb) must be get. Reference after you have tried, to put between the account filter and [6h]: | objectRef_resource=\"secrets\" | verb=\"get\"",
-            "action": "Run the first block and read the order of events: what the account touched after it signed in. Run the starter block, then write your own version of secret-reads.logql and run the check until it says ok. Then run the last block and check each value is not empty before you move on.",
+            "action": "Run the first block and read the order of events: what the account touched after it signed in. Write your request, read the two versions, pick one and run the check until it prints true. Then run the last block and check each value is not empty before you move on.",
             "checkpoint": "findings.json holds six values: the account, the address, 12 failures, a success time, 4 secret reads, and the other account that was probed.",
         },
         {

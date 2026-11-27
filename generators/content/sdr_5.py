@@ -209,22 +209,26 @@ LOOK_PATTERN = (
     "jq -c '(.line | fromjson) as $e | {case, verb: $e.verb, user: $e.user.username, resource: $e.objectRef.resource, subresource: $e.objectRef.subresource}' samples/pod-exec.jsonl"
 )
 
-RULE_SKELETON = r"""{
-  "expr": "sum(count_over_time({log_type=\"audit\"} | json | FILL-IN-FOUR-FILTERS [5m]))",
-  "op": "gt",
-  "threshold": 0,
-  "severity": "high",
-  "control": "SI-4",
-  "uid": "det-pod-exec",
-  "title": "pod-exec",
-  "tests": [
-    {"sample": "pod-exec", "case": "exec-by-person", "expect": "FILL-IN"},
-    {"sample": "pod-exec", "case": "logs-by-person", "expect": "FILL-IN"},
-    {"sample": "pod-exec", "case": "exec-by-controller", "expect": "FILL-IN"}
-  ]
-}"""
-
-HD_RULE = WORKD + "cat > rules/pod-exec.json <<'EOF'\n" + RULE_SKELETON + "\nEOF\ntest -s rules/pod-exec.json && echo ok || echo EMPTY\npython3 ci/check_rule.py rules/pod-exec.json"
+INTENT_RULE = (
+    "cat > /workspace/sdr-5/intent.txt <<'EOF'\n<type your request here>\nEOF\n"
+    "test -s /workspace/sdr-5/intent.txt && ! grep -q '<type' /workspace/sdr-5/intent.txt && echo ok || echo NOT-YET"
+)
+READ_VERSIONS = (
+    "cat /workspace/sdr-5/ai-versions/pod-exec-a.json\n"
+    "echo \"----------\"\n"
+    "cat /workspace/sdr-5/ai-versions/pod-exec-b.json"
+)
+PICK_RULE = (
+    WORKD
+    + "VERSION=a\n"
+    + "cp /workspace/sdr-5/ai-versions/pod-exec-$VERSION.json rules/pod-exec.json\n"
+    + "jq -r '.expr' rules/pod-exec.json"
+)
+CHECK_RULE = (
+    WORKD
+    + "python3 ci/check_rule.py rules/pod-exec.json\n"
+    + "jq '(.expr | contains(\"objectRef_resource=\\\"pods\\\"\") and contains(\"objectRef_subresource=\\\"exec\\\"\") and contains(\"verb=\\\"create\\\"\") and contains(\"user_username!~\\\"system:.*\\\"\")) and .op == \"gt\" and .threshold == 0 and ([.tests[].expect] == [\"fire\", \"no_fire\", \"no_fire\"])' rules/pod-exec.json"
+)
 
 HD_RUNTESTS = WORKD + "cat > ci/run_tests.py <<'EOF'\n" + RUN_TESTS_PY + "\nEOF\nwc -l ci/run_tests.py"
 HD_DEPLOY = WORKD + "cat > ci/deploy.py <<'EOF'\n" + DEPLOY_PY + "\nEOF\nwc -l ci/deploy.py"
@@ -278,16 +282,21 @@ MODULE = {
             "title": "Detections kept in Gitea, tested and deployed by a pipeline",
             "caption": "This is the lab (test) setup. A detection (a saved search plus a limit) is a file in a repository (a folder of files with a recorded history) on Gitea (a git server in your lab), together with recorded tests. A pipeline (an automated list of tasks) in the build project runs the tests against Loki (the log store) and, only if they pass, sends the rules to Grafana alerting (the tool that runs alert rules). Grafana posts alerts to the incident channel (the chat room where alerts arrive) in Mattermost (team chat). In production these would be your organization's shared services, and a person would review each change before it is merged to main. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
-            "rankdir": "LR",
+            "rankdir": "TB",
+            "columns": [["me", "repo"], ["loki", "graf", "pipe"], ["chan"]],
+            "font_scale": 2.3,
+            "ranksep": 0.3,
+            "nodesep": 0.25,
+            "max_height_in": 6.6,
             "step_notes": {
-                1: "You clone the repository from Gitea into lab shell and write the pod-exec detection query and its test cases yourself, then check them locally.",
+                1: "You clone the repository from Gitea into lab shell, say what the pod-exec detection must do, pick the AI-written version that matches and check it locally.",
                 2: "You write the test runner in lab shell, which replays the recorded samples in Loki.",
                 3: "You write the deploy script and the pipeline definition, and apply the pipeline to the project build: test first, deploy after.",
                 4: "You push your files from lab shell to the repository on Gitea, run the pipeline in the project build, and prove a failing test stops the deploy to Grafana.",
                 5: "You push one event to Loki and prove the alert naming pod-exec arrives in the incident channel.",
             },
             "zones": [
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (OpenShift, in AWS)", "kind": "boundary"},
                 {"id": "git", "icon": "brands/openshift", "label": "Project gitea", "parent": "cluster", "kind": "group"},
                 {"id": "build", "icon": "brands/openshift", "label": "Project build", "parent": "cluster", "kind": "group"},
                 {"id": "siem", "icon": "brands/openshift", "label": "Project siem", "parent": "cluster", "kind": "group"},
@@ -296,22 +305,22 @@ MODULE = {
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project", "brands/gitea": "Gitea", "brands/git": "Git clone", "brands/tekton": "Tekton pipeline", "brands/loki": "Loki", "brands/grafana": "Grafana", "brands/mattermost": "Mattermost"},
             "nodes": [
-                {"id": "repo", "icon": "brands/gitea", "title": "Detections repository (on Gitea)", "sub": "Git repository: rules, samples, scripts", "zone": "git", "s": 1},
-                {"id": "pipe", "icon": "brands/tekton", "title": "Tekton pipeline (detections)", "sub": "Tekton pipeline: test, then deploy", "zone": "build", "kind": "warn", "s": 3},
-                {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Replays the samples", "zone": "siem", "s": 2},
-                {"id": "graf", "icon": "brands/grafana", "title": "Grafana alerting (the rules)", "sub": "Holds the deployed rules", "zone": "siem", "kind": "ok", "s": 4},
-                {"id": "chan", "icon": "brands/mattermost", "title": "Incident channel (Mattermost)", "sub": "Channel siem-alerts", "zone": "chat", "kind": "ok", "s": 5},
-                {"id": "me", "icon": "brands/git", "title": "Your working copy and scripts", "sub": "Git clone with tests, deploy and proof scripts", "zone": "shell", "s": 1},
+                {"id": "repo", "icon": "brands/gitea", "title": "Detections repository (on Gitea)", "sub": "Git repository:\nrules, samples,\nscripts", "zone": "git", "s": 1},
+                {"id": "pipe", "icon": "brands/tekton", "title": "Tekton pipeline (detections)", "sub": "Tekton pipeline:\ntest, then deploy", "zone": "build", "kind": "warn", "s": 3},
+                {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Replays the\nsamples", "zone": "siem", "s": 2},
+                {"id": "graf", "icon": "brands/grafana", "title": "Grafana alerting (the rules)", "sub": "Holds the deployed\nrules", "zone": "siem", "kind": "ok", "s": 4},
+                {"id": "chan", "icon": "brands/mattermost", "title": "Incident channel (Mattermost)", "sub": "Channel siem-\nalerts", "zone": "chat", "kind": "ok", "s": 5},
+                {"id": "me", "icon": "brands/git", "title": "Your working copy and scripts", "sub": "Git clone with tests,\ndeploy and proof scripts", "zone": "shell", "s": 1},
             ],
             "edges": [
                 {"a": "repo", "b": "me", "label": "Cloned into", "s": 1},
                 {"a": "me", "b": "repo", "label": "Pushed to", "s": 4},
                 {"a": "repo", "b": "pipe", "label": "Cloned by", "kind": "warn", "s": 4},
                 {"a": "pipe", "b": "loki", "label": "Tests replayed in", "kind": "warn", "s": 4},
-                {"a": "pipe", "b": "graf", "label": "Rules deployed to, if tests pass", "kind": "ok", "s": 4},
+                {"a": "pipe", "b": "graf", "label": "Rules deployed, if tests pass", "kind": "ok", "s": 4},
                 {"a": "graf", "b": "chan", "label": "Alert posted to", "kind": "ok", "s": 5},
                 {"a": "me", "b": "loki", "label": "Tests replayed in", "s": 2},
-                {"a": "me", "b": "loki", "label": "Proof event pushed to", "s": 5},
+                {"a": "me", "b": "loki", "label": "Proof event to", "s": 5},
                 {"a": "me", "b": "chan", "label": "Alert checked in", "s": 5},
             ],
             "why_built": (
@@ -370,7 +379,7 @@ MODULE = {
     ),
     "requirement_bullets": [
         "Purpose: show that every detection change is approved, tested and recorded before it takes effect (CM-3, CM-3(2)), and that the path from event to alert is automated (SI-4(2)).",
-        "You write the pod-exec detection and its tests, the test runner, the deploy script and a two-task pipeline in a Gitea repository.",
+        "You say what the pod-exec detection must do and pick the AI version that matches, then store its tests, the test runner, the deploy script and a two-task pipeline in a Gitea repository.",
         "You run the pipeline on a deliberately broken branch to prove the gate stops a failing change, then prove a live event produces an alert in the channel.",
     ],
     "mapping": [
@@ -442,6 +451,7 @@ MODULE = {
         ("Repository", "A folder of files with a recorded history of every change. Here it is hosted in Gitea."),
         ("Commit", "One recorded change to the repository, with an author and a message."),
         ("Tekton", "The open-source pipeline system that OpenShift Pipelines is built on. A Task is a list of steps; a Pipeline runs Tasks in an order."),
+        ("AI versions", "Two finished versions of the pod-exec rule file that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
         ("Pod-exec", "Running a command inside a running pod, for example to open a shell in it. The pod-exec detection fires when a person does this."),
         ("Audit event", "A record the cluster keeps of one request, such as who ran a command in which pod."),
         ("Contact point", "The place Grafana sends an alert to, such as a chat channel."),
@@ -517,7 +527,7 @@ MODULE = {
             "table": {
                 "headers": ["File or folder", "What it holds", "Who writes it"],
                 "rows": [
-                    ("rules/NAME.json", "Query, comparison, threshold, severity, control, tests", "You (pod-exec); supplied (priv-escalation, secret-read)"),
+                    ("rules/NAME.json", "Query, comparison, threshold, severity, control, tests", "You pick (pod-exec); supplied (priv-escalation, secret-read)"),
                     ("samples/NAME.jsonl", "Recorded events, one per line, with a case name", "Supplied"),
                     ("ci/run_tests.py", "Replays each test case and compares with the expected result", "You"),
                     ("ci/deploy.py", "Creates or updates each rule in Grafana", "You"),
@@ -581,14 +591,14 @@ MODULE = {
     ],
     "steps": [
         {
-            "title": "Clone the repository and write the pod-exec detection",
+            "title": "Clone the repository and choose the pod-exec detection",
             "learn": "Cloning the repository and writing the detection as a versioned file means every change to the detection will have an author, a time and a message in Gitea history.",
             "takeaway": "The rule file is the only place where the detection is stated; the pipeline makes Grafana match it.",
             "controls": [
                 {"id": 'CM-3 Configuration Change Control', "how": 'The control asks that configuration-controlled changes be documented and kept as records. Here you clone the repository and write the detection as one file holding the query, the threshold and the tests, so the change will have an author, a time and a message.'},
-                {"id": 'CM-3(2) Testing, Validation, and Documentation of Changes', "how": 'The enhancement asks that a change be tested before it is finalized. Each rule file carries its own tests, one case that must fire and two lookalikes that must not, and you write them before any code runs them.'},
+                {"id": 'CM-3(2) Testing, Validation, and Documentation of Changes', "how": 'The enhancement asks that a change be tested before it is finalized. Each rule file carries its own tests, one case that must fire and two lookalikes that must not, and you check them against your request before any code runs them.'},
             ],
-            "why": "The repository already holds two finished detections (priv-escalation and secret-read) and recorded samples for three detections, including pod-exec. You clone the repository over HTTPS with your Gitea token (a long secret string that proves who you are), which a small helper hands to git only when git asks, as you did in ENG-0. The clone block also sets your name and address in git, so your commits carry a name. You write the pod-exec rule yourself, with the same behavior as the pod-exec query you wrote in SDR-4, now as a file that carries its own tests. You get the frame of the file and a spec. You write the two parts that make up the detection: the four filters of the query, and what each of the three tests must expect. The rule must fire when a person runs a command in a pod. The rule must stay quiet when a person reads logs, and when the cluster's own controller runs a command. A local check tells you whether your file gives the right answers on the recorded events. A reference answer is available to open after you have tried. Plan about ten minutes for writing the rule.",
+            "why": "The repository already holds two finished detections (priv-escalation and secret-read) and recorded samples for three detections, including pod-exec. You clone the repository over HTTPS with your Gitea token (a long secret string that proves who you are), which a small helper hands to git only when git asks, as you did in ENG-0. The clone block also sets your name and address in git, so your commits carry a name. You choose the pod-exec rule, with the same behavior as the pod-exec query in SDR-4, now as a file that carries its own tests. You state in plain words what the rule must do: fire when a person runs a command in a pod, and stay quiet when a person reads logs and when the cluster's own controller runs a command. You read two AI-written versions of the file, pick the one that does exactly that and check your pick against your request. A local check also tells you whether the file gives the right answers on the recorded events.",
             "blocks": [
                 {
                     "code": CLONE,
@@ -617,24 +627,53 @@ MODULE = {
                 },
                 {
                     "lang": "bash",
-                    "code": HD_RULE,
-                    "label": 'Your turn: write the pod-exec rule and check it',
-                    "intro": 'You will now write the one file in the module that is yours, rules/pod-exec.json. Do not paste this block as it stands: it has two kinds of blank, FILL-IN-FOUR-FILTERS and the three FILL-IN words, which you replace yourself as you type it. In the query (written in LogQL), write four filters joined by |. Each of the four filters has the form field operator "value", like the ones in secret-read. The operators are = (equals), != (does not equal), =~ (matches a pattern) and !~ (does not match a pattern). The four filters are: the resource is pods; the subresource is exec; the verb is create; the user name does not match system:.* (the cluster\'s own accounts start with system:, and .* means any characters). The field names are the ones printed above, with an underscore for a nested name: objectRef_resource, objectRef_subresource, verb, user_username. Inside the JSON text a double quote is written \\". In the tests, write fire or no_fire for each case, from what the case name says. The last line checks your file against the recorded events on your own computer, without Loki. If a mistake is reported, type the block again with the fix. Give the rule about ten minutes, and open the reference answer in the next block only after you have tried.',
-                    "expect": 'Example only. When your file is right:\nok\nOK    exec-by-person: expected fire, local check says fire\nOK    logs-by-person: expected no_fire, local check says no_fire\nOK    exec-by-controller: expected no_fire, local check says no_fire\nPASS  pod-exec looks right\nIf a blank is still there, the last line reads: FAIL  a FILL-IN marker is still in the file',
+                    "code": INTENT_RULE,
+                    "label": 'Your turn: say what the pod-exec rule must do',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: which event must make the rule fire (the kind of object, the part of it, the kind of request and who makes it), what it must stay quiet for, and the cluster accounts it must leave out. Type the sentences into the lab shell yourself. The block saves them in intent.txt, outside the repository clone, and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cat > rules/pod-exec.json <<'EOF' ... EOF", "Writes the lines up to EOF into the file rules/pod-exec.json. The quotes around EOF keep the text exactly as typed, including the backslashes. Typing it again replaces the file.", "You need no editor, and starting over is how you retry."),
-                        ("\"expr\": ... | json | FILL-IN-FOUR-FILTERS [5m]", "The query. You replace the blank with your four filters. The selector before it, the json stage and the 5 minute window are given.", "This is the behavior itself: audit events for a command run in a pod by a person, counted over 5 minutes. Leaving out the cluster's own accounts keeps ordinary work quiet."),
-                        ("\"op\": \"gt\", \"threshold\": 0", "Fire when the count is greater than 0. Given.", "A single exec by a person is reason enough to look, so any count above zero fires."),
-                        ("\"uid\": \"det-pod-exec\"", "The fixed identifier of the rule in Grafana. Given.", "The deploy script uses it to tell a rule it already made from a new one, so a rerun updates instead of duplicating."),
-                        ("\"tests\": ... \"expect\": \"FILL-IN\"", "Three cases from samples/pod-exec.jsonl. You write fire or no_fire for each.", "A rule without tests cannot be deployed. These three cases cover the behavior and two lookalikes."),
-                        ("test -s rules/pod-exec.json && echo ok || echo EMPTY", "Prints ok when the file has content and EMPTY when it does not.", "A heredoc pasted twice can leave the file empty, and the check would then fail without saying why."),
-                        ("python3 ci/check_rule.py rules/pod-exec.json", "Applies your filters to the recorded events and compares the result with what you expected. It prints one line per case, then PASS or FAIL.", "It is a quick stand-in for Loki, so you find a mistake in seconds. The real test in Loki comes in Steps 2 and 4."),
+                        ("cat > /workspace/sdr-5/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the repository clone, so it is never committed.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the object, the part of it, the request, the person and the accounts to leave out is one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": READ_VERSIONS,
+                    "label": 'Read the two rule files the AI wrote',
+                    "intro": 'You will now read two versions of the pod-exec rule file that an AI wrote from a request like yours. Each is a complete rule: the query (written in LogQL), the comparison, the threshold and the three tests. Compare each one with your request, line by line. Look for these as you read: the subresource filter (does it name exec only, or a pattern that allows more than one part of a pod?), the verb, how the cluster\'s own accounts are left out, and what each of the three tests expects. Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two rule files print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../pod-exec-a.json", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../pod-exec-b.json", "Prints the second version.", "Both versions are valid, pass the offline check and pass the three tests. The difference is in what the query would also catch, so a test of the recorded events will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": PICK_RULE,
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked into the repository as rules/pod-exec.json. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces the file with that version and prints its query. If the check after this block prints false, change the letter to the other version and run this block again.',
+                    "expect": 'Example only. The query of the version you picked prints on one line.',
+                    "lines": [
+                        ("cd /workspace/sdr-5/detections", "Moves into the clone.", "The rule file must be inside the repository to be committed later."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../pod-exec-$VERSION.json rules/pod-exec.json", "Copies the chosen version to the rule file, replacing what was there.", "The rest of the module commits, tests and deploys this exact file."),
+                        ("jq -r '.expr' rules/pod-exec.json", "Prints only the query of the file.", "You read back the part that decides what the rule catches."),
+                    ],
+                },
+                {
+                    "code": CHECK_RULE,
+                    "label": 'Check your pick against the request',
+                    "intro": 'You will now check the file you picked. The first command applies the rule to the recorded events on your own computer, without Loki, and prints PASS or FAIL. The second prints true when the query names exactly the resource pods, the subresource exec, the verb create and leaves out only names that begin with system:, with the comparison gt, the threshold 0 and the expectations fire, no_fire and no_fire, and false when any of that is different. The wider version passes the first command too: only the second, made against your request, tells you it catches more than asked. If the last line prints false, you took the wider version: go back to the pick block, set the other letter and run it again, then run this block again.',
+                    "expect": 'Example only. When your pick is right:\nOK    exec-by-person: expected fire, local check says fire\nOK    logs-by-person: expected no_fire, local check says no_fire\nOK    exec-by-controller: expected no_fire, local check says no_fire\nPASS  pod-exec looks right\ntrue\n(when it is not, the last line is false)',
+                    "lines": [
+                        ("python3 ci/check_rule.py rules/pod-exec.json", "Applies the filters of the query to the recorded events and compares the result with the expected answers in the file. It prints one line per case, then PASS or FAIL.", "It is a quick stand-in for Loki, so a mistake shows in seconds. The real test in Loki comes in Steps 2 and 4."),
+                        ("jq '(.expr | contains(...) and ...) and .op == \"gt\" and ...' rules/pod-exec.json", "Tests the query against your request: the four filters must be there exactly as asked, the comparison and the threshold must be gt and 0, and the three tests must expect fire, no_fire and no_fire. Prints true or false.", "A pattern such as exec|attach does not contain the exact filter objectRef_subresource=\"exec\", so a wider rule shows up as false."),
                     ],
                 },
             ],
-            "note": "After lab reset sdr-5, delete /workspace/sdr-5/detections first (this deletes your local work) and run the first block again, because the rebuilt repository no longer matches your old copy. If you are stuck after ten minutes, ask your AI assistant to explain the error, or copy /workspace/sdr-5/reference/pod-exec.json into rules/.",
-            "action": "Run the first block, read the pattern in the second, then write rules/pod-exec.json in the third until the check says PASS. Only then open the reference answer with cat /workspace/sdr-5/reference/pod-exec.json.",
-            "checkpoint": "The check prints PASS pod-exec looks right, and rules holds three .json files: pod-exec, priv-escalation and secret-read.",
+            "note": "After lab reset sdr-5, delete /workspace/sdr-5/detections first (this deletes your local work) and run the first block again, because the rebuilt repository no longer matches your old copy.",
+            "action": "Run the first block, read the pattern in the second, write your request, read the two versions, pick one and run the check until the last line prints true.",
+            "checkpoint": "The check prints PASS pod-exec looks right and then true, and rules holds three .json files: pod-exec, priv-escalation and secret-read.",
         },
         {
             "title": "Write the test runner",

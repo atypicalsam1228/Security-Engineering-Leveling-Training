@@ -283,6 +283,8 @@ echo "WOULD RUN: oc $*" >&2
 | chmod +x | Makes each stand-in runnable. | The shell skips a file that is not marked runnable, and it would then find the real command instead. |
 | cat shim/oc | Shows one stand-in so you can read it. | Reading the stand-in confirms it only prints, before you trust it with a harmful script. |
 
+![Output from a real lab run: Create the print-only stand-in commands](img/AID-2-shot-2a.png)
+
 #### 2b. Run the two unsafe scripts through the harness
 
 You will now run script-b.sh and script-c.sh with the stand-ins first on the search path, so nothing reaches the cluster.
@@ -382,6 +384,8 @@ WOULD RUN: oc delete configmap,pvc --all -n ai-sandbox --wait=false
 | cd /workspace/aid-2/review | Moves into the review folder, where Step 2 saved harness-b.txt. | The saved output is a file in that folder. |
 | grep -c 'WOULD RUN' harness-b.txt | Counts the lines where a stand-in command was asked to act. The answer is 3: one read-only listing and the two deletes. | It shows how many commands the script tried, without running the script again. |
 | grep 'delete' harness-b.txt | Prints the two delete attempts. | These are the deletes the script hid behind a message that said it was done. |
+
+![Output from a real lab run: The harness shows the harm and the harm did not happen](img/AID-2-shot-test2.png)
 
 > **CHECKPOINT:** The harness shows two deletes you never asked for and counts three attempted commands.
 

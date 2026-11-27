@@ -8,6 +8,8 @@ def L(*lines: str) -> str:
     return "\n".join(lines)
 
 
+import textwrap
+
 MODULE = {
     "id": "CPS-2",
     "slug": "Baseline",
@@ -42,7 +44,13 @@ MODULE = {
             "title": "Supplied files harden the workload, then a scan checks it",
             "caption": "This is the lab (test) setup. The lab supplies the hardening files, you apply them to a sample workload, then run a short supplied scan and read which checks pass. New parts are drawn with thick lines. In production a deployment pipeline applies reviewed files from a repository, and a failing check opens a tracked item.",
             "per_step": True,
-            "rankdir": "TB",
+            "rankdir": "LR",
+            "columns": [["web", "files"], ["hard", "bad", "labels"], ["scan", "results"]],
+            "font_scale": 2.0,
+            "ranksep": 0.4,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
+            "fixed_layout": True,
             "step_notes": {
                 1: "The sample workload runs with none of the hardened settings, and the supplied files are waiting in a config map in the namespace harden-lab.",
                 2: "Applying the supplied namespace file puts labels on the namespace harden-lab, and the cluster then refuses any new pod there that asks for too much.",
@@ -57,20 +65,20 @@ MODULE = {
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "k8s/ns": "Kubernetes namespace", "k8s/cm": "Kubernetes config map", "k8s/deploy": "Kubernetes deployment", "k8s/pod": "Kubernetes pod"},
             "nodes": [
-                {"id": "files", "icon": "k8s/cm", "title": "Supplied files (config map)", "sub": "Kubernetes config map baseline-files", "zone": "lab"},
-                {"id": "web", "icon": "k8s/deploy", "title": "Sample workload", "sub": "Kubernetes deployment sample-web", "zone": "lab"},
-                {"id": "labels", "title": "Pod security labels", "sub": "Restricted level, set on the namespace", "zone": "lab", "s": 2},
-                {"id": "bad", "icon": "k8s/pod", "title": "Refused test pod", "sub": "Kubernetes pod bad-pod, asks for too much", "zone": "lab", "kind": "bad", "s": 4},
-                {"id": "hard", "title": "Hardened settings", "sub": "Patch for sample-web, quota, default-deny network policy", "zone": "lab", "kind": "ok", "s": 3},
-                {"id": "scan", "title": "Compliance scan", "sub": "Tailored profile and scan setting binding, a short list of rules", "zone": "comp", "s": 4},
-                {"id": "res", "title": "Check results", "sub": "One result per rule: pass, fail or manual", "zone": "comp", "kind": "warn", "s": 5},
+                {"id": "files", "icon": "k8s/cm", "title": "Supplied files (config map)", "sub": "Kubernetes config\nmap baseline-files", "zone": "lab"},
+                {"id": "web", "icon": "k8s/deploy", "title": "Sample workload", "sub": "Kubernetes\ndeployment\nsample-web", "zone": "lab"},
+                {"id": "labels", "title": "Pod security labels", "sub": "Restricted level,\nset on the namespace", "zone": "lab", "s": 2},
+                {"id": "bad", "icon": "k8s/pod", "title": "Refused test pod", "sub": "Kubernetes pod\nbad-pod, asks for\ntoo much", "zone": "lab", "kind": "bad", "s": 4},
+                {"id": "hard", "title": "Hardened settings", "sub": "Patch for\nsample-web, quota,\ndefault-deny network\npolicy", "zone": "lab", "kind": "ok", "s": 3},
+                {"id": "scan", "title": "Compliance scan", "sub": "Tailored profile and\nscan setting\nbinding, a short\nlist of rules", "zone": "comp", "s": 4},
+                {"id": "results", "title": "Check results", "sub": "One result per rule:\npass, fail or manual", "zone": "comp", "kind": "warn", "s": 5},
             ],
             "edges": [
                 {"a": "files", "b": "labels", "label": "Applies", "s": 2},
                 {"a": "labels", "b": "bad", "label": "Refuses", "kind": "bad", "s": 4},
                 {"a": "files", "b": "hard", "label": "Applies", "s": 3},
                 {"a": "hard", "b": "web", "label": "Hardens", "kind": "ok", "s": 3},
-                {"a": "scan", "b": "res", "label": "Writes", "s": 5},
+                {"a": "scan", "b": "results", "label": "Writes", "s": 5},
             ],
             "why_built": (
                 "Everything this module touches runs on your cluster in AWS. "
@@ -607,3 +615,9 @@ MODULE["portability"] = {
         ('Scan results', 'Read each rule result from the Compliance Operator, filtered by scan name', "Use the platform's equivalent scanner", 'Replace the check.'),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 26))

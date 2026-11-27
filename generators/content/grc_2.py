@@ -94,6 +94,11 @@ MODULE = {
             "skip_steps": [1, 5],
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["run1", "file"], ["script", "sa"], ["pipe", "result"], ["facts", "kern"]],
+            "font_scale": 1.55,
+            "ranksep": 0.5,
+            "nodesep": 0.25,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "Nothing new runs yet. You read the collector script that the lab keeps in the build project.",
                 2: "You run the script from the lab shell as the cluster administrator and keep the evidence file it prints.",
@@ -101,30 +106,30 @@ MODULE = {
                 4: "You compare one field in the evidence with the node itself, to see what the field really proves.",
             },
             "zones": [
-                {"id": "shell", "label": "Lab shell (a container on your computer)", "kind": "boundary"},
-                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "shell", "label": "Lab shell (on your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (OpenShift, in AWS)", "kind": "boundary"},
                 {"id": "build", "icon": "brands/openshift", "label": "Build project", "parent": "aws", "kind": "group"},
                 {"id": "cluster", "label": "Rest of the cluster", "parent": "aws", "kind": "group"},
             ],
             "key": {"brands/python": "Python script", "brands/gnubash": "Shell session", "k8s/sa": "Kubernetes service account", "brands/tekton": "Tekton pipeline", "brands/kubernetes": "Kubernetes cluster API", "k8s/node": "Kubernetes node", "brands/json": "JSON evidence file", "aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project"},
             "nodes": [
-                {"id": "script", "icon": "brands/python", "title": "Collector script", "sub": "Python script in config map evidence-collector", "zone": "build"},
-                {"id": "run1", "icon": "brands/gnubash", "title": "Your run", "sub": "Shell session as cluster administrator", "zone": "shell", "s": 2},
+                {"id": "script", "icon": "brands/python", "title": "Collector script", "sub": "Python script in\nconfig map evidence-\ncollector", "zone": "build"},
+                {"id": "run1", "icon": "brands/gnubash", "title": "Your run", "sub": "Shell session as\ncluster administrator", "zone": "shell", "s": 2},
                 {"id": "file", "icon": "brands/json", "title": "Evidence file", "sub": "File facts.json", "zone": "shell", "kind": "ok", "s": 2},
-                {"id": "sa", "icon": "k8s/sa", "title": "Service account", "sub": "Kubernetes identity named evidence-runner", "zone": "build", "kind": "warn", "s": 3},
-                {"id": "pipe", "icon": "brands/tekton", "title": "Pipeline run", "sub": "Tekton pipeline collect-evidence", "zone": "build", "s": 3},
-                {"id": "res", "icon": "brands/json", "title": "Pipeline result", "sub": "Evidence JSON", "zone": "build", "kind": "ok", "s": 3},
-                {"id": "facts", "icon": "brands/kubernetes", "title": "Cluster state", "sub": "Kubernetes API: policies, namespaces, settings", "zone": "cluster"},
-                {"id": "kern", "icon": "k8s/node", "title": "Node itself", "sub": "Kubernetes node, kernel FIPS flag", "zone": "cluster", "s": 4},
+                {"id": "sa", "icon": "k8s/sa", "title": "Service account", "sub": "Kubernetes identity\nnamed evidence-runner", "zone": "build", "kind": "warn", "s": 3},
+                {"id": "pipe", "icon": "brands/tekton", "title": "Pipeline run", "sub": "Tekton pipeline\ncollect-evidence", "zone": "build", "s": 3},
+                {"id": "result", "icon": "brands/json", "title": "Pipeline result", "sub": "Evidence JSON", "zone": "build", "kind": "ok", "s": 3},
+                {"id": "facts", "icon": "brands/kubernetes", "title": "Cluster state", "sub": "Kubernetes API:\npolicies, namespaces,\nsettings", "zone": "cluster"},
+                {"id": "kern", "icon": "k8s/node", "title": "Node itself", "sub": "Kubernetes node,\nkernel FIPS flag", "zone": "cluster", "s": 4},
             ],
             "edges": [
-                {"a": "script", "b": "run1", "n": 1, "label": "Fetched", "pad": 14, "s": 2},
-                {"a": "run1", "b": "facts", "n": 2, "label": "Asks", "s": 2},
+                {"a": "script", "b": "run1", "n": 1, "label": "Fetched", "flat": True, "s": 2},
+                {"a": "run1", "b": "facts", "n": 2, "label": "Asks", "flat": True, "beside": True, "s": 2},
                 {"a": "run1", "b": "file", "n": 3, "label": "Writes", "kind": "ok", "flat": True, "s": 2},
                 {"a": "sa", "b": "pipe", "n": 4, "label": "Runs as", "flat": True, "s": 3},
                 {"a": "script", "b": "pipe", "n": 5, "label": "Mounted", "s": 3},
                 {"a": "pipe", "b": "facts", "n": 6, "label": "Asks", "s": 3},
-                {"a": "pipe", "b": "res", "n": 7, "label": "Writes", "kind": "ok", "flat": True, "s": 3},
+                {"a": "pipe", "b": "result", "n": 7, "label": "Writes", "kind": "ok", "flat": True, "s": 3},
                 {"a": "run1", "b": "kern", "n": 8, "label": "Compares", "s": 4},
             ],
             "why_built": (
@@ -195,7 +200,7 @@ MODULE = {
         "env": [],
     },
     "objectives": [
-        {"label": "Skill", "text": "Run a script that collects evidence from the cluster, read it field by field, and write a check of your own."},
+        {"label": "Skill", "text": "Run a script that collects evidence from the cluster, read it field by field, and ask an AI for a check of your own, then test its two versions."},
         {"label": "Tools", "text": "`oc` reads the cluster, `jq` picks values out of the evidence, a Python collector script asks the questions, OpenShift Pipelines (Tekton) runs it without a person, and a config map holds the script on the cluster."},
         {"label": "Security Function", "text": "Detects configuration drift. Dated evidence shows whether the FIPS setting, the Kyverno policies and the API audit profile still match the documents. A run that could not read everything is marked incomplete instead of passing."},
         {"label": "NIST CA-7 Continuous Monitoring", "text": "OpenShift Pipelines runs the collector without a person. Each run is one pass of monitoring, and its time and complete flag show how recent and how complete it was."},
@@ -363,7 +368,7 @@ MODULE = {
     "steps": [
         {
             "title": "Fetch and read the collector",
-            "learn": 'Get a copy of the collector so you can run it yourself in Step 2 and add your own check in Step 5. Reading it first shows it only reads the cluster.',
+            "learn": 'Get a copy of the collector so you can run it yourself in Step 2 and add a check of your own in Step 5. Reading it first shows it only reads the cluster.',
             "takeaway": 'A script that produces evidence is part of the control. Read it before you trust what it says.',
             "blocks": [
                 {
@@ -530,13 +535,13 @@ MODULE = {
             "checkpoint": "The kernel prints 1 and the collector recorded true. If they disagree, stop and report both values to the cluster administrator.",
         },
         {
-            "title": "Write one check of your own",
-            "learn": 'Writing a check that counts deployments whose pods are not required to run as non-root, and testing it two ways shows how to extend the collector with a question your team asks.',
-            "takeaway": 'A check you cannot break on purpose is a check you cannot trust: prove it fails cleanly.',
+            "title": "Ask for one check of your own",
+            "learn": 'Saying what a check must count, choosing between two AI versions of it, and testing the choice shows how to extend the collector with a question your team asks.',
+            "takeaway": 'A check you did not write is still yours to prove: test it against your request, then break it on purpose and watch it fail cleanly.',
             "controls": [
                 {"id": 'CM-6 Configuration Settings', "how": 'Your check records one more setting in force, whether pods require a non-root user, in the same form as the other checks.'},
             ],
-            "why": 'Each check in the collector is one small function that asks the cluster one question. You will write one more: deployments whose pods do not require a non-root user. You read the deployments (what the team declared) because OpenShift adds a non-root setting to running pods on its own. A container running as root gives an attacker more room if it is compromised. Look at the data, write the check, test it two ways (a right answer, and a broken question that must fail cleanly).',
+            "why": 'Each check in the collector is one small function that asks the cluster one question. You will ask an AI for one more: deployments whose pods do not require a non-root user. You read the deployments (what the team declared) because OpenShift adds a non-root setting to running pods on its own. A container running as root gives an attacker more room if it is compromised. Look at the data, say what the check must count, read the two versions the AI wrote, pick one, and test it three ways (against your request, against the cluster, and with a broken question that must fail cleanly).',
             "blocks": [
                 {
                     "code": (
@@ -544,8 +549,8 @@ MODULE = {
                         "oc get deployments -n grc2-workloads -o json | jq '.items[] | {name: .metadata.name, pod: .spec.template.spec.securityContext, containers: [.spec.template.spec.containers[] | {name, securityContext}]}'\n"
                         "oc explain pod.spec.securityContext.runAsNonRoot"
                     ),
-                    "label": 'Look at the data before you write',
-                    "intro": 'You will now print the security settings the two sample deployments in grc2-workloads declare for their pods. You read the deployments and not the running pods because OpenShift adds its own non-root setting to a running pod, which hides what the team declared. The output shows where the non-root setting lives before you write code that reads it, and nothing changes in the cluster.',
+                    "label": 'Look at the data before you ask',
+                    "intro": 'You will now print the security settings the two sample deployments in grc2-workloads declare for their pods. You read the deployments and not the running pods because OpenShift adds its own non-root setting to a running pod, which hides what the team declared. The output shows where the non-root setting lives before you say what the check must count, and nothing changes in the cluster.',
                     "expect": 'Example only. One deployment has "runAsNonRoot": true under pod. The other has no runAsNonRoot anywhere.\n{\n  "name": "legacy-batch",\n  "pod": { "seccompProfile": { "type": "RuntimeDefault" } },\n  ...\n}\n{\n  "name": "payments-api",\n  "pod": { "runAsNonRoot": true, ... },\n  ...\n}\n(then the description of the runAsNonRoot field)',
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder from Step 1.", "Every file in this step sits beside collect_facts.py."),
@@ -556,26 +561,61 @@ MODULE = {
                 },
                 {
                     "code": (
-                        "cd /workspace/grc-2\n"
-                        "cat > my_check.py <<'EOF'\n"
-                        "def root_pods():\n"
-                        "    items = oc_json(\"get\", \"deployments\", \"-n\", \"grc2-workloads\")[\"items\"]\n"
-                        "    risky = []  # replace this line with your own: keep the deployments whose pod template does not enforce non-root\n"
-                        "    return {\"total\": len(items), \"without_non_root\": len(risky), \"names\": sorted(d[\"metadata\"][\"name\"] for d in risky)}\n"
+                        "cat > /workspace/grc-2/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
                         "EOF\n"
-                        "cat my_check.py\n"
-                        "test -s my_check.py && echo \"ok: my_check.py has content\" || echo \"EMPTY: write my_check.py again\""
+                        "test -s /workspace/grc-2/intent.txt && ! grep -q '<type' /workspace/grc-2/intent.txt && echo ok || echo NOT-YET"
                     ),
-                    "label": 'Write the check',
-                    "intro": 'You will now save a short function in my_check.py. One line is yours to write: replace the marked line in the command below before you press Enter. A deployment enforces non-root when runAsNonRoot is true in its pod template, or on every container in the template (under spec.template.spec). Hint: kyverno_policies in Step 1 shows how to keep items that meet a condition.',
-                    "expect": 'Example only. The file prints back with your line where the marked one was, then ok.\ndef root_pods():\n    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]\n    risky = <your line>\n    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}\nok: my_check.py has content',
+                    "label": 'Your turn: say what the check must count',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the object the check looks at, the test that makes one of them count, and what the check must not assume. The objects are the deployments in grc2-workloads. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
+                    "lines": [
+                        ("cat > /workspace/grc-2/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, in the module folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the object, the test and the limit is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/grc-2/ai-versions/version-a.py\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/grc-2/ai-versions/version-b.py"
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read two versions of the check that an AI wrote from a request like yours. Each is the function root_pods, which gives back the deployments that do not require non-root. Compare each one with your request, line by line. Look for these as you read: how a deployment is counted as requiring non-root (on the pod, or on its containers) and whether one container is enough or every container must set it. Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two short functions print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python and both give the right answer on the two sample deployments. The difference shows only on a pod with more than one container, so a code editor will not flag it."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cd /workspace/grc-2\n"
+                        "VERSION=a\n"
+                        "cp /workspace/grc-2/ai-versions/version-$VERSION.py my_check.py\n"
+                        "cat my_check.py"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to my_check.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command copies that version to my_check.py and prints it. If you want to change your pick, run this block again with the other letter: it replaces my_check.py.',
+                    "expect": 'Example only. The picked function prints.\ndef root_pods():\n    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]\n    ...',
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder from Step 1.", "The new file must sit beside collect_facts.py."),
-                        ("cat > my_check.py <<'EOF'", "Writes everything up to the line EOF into a file named my_check.py.", "There is no editor in lab shell, so you write a file this way, as in ENG-0."),
-                        ("oc_json(\"get\", \"deployments\", \"-n\", \"grc2-workloads\")", "Uses the collector's own helper to run oc get deployments in the sample namespace and read the JSON answer.", "Your check asks its question the same way the other four do."),
-                        ("risky = [] ...", "The line you write. It must keep the deployments whose pod template does not enforce non-root.", "This is the one decision in the function: what counts as not enforcing non-root."),
-                        ("return {...}", "Gives back the deployment count, the risky count and the risky deployment names.", "A check returns facts as a small dictionary, so the evidence file can show them."),
-                        ("test -s my_check.py ...", "Says ok if the file has content and EMPTY if it has none.", "Pasting the heredoc twice leaves the file empty, and the next step then fails with a confusing error."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.py my_check.py", "Copies the chosen version to my_check.py. A second copy replaces the first.", "The later blocks read my_check.py, so the chosen version is the one that runs."),
+                        ("cat my_check.py", "Prints the file.", "You read back what you chose."),
+                    ],
+                },
+                {
+                    "code": "python3 /workspace/grc-2/ai-versions/check_pick.py my_check.py",
+                    "label": 'Check your pick against your request',
+                    "intro": 'You will now test your pick on four sample deployments saved in a file, with no cluster. One has two containers and only one of them requires non-root. The last line prints true when the check lists exactly the deployments that do not require non-root on every container, and false when it lists fewer. The wider version passes everything else in this step, including the comparison with the cluster, because the two real sample deployments have one container each: only your request tells you it is wider than asked. If it prints false, you took the wider version: run the pick block again with the other letter, then run this block again.',
+                    "expect": 'Example only.\ntrue',
+                    "lines": [
+                        ("python3 .../check_pick.py my_check.py", "Runs your picked function against four sample deployments saved in a file, in place of the cluster, and compares its answer with the known one.", "The sample holds the case the cluster does not: a pod with two containers where only one requires non-root."),
+                        ("true", "The function listed exactly legacy-batch and mixed-sidecar, and counted four deployments.", "A deployment that does not require non-root on every container is a finding, even when one container does."),
+                        ("false", "The function missed a deployment that should have been listed.", "It means the version you took allows more than you asked: pick the other one."),
                     ],
                 },
                 {
@@ -592,7 +632,7 @@ MODULE = {
                         "oc get deployments -n grc2-workloads -o json | jq -r '.items[] | [.metadata.name, (.spec.template.spec.securityContext.runAsNonRoot // \"unset\")] | @tsv'"
                     ),
                     "label": 'Add your check to a copy of the collector and compare with the cluster',
-                    "intro": "You will now build a copy of the collector that also runs your check. You then compare its answer with the deployments' own settings. collect_facts.py is not changed. A NameError means my_check.py is probably empty: write it again.",
+                    "intro": "You will now build a copy of the collector that also runs your check. You then compare its answer with the deployments' own settings. collect_facts.py is not changed. A NameError means my_check.py is probably missing: run the pick block again.",
                     "expect": 'Example only.\n{"total":2,"without_non_root":1,"names":["legacy-batch"]}\nlegacy-batch\tunset\npayments-api\ttrue\n(the deployment shown as unset in the last two lines must be the one listed in names)',
                     "lines": [
                         ("python3 - <<'EOF' ... EOF", "A short script that copies collect_facts.py to my_collect.py, with your function added and one new line in the list of checks.", "Your check runs inside the same loop as the others, so a failure of yours is recorded the same way."),
@@ -616,20 +656,8 @@ MODULE = {
                         ("root_pods: ... .status", "Your check's status. It must say error, not collected.", "An error recorded honestly is better evidence than a crash or a made-up number."),
                     ],
                 },
-                {
-                    "code": (
-                        "oc get configmap evidence-reference -n build -o jsonpath='{.data.my_check\\.py}'"
-                    ),
-                    "label": 'Compare your line with the reference answer (after you tried)',
-                    "intro": 'Do this only after your check gave the right result. You will now print the reference version of the function and compare it with yours.',
-                    "expect": 'Example only. Yours may be written differently and still be right.\ndef root_pods():\n    items = oc_json("get", "deployments", "-n", "grc2-workloads")["items"]\n    risky = [d for d in items if not (d["spec"]["template"]["spec"].get("securityContext", {}).get("runAsNonRoot") is True or all(c.get("securityContext", {}).get("runAsNonRoot") is True for c in d["spec"]["template"]["spec"]["containers"]))]\n    return {"total": len(items), "without_non_root": len(risky), "names": sorted(d["metadata"]["name"] for d in risky)}',
-                    "lines": [
-                        ("oc get configmap evidence-reference", "Reads the config map that holds the reference answer.", "It is stored on the cluster so it stays out of your way until you ask."),
-                        ("jsonpath='{.data.my_check\\.py}'", "Picks out the file my_check.py. The backslash is needed because the file name has a dot.", "Prints only the function, as in Step 1."),
-                    ],
-                },
             ],
-            "checkpoint": "Your check lists the same deployment that the last command shows as unset, the broken copy shows complete false with root_pods error and no crash; compare your line with the reference only after it works.",
+            "checkpoint": "The pick check prints true, your check lists the same deployment that the last command shows as unset, the broken copy shows complete false with root_pods error and no crash; the true or false line from your pick check says whether your pick matched your request.",
         },
     ],
     "verify": [

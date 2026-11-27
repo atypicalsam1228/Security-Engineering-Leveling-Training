@@ -26,10 +26,6 @@ DET_PRIV = r'''# op gt
 # threshold 0
 sum(count_over_time({log_type="audit", audit_resource=~"rolebindings|clusterrolebindings"} | json | verb=~"create|update|patch" | user_username!~"system:.*" | requestObject_roleRef_name=~"admin|cluster-admin" [5m]))'''
 
-DET_SECRET_START = r'''# op gt
-# threshold 0
-sum(count_over_time({log_type="audit", audit_resource="secrets"} | json [5m]))'''
-
 DET_EXEC = r'''# op gt
 # threshold 0
 sum(count_over_time({log_type="audit", audit_resource="pods"} | json | objectRef_subresource="exec" | verb="create" | user_username!~"system:.*" [5m]))'''
@@ -91,7 +87,26 @@ oc get pods -n demo -l 'app in (suspect-app,suspect-app-isolated)' -L app -L qua
 
 HD_LABEL = WORK + "cat > label.alloy <<'EOF'\n" + LABEL_ALLOY + "\nEOF\nwc -l label.alloy"
 HD_PRIV = WORK + "mkdir -p detections\ncat > detections/priv-escalation.logql <<'EOF'\n" + DET_PRIV + "\nEOF\nwc -l detections/priv-escalation.logql"
-HD_SECRET_START = CD + "cat > detections/secret-read.logql <<'EOF'\n" + DET_SECRET_START + "\nEOF\nwc -l detections/secret-read.logql"
+INTENT_SECRET = (
+    "cat > /workspace/sdr-4/intent.txt <<'EOF'\n<type your request here>\nEOF\n"
+    "test -s /workspace/sdr-4/intent.txt && ! grep -q '<type' /workspace/sdr-4/intent.txt && echo ok || echo NOT-YET"
+)
+READ_VERSIONS = (
+    "cat /workspace/sdr-4/ai-versions/version-a.logql\n"
+    "echo \"----------\"\n"
+    "cat /workspace/sdr-4/ai-versions/version-b.logql"
+)
+PICK_SECRET = (
+    CD
+    + "VERSION=a\n"
+    + "cp /workspace/sdr-4/ai-versions/version-$VERSION.logql detections/secret-read.logql\n"
+    + "cat detections/secret-read.logql"
+)
+CHECK_SECRET = (
+    CD
+    + "F=detections/secret-read.logql\n"
+    + "grep -q '^# op gt$' $F && grep -Eq '^# threshold [1-5]$' $F && grep -q 'verb=~\"get|list\"' $F && grep -q 'user_username!~\"system:[.][*]\"' $F && echo true || echo false"
+)
 HD_EXEC = CD + "cat > detections/pod-exec.logql <<'EOF'\n" + DET_EXEC + "\nEOF\nwc -l detections/pod-exec.logql"
 HD_POLICY = CD + "cat > quarantine-policy.yaml <<'EOF'\n" + QUARANTINE_POLICY + "\nEOF\nwc -l quarantine-policy.yaml"
 
@@ -129,39 +144,44 @@ MODULE = {
             "title": "From pushed events to labels, detections and a timeline",
             "caption": "Test events (recorded scenarios) enter an Alloy pipeline (the collector that receives events and processes them in stages). The pipeline adds a label (a tag on log lines) and sends the events to Loki (the log store), where your detections (saved searches with a limit) are evaluated. The incident records already sit in Loki, and you build the timeline from searches. The timeline names a pod in the project demo, and a network policy (a rule about which traffic a pod may send and receive) isolates it. Each step below adds one part, drawn with thick lines. The diagram shows the lab (test) setup: a script pushes in the recorded scenarios, and the incident records are seeded. In production, real cluster audit events flow in continuously through the collector, detections run on every event, and a person decides when a pod is released.",
             "per_step": True,
-            "rankdir": "TB",
+            "rankdir": "LR",
+            "columns": [["det", "harness"], ["act", "line", "quarantine"], ["loki", "alloy"], ["pod"]],
+            "font_scale": 2.0,
+            "ranksep": 0.35,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
             "step_notes": {
                 1: "You write the labeling stage and send it to the Alloy pipeline in the project siem as a ConfigMap, then restart the pipeline.",
-                2: "You paste two detections and write the third as LogQL files in the detections folder in lab shell.",
+                2: "You paste two detections, say in plain words what the third must do and pick the AI-written version that does exactly that, as LogQL files in the detections folder in lab shell.",
                 3: "The test harness in lab shell pushes recorded scenarios through the Alloy pipeline into Loki, and checks whether each of your detection files fires or stays quiet.",
                 4: "You search Loki for the account behind the failed sign-ins, save its records to the actor file, follow the pod into the third source, and merge all three sources into one ordered timeline file in lab shell.",
                 5: "You apply a network policy file from lab shell and swap the labels of the suspect pod in the project demo, so the policy isolates it and the Deployment starts a replacement.",
             },
             "zones": [
                 {"id": "shell", "label": "Lab shell (on your computer)", "kind": "boundary"},
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
-                {"id": "siem", "icon": "brands/openshift", "label": "Project siem", "parent": "cluster", "kind": "group"},
-                {"id": "demo", "icon": "brands/openshift", "label": "Project demo", "parent": "cluster", "kind": "group", "s": 5},
+                {"id": "cluster", "labelloc": "b", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "siem", "labelloc": "b", "icon": "brands/openshift", "label": "Project siem", "parent": "cluster", "kind": "group"},
+                {"id": "demo", "labelloc": "b", "icon": "brands/openshift", "label": "Project demo", "parent": "cluster", "kind": "group", "s": 5},
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/openshift": "OpenShift project", "brands/python": "Python script", "brands/json": "JSON file", "k8s/netpol": "Kubernetes network policy", "brands/loki": "Loki", "k8s/pod": "Kubernetes pod"},
             "nodes": [
-                {"id": "harness", "icon": "brands/python", "title": "Test harness", "sub": "Python script detect_test.py, from config map sdr4-harness", "zone": "shell", "kind": "ok", "s": 3},
-                {"id": "det", "title": "Detection files", "sub": "Three LogQL files, one written by you", "zone": "shell", "s": 2},
-                {"id": "act", "icon": "brands/json", "title": "Actor file", "sub": "JSON file actor.json naming one account", "zone": "shell", "kind": "ok", "s": 4},
-                {"id": "line", "title": "Timeline file", "sub": "File timeline.tsv: ordered events of one actor", "zone": "shell", "kind": "ok", "s": 4},
-                {"id": "qfile", "icon": "k8s/netpol", "title": "Quarantine policy file", "sub": "YAML file with a Kubernetes network policy that denies all traffic to labeled pods", "zone": "shell", "s": 5},
-                {"id": "alloy", "title": "Alloy pipeline (alloy-detect)", "sub": "Deployment that adds a label to audit events", "zone": "siem", "kind": "warn", "s": 1},
+                {"id": "harness", "icon": "brands/python", "title": "Test harness", "sub": "Python script\ndetect_test.py, from\nconfig map\nsdr4-harness", "zone": "shell", "kind": "ok", "s": 3},
+                {"id": "det", "title": "Detection files", "sub": "Three LogQL files,\none chosen by you", "zone": "shell", "s": 2},
+                {"id": "act", "icon": "brands/json", "title": "Actor file", "sub": "JSON file actor.json\nnaming one account", "zone": "shell", "kind": "ok", "s": 4},
+                {"id": "line", "title": "Timeline file", "sub": "File timeline.tsv:\nordered events of\none actor", "zone": "shell", "kind": "ok", "s": 4},
+                {"id": "quarantine", "icon": "k8s/netpol", "title": "Quarantine policy file", "sub": "YAML file with a\nKubernetes network\npolicy that denies\nall traffic to\nlabeled pods", "zone": "shell", "s": 5},
+                {"id": "alloy", "title": "Alloy pipeline (alloy-detect)", "sub": "Deployment that adds\na label to audit\nevents", "zone": "siem", "kind": "warn", "s": 1},
                 {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Stores events", "zone": "siem"},
-                {"id": "pod", "icon": "k8s/pod", "title": "Suspect pod (suspect-app)", "sub": "Kubernetes pod, isolated and kept as evidence", "zone": "demo", "kind": "warn", "s": 5},
+                {"id": "pod", "icon": "k8s/pod", "title": "Suspect pod (suspect-app)", "sub": "Kubernetes pod,\nisolated and kept as\nevidence", "zone": "demo", "kind": "warn", "s": 5},
             ],
             "edges": [
-                {"a": "harness", "b": "alloy", "label": "Pushes scenarios through a tunnel to", "kind": "ok", "s": 3},
+                {"a": "harness", "b": "alloy", "label": "Pushes scenarios through a tunnel to", "kind": "ok", "s": 3, "minlen": 2},
                 {"a": "alloy", "b": "loki", "label": "Sends labeled events to", "kind": "warn", "flat": True, "s": 1},
-                {"a": "det", "b": "loki", "label": "Evaluated by", "s": 3},
+                {"a": "det", "b": "loki", "label": "Evaluated by", "s": 3, "beside": True},
                 {"a": "loki", "b": "act", "label": "Records saved to", "kind": "ok", "flat": True, "s": 4},
                 {"a": "loki", "b": "line", "label": "Records pulled into", "kind": "ok", "flat": True, "s": 4},
-                {"a": "line", "b": "pod", "label": "Names the pod", "kind": "ok", "s": 5},
-                {"a": "qfile", "b": "pod", "label": "Applied to", "kind": "warn", "s": 5},
+                {"a": "line", "b": "pod", "label": "Names the pod", "kind": "ok", "s": 5, "beside": True},
+                {"a": "quarantine", "b": "pod", "label": "Applied to", "kind": "warn", "s": 5, "beside": True},
                 {"a": "harness", "b": "det", "label": "Reads", "flat": True, "s": 3},
             ],
             "why_built": (
@@ -213,14 +233,14 @@ MODULE = {
     ],
     "requirement": (
         "A regulated system must detect threats with automated tools that act on events soon after they happen, and must correlate records from different sources to see the whole attack. "
-        "In this module you build the detections yourself. You add a labeling stage to an event pipeline, paste two LogQL detections (privilege escalation, command run inside a pod) and write the third, the secret read detection, from a short list of what it must do, "
+        "In this module you build the detections yourself. You add a labeling stage to an event pipeline, paste two LogQL detections (privilege escalation, command run inside a pod) and, for the third, the secret read detection, state what it must do and check an AI's two versions against that, "
         "and prove each against recorded events that should and should not trigger it. Then you lead a timeline investigation: starting from failed sign-ins, you follow one account through "
         "three record sources and build one ordered timeline that an automatic check verifies. "
         "Finally you contain what the timeline found: you isolate the suspect pod with a network policy and a label swap, keep it as evidence, and prove that it is cut off while its service keeps running."
     ),
     "requirement_bullets": [
         "Purpose: detect three attack behaviors automatically and prove each detection works, then follow one account through three record sources and isolate the pod it reached.",
-        "You write a labeling stage for the event pipeline, paste two detections and write the third yourself, and prove each with positive and negative test cases.",
+        "You store a labeling stage for the event pipeline, paste two detections, say what the third must do and pick the AI version that matches, and prove each with positive and negative test cases.",
         "You build one ordered timeline from sign-in, audit and runtime-alert records, and contain the suspect pod with a network policy and a label swap.",
     ],
     "mapping": [
@@ -239,7 +259,7 @@ MODULE = {
             "plain": "Use automated tools to analyze events soon after they happen.",
             "source": "NIST",
             "tool": "The Alloy pipeline alloy-detect with its labeling stage, and Loki rule evaluation. Explained in section 2.2.",
-            "covered": "Section 3, Step 1: you write the labeling stage that prepares each audit event. Section 3, Steps 2 and 3: you write and test the queries that analyze the events without a person starting them.",
+            "covered": "Section 3, Step 1: you store the labeling stage that prepares each audit event. Section 3, Steps 2 and 3: you pick and test the queries that analyze the events without a person starting them.",
             "cite": [
                 {"file": NIST, "quote": "near real-time analysis of events"},
             ],
@@ -518,10 +538,10 @@ MODULE = {
             "learn": "Writing a detection as a file with a threshold, then testing it against a firing case and a lookalike, proves it works before anyone trusts it.",
             "takeaway": "A detection without a negative case has not been proven not to fire on ordinary work.",
             "controls": [
-                {"id": 'SI-4 System Monitoring', "how": "The control asks for monitoring that detects attacks and indicators of attacks. You paste two detections and write the secret-read detection yourself, each with a comparison, a threshold and the cluster's own accounts left out."},
+                {"id": 'SI-4 System Monitoring', "how": "The control asks for monitoring that detects attacks and indicators of attacks. You paste two detections, and for the secret-read detection you say what it must do and pick the AI version that does exactly that, each with a comparison, a threshold and the cluster's own accounts left out."},
                 {"id": 'SI-4(2) Automated Tools and Mechanisms for Real-Time Analysis', "how": 'The enhancement asks for automated analysis of events. Each detection is a saved query that Loki evaluates over a 5 minute window without a person running it.'},
             ],
-            "why": "Each detection file holds two comment lines (the comparison and the threshold) and one LogQL query that returns a count. Each query selects audit events by label, parses the line as JSON, keeps the verbs that change or read something, and excludes system service accounts, whose names begin with system:. The harness reads only files written in this layout: two comment lines, then one query. You paste the first two detections and read how they are built. You write the third detection yourself: the last block gives you a starter file that is too broad, and you write the finished version from a short list of what it must do.",
+            "why": "Each detection file holds two comment lines (the comparison and the threshold) and one LogQL query that returns a count. Each query selects audit events by label, parses the line as JSON, keeps the verbs that change or read something, and excludes system service accounts, whose names begin with system:. The harness reads only files written in this layout: two comment lines, then one query. You paste the first two detections and read how they are built. For the third detection you state in plain words what it must do, read two AI-written versions, pick the one that does exactly that and check your pick against your request.",
             "blocks": [
                 {
                     "lang": "bash",
@@ -558,21 +578,56 @@ MODULE = {
                 },
                 {
                     "lang": "bash",
-                    "code": HD_SECRET_START,
-                    "label": 'Your turn: start the secret-read detection',
-                    "intro": 'You will now write a starter secret-read.logql that is too broad on purpose: it counts every read of a secret by anyone, and fires on one. Run the block once so the file exists. Write the finished detection yourself from the note below this block by running the same command again with your own lines. The answer file answer-secret-read.logql arrives in Step 3; do not open it until you have tried.',
-                    "expect": 'Example only.\n3 detections/secret-read.logql',
+                    "code": INTENT_SECRET,
+                    "label": 'Your turn: say what the secret-read detection must do',
+                    "intro": 'You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: what must make the detection fire (which kind of object and which kind of requests, by whom, how many in 5 minutes), what it must stay quiet for, and the cluster accounts it must leave out. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
                     "lines": [
-                        ("cat > detections/secret-read.logql <<'EOF' ... EOF", "Writes the starter into the file. Running the command again with different lines replaces the file.", "This is how you edit without an editor: write the whole file again."),
-                        ("# threshold 0", "Fire when the count is above 0. This is the first gap to fix: choose the number from the note below.", "The threshold decides how many reads are too many. At 0 a single ordinary read fires."),
-                        ("audit_resource=\"secrets\"", "Selects audit events about secrets, the stored passwords and keys.", "Secrets hold passwords and keys, so reads of them are what this detection is about. This part is already right."),
-                        ("| json", "Parses each line as JSON. Nothing is filtered after it yet.", "The filters are the second gap. Without them the detection counts every kind of request by every account, including the cluster's own."),
+                        ("cat > /workspace/sdr-4/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your module folder, outside the detections folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the object, the requests, the count and the accounts to leave out is one an AI cannot widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": READ_VERSIONS,
+                    "label": 'Read the two detections the AI wrote',
+                    "intro": 'You will now read two versions of the secret-read detection that an AI wrote from a request like yours. Each is a complete detection file: the comparison, the threshold and the query. Compare each one with your request, line by line. Look for these as you read: the kinds of requests it counts (verb), the number it needs to fire (threshold), and how it leaves out the cluster\'s own accounts, whose names begin with system: (does the pattern match names that begin with system:, or names that merely contain system anywhere?). Only one version does exactly what your request says.',
+                    "expect": 'Example only. Two short detection files print, one after the other, with a line of dashes between them.',
+                    "lines": [
+                        ("cat .../version-a.logql", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.logql", "Prints the second version.", "Both versions are valid LogQL in the layout the harness reads, and both pass the scenarios in Step 3. The difference is in what they would hide on a real system, so a test of the recorded scenarios will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": PICK_SECRET,
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked into the detections folder as secret-read.logql. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces the file with that version and shows it. If the check after this block prints false, change the letter to the other version and run this block again.',
+                    "expect": 'Example only. The three-line detection file you picked prints.',
+                    "lines": [
+                        ("cd /workspace/sdr-4", "Moves into the working folder.", "The detections folder is inside it, and the harness reads that folder."),
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.logql detections/secret-read.logql", "Copies the chosen version to the file the harness looks for, replacing what was there.", "The harness reads exactly this file name, so this is how your pick reaches the tests."),
+                        ("cat detections/secret-read.logql", "Prints the file.", "You read back what you picked."),
+                    ],
+                },
+                {
+                    "code": CHECK_SECRET,
+                    "label": 'Check your pick against the request',
+                    "intro": 'You will now check the file you picked against the request. The last line prints true when the detection fires when the count is above a threshold between 1 and 5, counts exactly the verbs get and list, and leaves out only names that begin with system:, and false when any of that is different. The wider version passes the scenarios in Step 3 too: only this check, made against your request, tells you it hides more than asked. If the last line prints false, you took the wider version: go back to the pick block, set the other letter and run it again, then run this block again.',
+                    "expect": 'Example only. When your pick is right:\ntrue\n(when it is not, false)',
+                    "lines": [
+                        ("F=detections/secret-read.logql", "Names the file to check.", "The four tests below read the same file."),
+                        ("grep -q '^# op gt$' $F", "Tests that the comparison line says greater than.", "The harness reads this line, and the request is to fire when the count is above the threshold."),
+                        ("grep -Eq '^# threshold [1-5]$' $F", "Tests that the threshold is a whole number from 1 to 5.", "More than one read in 5 minutes must fire and a single read must not, so the threshold is at least 1 and the scenarios accept up to 5."),
+                        ("grep -q 'verb=~\"get|list\"' $F", "Tests that the query counts the verbs get and list.", "The request is about people getting or listing secrets, not about every kind of request."),
+                        ("grep -q 'user_username!~\"system:[.][*]\"' $F", "Tests that the query leaves out names that begin with system: and nothing wider. [.][*] stands for a dot and a star as plain text.", "A pattern that matches system anywhere in a name would also hide a person whose name contains it, so the exact pattern is part of the request."),
+                        ("&& echo true || echo false", "Prints true when all four tests pass and false when any of them fails.", "One word at the end is the answer to the question: did I pick what I asked for?"),
                     ],
                 },
             ],
-            "note": "Your secret-read detection must fire when a person gets or lists secrets more than once in 5 minutes, and stay quiet for a single read and for 20 reads by a service account whose name starts with system:. Use the two files above as your pattern, one filter per line starting with |, keeping the 5m window. The scenarios accept any threshold from 1 to 5.",
-            "action": "Write your version of secret-read.logql: run the heredoc command again with your own lines. Read each of the three files once and note why the query leaves out a normal event. If you are unsure, Step 3 tells you which scenario fails, and then you may open the answer file.",
-            "checkpoint": "The detections folder holds pod-exec.logql, priv-escalation.logql and secret-read.logql, and the secret-read file is your own version, not the starter.",
+            "action": "Run the two paste blocks, write your request, read the two versions, pick one and run the check until it prints true. Read each of the three detection files once and note why the query leaves out a normal event.",
+            "checkpoint": "The detections folder holds pod-exec.logql, priv-escalation.logql and secret-read.logql, and the secret-read file is the version that matched your request: the last line of the check prints true.",
         },
         {
             "title": "Test the detections against recorded scenarios",
@@ -592,7 +647,7 @@ MODULE = {
                     "lines": [
                         ("cd /workspace/sdr-4", "Moves into the working folder, where detections is.", "The harness reads the detections folder from where you stand."),
                         ("oc rollout status ... --timeout=240s", "Waits up to 240 seconds for the restarted pipeline from the labeling step to be ready. It has had the whole detection step to finish, so this usually returns at once.", "The restart from step 1 must be finished before the test. Otherwise events pass through the old stage and every detection fails."),
-                        ("oc extract configmap/sdr4-harness ... --confirm > /dev/null", "Copies the harness, the scenarios, the timeline check, the start time anchor.txt and the reference answer answer-secret-read.logql into the current folder. > /dev/null hides the list of file names it would print.", "The lab supplies the harness and its recorded scenarios and stores them in the cluster, so you copy them in to run the tests. The answer file is only for after you tried."),
+                        ("oc extract configmap/sdr4-harness ... --confirm > /dev/null", "Copies the harness, the scenarios, the timeline check, and the start time anchor.txt into the current folder. > /dev/null hides the list of file names it would print.", "The lab supplies the harness and its recorded scenarios and stores them in the cluster, so you copy them in to run the tests."),
                         ("kill ... pf.txt", "Closes a tunnel left from an earlier run.", "Two tunnels cannot share port 3500, so a rerun would fail without this."),
                         ("oc port-forward -n siem svc/alloy-detect 3500:3500", "Forwards port 3500 on your machine to the pipeline intake.", "The intake is inside the cluster. The tunnel is how the harness in lab shell can push events to it."),
                         ("> portforward.log 2>&1 &", "Runs the tunnel in the background and keeps its messages in a file.", "The tunnel must stay open while the tests run, so it goes to the background and its messages go to a file and not to your screen."),
@@ -602,7 +657,7 @@ MODULE = {
                     ],
                 }
             ],
-            "action": "Run the block. If it fails at once with an error and no scenario lines, a detection file is probably empty (for example, a paste that did not finish): check with wc -l detections/*.logql and write it again. For any FAIL line, read the scenario name, work out which condition of your query is wrong, fix the file and run only the last command again. A FAIL on secret-single-read means your threshold is too low. A FAIL on secret-controller-reads means the filter for system: accounts is missing. If you are still stuck after one more try, open answer-secret-read.logql and compare it with yours. Any layout is fine as long as the scenarios pass.",
+            "action": "Run the block. If it fails at once with an error and no scenario lines, a detection file is probably empty (for example, a paste that did not finish): check with wc -l detections/*.logql and write it again. For any FAIL line, read the scenario name, work out which condition of the detection is wrong, fix the file and run only the last command again. A FAIL on secret-single-read means the threshold is too low. A FAIL on secret-controller-reads means the filter for system: accounts is missing. Both AI versions of secret-read should pass here, so a FAIL on a secret-read scenario means the file was changed after the pick: copy the version again with the pick block of Step 2. Any layout is fine as long as the scenarios pass.",
             "checkpoint": "Eleven PASS lines in three groups and the last line says TESTS PASSED.",
         },
         {
@@ -780,6 +835,7 @@ MODULE = {
     ],
     "glossary": [
         ("Detection", "A saved query plus a condition that says an event of interest happened."),
+        ("AI versions", "Two finished versions of the secret-read detection that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
         ("Pipeline stage", "One processing step in an event pipeline."),
         ("Label", "A key=value tag on a group of log lines in Loki."),
         ("Alloy", "The collector that receives events, processes them and sends them to Loki."),

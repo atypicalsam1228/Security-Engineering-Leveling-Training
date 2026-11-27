@@ -136,50 +136,6 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 '''
 
-TIERS_PY = r'''"""Decision rules: a priority tier and an action for one finding on one workload."""
-
-SERIOUS = ("CRITICAL", "HIGH")
-
-
-def tier(finding, workload):
-    if finding["exploited"]:
-        return "P1" if workload["running"] else "P3"
-    serious = finding["severity"] in SERIOUS
-    if not workload["running"]:
-        return "P4"
-    if serious and workload["exposed"]:
-        return "P1"
-    if serious and workload["critical"]:
-        return "P2"
-    return "P3"
-
-
-def action(finding, workload):
-    if not workload["running"] and not finding["exploited"]:
-        return "suppress"
-    return "fix" if finding["fix"] else "exception"
-'''
-
-TIERS_START_PY = r'''"""Decision rules: a priority tier and an action for one finding on one workload."""
-
-SERIOUS = ("CRITICAL", "HIGH")
-
-
-def tier(finding, workload):
-    serious = finding["severity"] in SERIOUS
-    if not workload["running"]:
-        return "P4"
-    if serious and workload["exposed"]:
-        return "P1"
-    return "P3"
-
-
-def action(finding, workload):
-    if not workload["running"] and not finding["exploited"]:
-        return "suppress"
-    return "fix" if finding["fix"] else "exception"
-'''
-
 PRIORITIZE_PY = r'''"""Join reports, facts and evidence: python3 prioritize.py facts.json evidence.json plan.json IMAGE=report.json ..."""
 import json
 import sys
@@ -266,6 +222,12 @@ MODULE = {
             "caption": "Lab (test) setup: you read facts about three workloads from the cluster and join them with Trivy scans of their images and with public evidence of exploitation, which gives every finding a priority and an action. The numbers on the arrows show the order, 1 to 8. Each step below adds one part, drawn with thick lines. In production the scans run in the delivery pipeline, the exception goes to the organization's system of record, and the fix goes through the team's own git host and build.",
             "per_step": True,
             "rankdir": "TB",
+            "columns": [["catalog", "scores"], ["evidence", "facts", "plan", "trivy", "ignore"], ["web", "report", "old", "exc", "pr"]],
+            "fixed_layout": True,
+            "font_scale": 2.1,
+            "ranksep": 0.5,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
             "step_notes": {
                 1: "Scripts in lab shell read the facts about each workload from the cluster and write them to facts.json in your folder: is it running, is a route exposing it, is its project marked critical.",
                 2: "Trivy in lab shell scans the two images. A script reads the KEV catalog and asks the EPSS service about every CVE ID, and writes evidence.json in your folder.",
@@ -274,36 +236,36 @@ MODULE = {
                 5: "A fixable finding on the exposed workload is fixed on a branch that you push to the repository vm-app on Gitea, and you open a pull request there. Trivy in lab shell then scans the new base image named on the branch, and the finding is gone.",
             },
             "zones": [
-                {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
-                {"id": "cluster", "icon": "brands/openshift", "label": "Your cluster (OpenShift)", "kind": "boundary"},
-                {"id": "lab", "icon": "k8s/ns", "label": "Project vm-lab", "parent": "cluster", "kind": "group"},
-                {"id": "internal", "icon": "k8s/ns", "label": "Project vm-internal", "parent": "cluster", "kind": "group"},
-                {"id": "batch", "icon": "k8s/ns", "label": "Project vm-batch", "parent": "cluster", "kind": "group"},
-                {"id": "gitea", "icon": "brands/gitea", "label": "Gitea (the git server)", "parent": "cluster", "kind": "group"},
+                {"id": "shell", "labeljust": "r", "label": "Your lab shell", "kind": "boundary"},
+                {"id": "cluster", "labelloc": "b", "icon": "brands/openshift", "label": "Your cluster (OpenShift)", "kind": "boundary"},
+                {"id": "lab", "labelloc": "b", "icon": "k8s/ns", "label": "Project vm-lab", "parent": "cluster", "kind": "group"},
+                {"id": "internal", "labelloc": "b", "icon": "k8s/ns", "label": "Project vm-internal", "parent": "cluster", "kind": "group"},
+                {"id": "batch", "labelloc": "b", "icon": "k8s/ns", "label": "Project vm-batch", "parent": "cluster", "kind": "group"},
+                {"id": "gitea", "labelloc": "b", "icon": "brands/gitea", "label": "Gitea (the git server)", "parent": "cluster", "kind": "group"},
                 {"id": "public", "label": "Public sources", "kind": "boundary"},
             ],
             "key": {"brands/json": "JSON file", "brands/trivy": "Trivy scanner", "k8s/deploy": "Kubernetes deployment", "k8s/ns": "OpenShift project (Kubernetes namespace)", "brands/gitea": "Gitea git server or issue", "brands/git": "Git branch and pull request", "brands/openshift": "OpenShift cluster"},
             "nodes": [
-                {"id": "facts", "icon": "brands/json", "title": "Facts file", "sub": "JSON file facts.json", "zone": "shell"},
-                {"id": "trivy", "icon": "brands/trivy", "title": "Trivy scanner", "sub": "The trivy command, scans the images", "zone": "shell", "s": 2},
-                {"id": "evid", "icon": "brands/json", "title": "Evidence file", "sub": "JSON file evidence.json", "zone": "shell", "s": 2},
-                {"id": "plan", "icon": "brands/json", "title": "Plan file", "sub": "JSON file plan.json", "zone": "shell", "s": 3},
-                {"id": "ignore", "title": "Ignore file", "sub": "YAML file with a reason and an expiry", "zone": "shell", "kind": "warn", "s": 4},
-                {"id": "web", "icon": "k8s/deploy", "title": "Workload legacy-web", "sub": "Kubernetes deployment: running, route, critical", "zone": "lab", "kind": "bad"},
-                {"id": "report", "icon": "k8s/deploy", "title": "Workload report-svc", "sub": "Kubernetes deployment: running, internal", "zone": "internal"},
-                {"id": "old", "icon": "k8s/deploy", "title": "Workload batch-old", "sub": "Kubernetes deployment: scaled to zero", "zone": "batch"},
-                {"id": "exc", "icon": "brands/gitea", "title": "Exception record", "sub": "Gitea issue with a due date", "zone": "gitea", "kind": "warn", "s": 4},
-                {"id": "pr", "icon": "brands/git", "title": "Fix branch and pull request", "sub": "Git branch and pull request in vm-app, new base image", "zone": "gitea", "kind": "ok", "s": 5},
-                {"id": "catalog", "title": "KEV catalog", "sub": "Flaws known to be exploited", "zone": "public", "s": 2},
-                {"id": "scores", "title": "EPSS service", "sub": "Likelihood scores", "zone": "public", "s": 2},
+                {"id": "facts", "icon": "brands/json", "title": "Facts file", "sub": "JSON file\nfacts.json", "zone": "shell"},
+                {"id": "trivy", "icon": "brands/trivy", "title": "Trivy scanner", "sub": "The trivy\ncommand, scans\nthe images", "zone": "shell", "s": 2},
+                {"id": "evidence", "icon": "brands/json", "title": "Evidence file", "sub": "JSON file\nevidence.json", "zone": "shell", "s": 2},
+                {"id": "plan", "icon": "brands/json", "title": "Plan file", "sub": "JSON file\nplan.json", "zone": "shell", "s": 3},
+                {"id": "ignore", "title": "Ignore file", "sub": "YAML file with a\nreason and an\nexpiry", "zone": "shell", "kind": "warn", "s": 4},
+                {"id": "web", "icon": "k8s/deploy", "title": "Workload legacy-web", "sub": "Kubernetes\ndeployment:\nrunning, route,\ncritical", "zone": "lab", "kind": "bad"},
+                {"id": "report", "icon": "k8s/deploy", "title": "Workload report-svc", "sub": "Kubernetes\ndeployment:\nrunning,\ninternal", "zone": "internal"},
+                {"id": "old", "icon": "k8s/deploy", "title": "Workload batch-old", "sub": "Kubernetes\ndeployment:\nscaled to zero", "zone": "batch"},
+                {"id": "exc", "icon": "brands/gitea", "title": "Exception record", "sub": "Gitea issue with\na due date", "zone": "gitea", "kind": "warn", "s": 4},
+                {"id": "pr", "icon": "brands/git", "title": "Fix branch and pull request", "sub": "Git branch and\npull request in\nvm-app, new base\nimage", "zone": "gitea", "kind": "ok", "s": 5},
+                {"id": "catalog", "title": "KEV catalog", "sub": "Flaws known to\nbe exploited", "zone": "public", "s": 2},
+                {"id": "scores", "title": "EPSS service", "sub": "Likelihood\nscores", "zone": "public", "s": 2},
             ],
             "edges": [
                 {"a": "facts", "b": "web", "n": 1, "label": "Reads", "s": 1},
                 {"a": "facts", "b": "report", "label": "Reads", "s": 1},
                 {"a": "facts", "b": "old", "label": "Reads", "s": 1},
-                {"a": "catalog", "b": "evid", "n": 2, "label": "Catalog", "s": 2},
-                {"a": "scores", "b": "evid", "n": 3, "label": "Scores", "s": 2},
-                {"a": "evid", "b": "plan", "n": 4, "label": "Joined", "flat": True, "s": 3},
+                {"a": "catalog", "b": "evidence", "n": 2, "label": "Catalog", "s": 2},
+                {"a": "scores", "b": "evidence", "n": 3, "label": "Scores", "s": 2},
+                {"a": "evidence", "b": "plan", "n": 4, "label": "Joined", "flat": True, "s": 3},
                 {"a": "trivy", "b": "plan", "n": 5, "label": "Findings", "flat": True, "s": 3},
                 {"a": "facts", "b": "plan", "label": "Joined", "flat": True, "s": 3},
                 {"a": "plan", "b": "ignore", "n": 6, "label": "Suppress", "kind": "warn", "flat": True, "s": 4},
@@ -495,6 +457,7 @@ MODULE = {
         ("Exit code", "A number a command returns when it ends: zero means it ran properly, anything else means it failed."),
         ("oc", "The command-line tool for OpenShift. You type oc to ask the cluster questions."),
         ("jq", "A tool that picks one value out of JSON text."),
+        ("AI versions", "Two finished versions of tiers.py that the start state placed for you, as if an AI had written them from your request. Only one gives every finding exactly the tier you asked for."),
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF."),
         ("Clone", "Copy a repository from a server into a folder of your own."),
         ("Commit", "One saved snapshot in git, with a short message."),
@@ -777,35 +740,52 @@ MODULE = {
             "controls": [
                 {"id": "RA-5 Vulnerability Monitoring and Scanning", "how": "The decision rules put known exploitation first and join the findings with the facts and the evidence. plan.json gives each finding on each workload a tier and an action."},
             ],
-            "why": "Write the decision rules yourself, then paste the script that joins findings, facts and evidence; rank.py from the previous module reads the reports. A known-exploited finding is P1 on any running workload and is never suppressed, and inside a tier the highest EPSS score comes first.",
+            "why": "State the decision rules in your own words and pick the one of two AI-written versions that follows them, then paste the script that joins findings, facts and evidence; rank.py from the previous module reads the reports. A known-exploited finding is P1 on any running workload and is never suppressed, and inside a tier the highest EPSS score comes first.",
             "blocks": [
                 {
-                    "lang": "bash",
-                    "code": heredoc("tiers.py", TIERS_START_PY),
-                    "expect": heredoc_expect("tiers.py", n_lines(TIERS_START_PY)),
-                    "label": 'Your turn: write the tier rules',
-                    "intro": 'You will now write tiers.py with two rules missing on purpose: the known-exploited rule and the critical-project rule. action is already complete. Run the block once so the file exists, then add the two rules yourself from the note below this block by running the same command again with your own lines.',
-                    "look_for": ['tier is the table in section 2.2 written as code. This starter holds the not-running rule and the exposed rule.', 'Without exploit evidence, a workload that is not running is P4, a serious finding that is exposed is P1, a serious finding in a critical project is P2, and anything else is P3.', 'action turns a workload, a fix and the KEV flag into a decision: suppress, fix or exception. A known-exploited finding is never suppressed.'],
+                    "code": "cat > /workspace/vm-4/intent.txt <<'EOF'\n<type your request here>\nEOF\ntest -s /workspace/vm-4/intent.txt && ! grep -q '<type' /workspace/vm-4/intent.txt && echo ok || echo NOT-YET",
+                    "label": "Your turn: say how the tiers must be decided",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Say what a finding on the known-exploited list gets on a running workload and on a stopped one, when a finding in a critical project rises to P2, and what a finding that is not serious must never get. The table in section 2.2 is what the check at the end of this step tests, so say its rules in your own words. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("cd /workspace/vm-4", "Moves into the working folder of this module.", "The file must land next to the other files, whatever folder you were in before."),
-                        ("cat > tiers.py <<'EOF' ... EOF", "Writes every line between the two marker lines into the file tiers.py. The quotes around EOF keep each dollar sign and backslash exactly as typed.", "Lab shell has no editor, so a block like this is how a file is made. Running it twice writes the same file again."),
-                        ("wc -l tiers.py", "Counts the lines of the file you just made.", "A quick check that the whole file arrived. The count should match the expected output."),
-                        ("SERIOUS", "The severities that can reach P1 or P2 without exploit evidence.", "Names the lab's cut-off in one place, so the tier rule is easy to find and change."),
-                        ("if finding[\"exploited\"]", "A known-exploited finding is P1 on a running workload, and P3 when nothing runs.", "Evidence of exploitation outranks the guess that severity and exposure make, so it is tested first."),
-                        ("tier(finding, workload)", "Without evidence: not running is P4, serious and exposed is P1, serious in a critical project is P2, anything else is P3.", "This function is the table in section 2.2 written as code, so you can read the rule and test it."),
-                        ("action(finding, workload)", "Not running and not known-exploited means suppress. Otherwise a fix means fix, and no fix means exception.", "Turns a tier and a fix into a decision, which Steps 4 and 5 then carry out."),
+                        ("cat > /workspace/vm-4/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt, outside the code files of this module.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the exceptions to each rule is one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": "cat /workspace/vm-4/ai-versions/version-a.py\necho \"----------\"\ncat /workspace/vm-4/ai-versions/version-b.py",
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of tiers.py that an AI wrote from a request like yours. Each is a whole file: the function tier and the function action. Compare each one with your request, one rule at a time. Only one version gives each finding exactly the tier your request says.",
+                    "look_for": ['tier is a list of rules read from the top, and the first rule that fits decides, so the order of the rules matters.', 'serious is true only for Critical and High. Check which of the rules for P1 and P2 use it.', 'Look at the rule for a critical project in each version. One asks whether the finding is serious and one does not, so ask yourself which findings in a critical project each one raises to P2.', 'action is the same in both versions.'],
+                    "expect": "Example only. Two short pieces of code print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions are valid Python. The difference is in the tiers they give, so a code editor will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": "cd /workspace/vm-4\nVERSION=a\ncat /workspace/vm-4/ai-versions/version-$VERSION.py > tiers.py\ncat tiers.py",
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now put the version you picked in place as tiers.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command replaces tiers.py with that version and prints it. If you want to change your pick, set the other letter and run this block again.",
+                    "expect": "Example only. The whole of tiers.py prints, about twenty lines.",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cat .../version-$VERSION.py > tiers.py", "Replaces tiers.py with the chosen version. > starts the file new and >> adds to a file.", "The chosen version becomes the code that the rest of the module uses."),
+                        ("cat tiers.py", "Prints the file.", "You read back what you put in place."),
                     ],
                 },
                 {
                     "code": (
-                        "cd /workspace/vm-4 && python3 -c 'import tiers; f = {\"severity\": \"LOW\", \"exploited\": False, \"fix\": \"1\"}; w = {\"running\": True, \"exposed\": False, \"critical\": False}; cases = [({**f, \"exploited\": True}, w, \"P1\"), ({**f, \"exploited\": True}, {**w, \"running\": False}, \"P3\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"exposed\": True}, \"P1\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"critical\": True}, \"P2\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"running\": False}, \"P4\"), (f, {**w, \"exposed\": True}, \"P3\")]; got = [tiers.tier(a, b) for a, b, _ in cases]; print(got == [c for _, _, c in cases], got)'"
+                        "cd /workspace/vm-4 && python3 -c 'import tiers; f = {\"severity\": \"LOW\", \"exploited\": False, \"fix\": \"1\"}; w = {\"running\": True, \"exposed\": False, \"critical\": False}; cases = [({**f, \"exploited\": True}, w, \"P1\"), ({**f, \"exploited\": True}, {**w, \"running\": False}, \"P3\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"exposed\": True}, \"P1\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"critical\": True}, \"P2\"), ({**f, \"severity\": \"HIGH\"}, {**w, \"running\": False}, \"P4\"), (f, {**w, \"exposed\": True}, \"P3\"), (f, {**w, \"critical\": True}, \"P3\")]; got = [tiers.tier(a, b) for a, b, _ in cases]; print(got == [c for _, _, c in cases], got)'"
                     ),
-                    "label": 'Check your tier rules on six known cases',
-                    "intro": 'You will now run tier on six findings whose right tier is known. The command prints True when all six are right, then the six tiers it produced. Until you add the two rules it prints False.',
-                    "expect": "Example only.\nTrue ['P1', 'P3', 'P1', 'P2', 'P4', 'P3']",
+                    "label": "Check your pick on seven known cases",
+                    "intro": "You will now run tier on seven findings whose right tier is known. The command prints True when all seven are right, then the seven tiers it produced. It prints False when your pick gives a finding a different tier from the request. The other version is valid code and passes every other check in this module, so only this check tells them apart. If it prints False, set VERSION to the other letter in the previous block and run both blocks again.",
+                    "expect": "Example only.\nTrue ['P1', 'P3', 'P1', 'P2', 'P4', 'P3', 'P3']",
                     "lines": [
-                        ("cases = [...]", "Six findings on workloads, each with the tier the rules in section 2.2 give: a known-exploited one on a running and a stopped workload, a serious one that is exposed, one in a critical project, one on a stopped workload, and a low one that is exposed.", "A known right answer for each rule shows which rule your tier is missing."),
-                        ("print(got == [...], got)", "Prints True when every tier matches, then the tiers your function returned.", "A check that proves your rules before the plan uses them."),
+                        ("cases = [...]", "Seven findings on workloads, each with the tier the rules in section 2.2 give: a known-exploited one on a running and a stopped workload, a serious one that is exposed, a serious one in a critical project, one on a stopped workload, and a low one that is exposed and a low one in a critical project.", "A known right answer for each rule shows which rule your pick gets wrong."),
+                        ("print(got == [...], got)", "Prints True when every tier matches, then the tiers your pick returned.", "A check that proves your pick before the plan uses it."),
                     ],
                 },
                 {
@@ -843,9 +823,9 @@ MODULE = {
                     ],
                 },
             ],
-            "note": "Your tier must give a known-exploited finding P1 on a running workload and P3 on a stopped one, tested first, and give a serious finding in a critical project P2. Use the two rules already in the starter as your pattern. Reference, only after you have tried: the first lines of tier are if finding[\"exploited\"]: return \"P1\" if workload[\"running\"] else \"P3\", and the extra rule goes after the exposed rule: if serious and workload[\"critical\"]: return \"P2\".",
-            "action": "Write tiers.py yourself, run the check, save prioritize.py, then build and read the plan.",
-            "checkpoint": "The tier check prints True, plan.json is written and the first rows are P1 for legacy-web.",
+            "note": "The table in section 2.2 is the standard: a known-exploited finding is P1 on a running workload and P3 on a stopped one, tested first, and only a serious finding in a critical project is P2. If your sentences left one of these out, the version you picked is checked against the table anyway.",
+            "action": "Write your request, read the two versions, pick one, run the check, save prioritize.py, then build and read the plan.",
+            "checkpoint": "The tier check prints True for your pick, plan.json is written and the first rows are P1 for legacy-web.",
         },
         {
             "title": "Suppress with an expiry and record the exception",

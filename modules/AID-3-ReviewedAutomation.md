@@ -79,7 +79,7 @@ Where each part runs, and why:
 
 | Part | Where it runs | Why it is built this way |
 | --- | --- | --- |
-| Working copy and tests | In lab shell, on your laptop | You review the shape check, write a test for it, and run the script where you also run git, so a failure shows up before anything is shared. |
+| Working copy and tests | In lab shell, on your laptop | You say what the shape check must refuse, pick the AI-written version that does, test it, and run the script where you also run git, so a failure shows up before anything is shared. |
 | Stub model service | Pods in project ai-lab on the lab cluster | It returns fixed answers by request id, so the bad replies are the same for every learner and no account or key is needed. |
 | Port forward | A tunnel from lab shell to the stub service in project ai-lab | The service is only reachable inside the cluster, so a tunnel is the simplest way to reach it from lab shell. |
 | Loki | Inside the lab cluster, in project siem | The records live in one shared place that the script only writes to, so you can search them later by request id. |
@@ -187,13 +187,13 @@ The table lists each drafted query, what is wrong with it and what catches it.
 - Enter lab shell with `lab shell`. Every other command in this module runs inside lab shell.
 - If a step fails: run `lab reset aid-3` on your own computer and repeat the step once. If it still fails, copy the whole command and error and ask your AI assistant. Do not skip the step.
 
-### Step 1. Set up, then review a drafted shape check and write the test that catches its flaw (SI-10 Information Input Validation)
+### Step 1. Set up, say what the shape check must refuse, and pick the AI version that does (SI-10 Information Input Validation)
 
-**Learning point: Cloning the repository and fetching the stub's scan findings gives you a working copy and data to summarize. Then writing a test for a bad input, watching it fail against the assistant-drafted shape check and fixing the flaw it finds proves the check refuses what it should.**
+**Learning point: Cloning the repository and fetching the stub's scan findings gives you a working copy and data to summarize. Then stating what the shape check must refuse, reading two AI-written versions and running five tests against the one you pick proves the check refuses what it should.**
 
 - The stub is only reachable through a port forward, and the main branch accepts changes only through a reviewed pull request, so the work starts on a branch.
-- An AI assistant wrote the shape check from a written specification.
-- You paste the shape check as it came, paste four tests, write the fifth test yourself, and read what the test tells you.
+- An AI assistant wrote two versions of the shape check from a request like yours.
+- You paste five tests, say in plain words what the check must refuse, read the two versions, pick one and run the tests against your pick.
 - The review gate in Step 3 requires the tests.
 
 What this step adds (thick lines and outlines are new):
@@ -246,69 +246,12 @@ add-summarizer
 
 ![Output from a real lab run: Make a folder, clone the repository and fetch the scan findings](img/AID-3-shot-1a.png)
 
-#### 1b. Save the drafted shape check as shape.py
+#### 1b. Save four tests as tests/test_shape.py
 
-You will now make the file shape.py in the ai-tools folder by pasting the whole block (a heredoc) into the lab shell.
-
-- The file holds the AI-drafted check, exactly as it came.
-- The quoted EOF keeps every character exactly as shown, including the spaces at the start of lines, which Python needs.
-- The command prints ok when shape.py has content.
-
-```bash
-cd /workspace/aid-3/ai-tools
-cat > shape.py <<'EOF'
-import json
-
-FIELDS = {"summary": str, "severity": str, "count": int}
-SEVERITIES = {"low", "medium", "high", "critical"}
-MAX_SUMMARY = 300
-
-
-def parse_reply(text):
-    try:
-        data = json.loads(text)
-    except ValueError as exc:
-        raise ValueError("reply is not pure JSON") from exc
-    if not isinstance(data, dict) or set(data) != set(FIELDS):
-        raise ValueError("reply must have exactly summary, severity and count")
-    for name, kind in FIELDS.items():
-        if not isinstance(data[name], kind):
-            raise ValueError("field " + name + " has the wrong type")
-    if data["severity"] not in SEVERITIES:
-        raise ValueError("severity is not an allowed value")
-    if len(data["summary"]) > MAX_SUMMARY or data["count"] < 0:
-        raise ValueError("summary too long or count negative")
-    return dict(data)
-EOF
-test -s shape.py && echo ok || echo EMPTY
-```
-
-**Expected output:**
-
-```
-Example only.
-ok
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| cd /workspace/aid-3/ai-tools | Moves into the repository folder cloned in the first block of this step. | The file is made in the folder you are standing in. |
-| cat > shape.py <<'EOF' ... EOF | Writes everything between the first and the last line into shape.py. The quotes around EOF stop the shell from changing any character. Running it again replaces the file with the same text. | This is how you make a file with only a paste, since the lab has no editor. |
-| test -s shape.py && echo ok \|\| echo EMPTY | Prints ok if the file has content and EMPTY if it has none. | Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again. |
-| FIELDS = {...} | The only fields allowed and the type of each. | Spelling out the allowed fields in advance is what lets the check refuse everything else. |
-| SEVERITIES, MAX_SUMMARY | The allowed values for severity and the longest summary accepted. These are choices the lab makes. | A short list of allowed values stops a reply from carrying words the rest of the system does not expect. |
-| json.loads(text) | Reads the reply as JSON. Words around the JSON make this fail, which is intended. | Text that is not pure JSON cannot be trusted to have a fixed shape, so it is refused here. |
-| set(data) != set(FIELDS) | Refuses a reply with a missing field or an extra one. A field you did not ask for is a place to hide an instruction. | An extra field is a place where a planted instruction could hide, so any difference is refused. |
-| `isinstance(data[name], kind)` | Checks the type of each field against the type in FIELDS. | A value of the wrong type must not reach the later steps, so it is refused here. |
-| not in SEVERITIES | Refuses any severity word that is not on the list. | Only words on the list may pass, so a made-up severity cannot reach later steps. |
-| `return dict(data)` | Returns a copy, so the caller cannot change the checked object by accident. | Handing back a copy means the checked reply cannot be altered by accident after it has passed. |
-
-#### 1c. Save four tests as tests/test_shape.py
-
-You will now make the folder tests and the file test_shape.py inside it by pasting the whole block into the lab shell.
+You will now make the folder tests and the file test_shape.py inside it by pasting the whole block (a heredoc) into the lab shell.
 
 - The file holds four tests, and the command prints ok when test_shape.py has content.
-- You write the fifth test in the next two blocks.
+- The fifth test comes in the next block.
 
 ```bash
 cd /workspace/aid-3/ai-tools
@@ -360,13 +303,14 @@ ok
 | GOOD, variant() | One good reply, and a helper that makes a copy of it with one thing changed. | Each test starts from one good reply and changes one thing, so a failure points at that one thing. |
 | test_accepts_a_good_reply | The check must not refuse a correct reply. A check that refuses everything is useless. | Without this test, a check that refuses everything would pass all the others. |
 | assertRaises(ValueError) | The test passes only if the check refuses the reply. | The test passes only when the check refuses, which is the behavior you are proving. |
-| test_rejects_... | One test for each of three shape problems the stub sends: prose, an extra field and a bad value. The long summary is checked end to end in Test 2, and the wrong count is caught in Step 2 by the cross-check, not by the shape check. | Together with your test, these show the check refuses the main kinds of bad reply, and the review gate later requires at least four that expect a refusal. |
+| test_rejects_... | One test for each of three shape problems the stub sends: prose, an extra field and a bad value. The long summary is checked end to end in Test 2, and the wrong count is caught in Step 2 by the cross-check, not by the shape check. | Together with the fifth test, these show the check refuses the main kinds of bad reply, and the review gate later requires at least four that expect a refusal. |
 
-#### 1d. Start the test you will write
+#### 1c. Save the fifth test as tests/test_boolean.py
 
-You will now make tests/test_boolean.py with the setup of your test: a reply whose count is true instead of a number.
+You will now make tests/test_boolean.py by pasting the whole block into the lab shell.
 
-- The test has no check yet, because you write that in the next block.
+- The file holds the fifth test: a reply whose count is true instead of a number must be refused.
+- The four tests in the last block never send that reply, so a check can pass all four and still let it through.
 - The command prints ok when tests/test_boolean.py has content.
 
 ```bash
@@ -381,6 +325,8 @@ from shape import parse_reply
 class BooleanCountTest(unittest.TestCase):
     def test_rejects_a_boolean_count(self):
         reply = json.dumps({"summary": "One finding.", "severity": "low", "count": True})
+        with self.assertRaises(ValueError):
+            parse_reply(reply)
 EOF
 test -s tests/test_boolean.py && echo ok || echo EMPTY
 ```
@@ -394,133 +340,141 @@ ok
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat > tests/test_boolean.py <<'EOF' ... EOF | Writes the file. Running it again replaces the file, which is how you start over if your lines go wrong. | A separate file keeps the four supplied tests unchanged, and the next block adds your lines to this one. |
+| cat > tests/test_boolean.py <<'EOF' ... EOF | Writes the file. Running it again replaces the file with the same text. | A separate file keeps the four tests unchanged, and the review gate in Step 3 counts the tests that expect a refusal in both files. |
 | test -s tests/test_boolean.py && echo ok \|\| echo EMPTY | Prints ok if the file has content and EMPTY if it has none. | Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again. |
 | "count": True | Builds a reply that is otherwise good, but whose count is the JSON value true. | A model can send true where a number belongs. The check is supposed to refuse it. |
+| assertRaises(ValueError) | The test passes only if parse_reply refuses the reply. | The test passes only when the check refuses, which is the behavior you are proving. |
 
-#### 1e. Write your test and run all five
+#### 1d. Your turn: say what the shape check must refuse
 
-You will now write two lines.
+You will now write the request you would give an AI for the shape check, the one part of this step you write.
 
-- Type the block, but replace the line <replace this line with your two lines> with your own two lines.
-- The spec: the test passes only if parse_reply(reply) refuses the reply by raising ValueError.
-- Follow the pattern of the tests in test_shape.py, such as test_rejects_an_unknown_severity.
-- Indent your first line by 8 spaces and your second line by 12, because both sit inside the method.
-- The reference answer is stored on the cluster, and you open it in the last block of this step, after you have tried.
-- The command then counts your assertRaises lines (1 means your lines are in) and runs all five tests.
-- Your new test is expected to fail before the fix in 2e.
-- An error right after the copy usually means shape.py or a test file is empty: paste its block again.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the object the check looks at (the model's reply), what a good reply is made of (its fields and the type of each), and what the check must refuse.
+- Think about a value that can pass for a number and should not.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/aid-3/ai-tools
-cat >> tests/test_boolean.py <<'EOF'
-<replace this line with your two lines>
+cat > /workspace/aid-3/intent.txt <<'EOF'
+<type your request here>
 EOF
-grep -c assertRaises tests/test_boolean.py
-python3 -m unittest discover -s tests
+test -s /workspace/aid-3/intent.txt && ! grep -q '<type' /workspace/aid-3/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. The place of the F and the times will differ.
-1
-F....
-======================================================================
-FAIL: test_rejects_a_boolean_count (test_boolean.BooleanCountTest.test_rejects_a_boolean_count)
-----------------------------------------------------------------------
-Traceback (most recent call last):
-  ...
-AssertionError: ValueError not raised
-
-----------------------------------------------------------------------
-Ran 5 tests in <time>
-
-FAILED (failures=1)
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat >> tests/test_boolean.py <<'EOF' ... EOF | Adds the lines between the first and the last line to the end of the file. Do not run it twice in a row, or your lines appear twice; run the previous block first to start over. | Your lines complete the method that the previous block started. |
-| <replace this line with your two lines> | Your two lines: a with self.assertRaises(ValueError): line, then an indented line that calls parse_reply(reply). | This is the check itself: the test passes only if the reply is refused. |
-| grep -c assertRaises tests/test_boolean.py | Counts the lines that contain assertRaises. 1 means your with-line is in the file; 0 means the test would pass without checking anything. | A test with no check passes whatever the code does, so you confirm yours has one. |
-| `python3 -m unittest discover -s tests` | Runs all five tests. The failure means the test did its job: the drafted check let a count of true through. | A test that cannot fail proves nothing. Seeing it fail first shows it can catch this flaw. |
+| cat > /workspace/aid-3/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the repository folder. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the object, the fields and what must be refused is the one an AI cannot widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-![Output from a real lab run: Write your test and run all five](img/AID-3-shot-1e.png)
+#### 1e. Read the two versions the AI wrote
 
-#### 1f. Fix the flaw and run all five again
+You will now read the two versions of shape.py that an AI wrote from a request like yours.
 
-You will now fix the flaw the test found, then run all five tests again.
-
-- The cause: in Python, true counts as a whole number (True is 1), so a check written with `isinstance` accepts true where a number belongs.
-- The fix compares the exact type instead.
-- The sed command replaces that one line in shape.py.
+- Compare each one with your request, line by line.
+- Look for these as you read: how each version checks the type of a field, and what the value true would do at that line.
+- Both versions are valid Python, and both refuse prose around the JSON, an extra field and a made-up severity.
+- Only one refuses everything your request names.
 
 ```bash
-cd /workspace/aid-3/ai-tools
-grep -n isinstance shape.py
-sed -i 's/if not isinstance(data\[name\], kind):/if type(data[name]) is not kind:/' shape.py
-grep -n 'kind' shape.py
-python3 -m unittest discover -s tests
+cat /workspace/aid-3/ai-versions/shape-a.py
+echo "----------"
+cat /workspace/aid-3/ai-versions/shape-b.py
 ```
 
 **Expected output:**
 
 ```
-Example only. The line numbers and the time will differ.
-13:    if not isinstance(data, dict) or set(data) != set(FIELDS):
-16:        if not isinstance(data[name], kind):
-15:    for name, kind in FIELDS.items():
-16:        if type(data[name]) is not kind:
+Example only. Two short Python files print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../shape-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../shape-b.py | Prints the second version. | Both versions run and both pass the four tests from the earlier block. The difference is in what a type check lets through, so an editor or a formatter will not tell them apart. |
+
+#### 1f. Pick the version that matches your request
+
+You will now copy the version you picked to shape.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command replaces shape.py with that version and prints the lines that mention kind.
+- To change your pick, run the block again with the other letter.
+
+```bash
+cd /workspace/aid-3/ai-tools
+VERSION=a
+cp /workspace/aid-3/ai-versions/shape-$VERSION.py shape.py
+grep -n 'kind' shape.py
+```
+
+**Expected output:**
+
+```
+Example only. Two lines print with their line numbers: the loop over the fields and the line that checks each type.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd /workspace/aid-3/ai-tools | Moves into the repository folder from the first block of this step. | shape.py is made in the folder you are standing in. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cp .../shape-$VERSION.py shape.py | Copies the chosen version over shape.py. Copying again replaces the file, so a second pick starts clean. | The chosen version becomes the shape check that the rest of the module uses. |
+| grep -n 'kind' shape.py | Prints the lines that mention kind, with their line numbers. | You read back the line that decides what counts as a number. |
+
+#### 1g. Check your pick against the five tests
+
+You will now run all five tests against the version you picked.
+
+- The last line prints true when all five pass, and false when any fails.
+- The wider version passes four of the five tests and every other check in this module, because it is valid and refuses the replies the other four tests send.
+- Only the fifth test, a count of true, tells it apart, and it is the one your request was about.
+- If the last line prints false, you took the wider version: run the pick block again with the other letter, then run this block again.
+- An error right after the copy usually means a test file or shape.py is empty: paste its block again.
+
+```bash
+cd /workspace/aid-3/ai-tools
+python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests >/dev/null 2>&1 && echo true || echo false
+```
+
+**Expected output:**
+
+```
+Example only. The times will differ.
 .....
 ----------------------------------------------------------------------
 Ran 5 tests in <time>
 
 OK
+true
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| `grep -n isinstance shape.py` | Prints the line number and text of each line that uses `isinstance`. The first checks that the reply is a JSON object and is correct; the flaw is the one inside the loop. | You see the line before you change it. |
-| sed -i 's/.../.../' shape.py | Replaces the text between the first pair of slashes with the text between the second pair, in place. The result: if type(data[name]) is not kind. | Fixing one line with sed needs no editor, and running it twice changes nothing the second time. |
-| grep -n 'kind' shape.py | Prints the lines that mention kind, so you can see the new line in place. | You confirm the change before running the tests. |
-| `python3 -m unittest discover -s tests` | Runs all five tests again. All must pass. | The test that failed now passes, and the other four still pass, so the fix broke nothing. |
+| `python3 -m unittest discover -s tests` | Runs all five tests and prints the result. A failure names the test and says ValueError not raised. | A test that states the right answer in advance can fail. The fifth test fails for the wider version. |
+| `python3 -m unittest discover -s tests >/dev/null 2>&1` and echo | Runs the same tests with no output, then prints true if every test passed and false if any failed. | One word tells you whether your pick did what your request said, with no output to read. |
 
-#### 1g. Compare with the reference answer (only after you have tried)
+> **TIP:** Every block here can be run again safely. To change your pick, run the pick block again with the other letter.
 
-You will now print the reference text stored on the cluster: the two lines of the test, and the flaw with its fix.
+> **YOUR TURN:** Run the setup block, paste the five tests, write your request, read the two versions, pick one, then run the last block to check your pick.
 
-- Do not open the reference answer until you have tried the test and the fix.
-- Compare the reference text with what you wrote.
+> **CHECKPOINT:** The findings count is 3 and the branch is add-summarizer. Five tests run, the last line of the run is OK, and the last line of the block prints true: your pick refuses a count of true.
 
-```bash
-oc get configmap aid3-reference -n build -o jsonpath='{.data.test_boolean_count\.txt}'
-```
-
-**Expected output:**
-
-```
-Example only. The text is fixed.
-Reference answer for the AID-3 shape test. Open it only after you have tried.
-(the two lines of the test)
-(the flaw in the drafted check, and the fixed line)
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| oc get configmap aid3-reference -n build -o jsonpath=... | Prints one stored file from the config map aid3-reference in project build. The lab start created it. | The answer sits outside your working copy, so you cannot open it by accident while you work. |
-
-> **TIP:** Both files you paste can be pasted again safely. To redo your test, paste the block that starts test_boolean.py again before you add your lines.
-
-> **YOUR TURN:** Run the setup block, paste shape.py and the four tests, write the fifth test, watch it fail, fix shape.py, and open the reference answer last.
-
-> **CHECKPOINT:** The findings count is 3 and the branch is add-summarizer. Before the fix, four tests pass and yours fails with ValueError not raised. After the fix, five tests run and the last line is OK.
-
-> **TAKEAWAY:** A draft that reads well can still be wrong, so write the test before you trust the draft.
+> **TAKEAWAY:** Two drafts can read well and pass the usual checks, so only a test built from your request tells them apart.
 
 **How this meets the control**
 
-- **SI-10:** You test the assistant-drafted shape check with a bad reply, find a flaw and fix it.
+- **SI-10:** You state what the shape check must refuse, pick the AI-written version that does, and run five tests, one of them a count of true, against it.
 
 ### Step 2. Write the summary script and log every exchange (SI-10 Information Input Validation, AU-12 Audit Record Generation)
 
@@ -1395,7 +1349,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Pull request | A request to merge one branch into another, which is where review and checks happen. |
 | Push | Send your saved commits to the repository on the server. |
 | Query | A question you ask a data store, written in a query language, such as a log search. |
-| Reference answer | A finished answer to an exercise, kept apart from your work so you open it only after you have tried. |
 | Repository | A folder whose history git tracks, so you can see what changed and when. Here it is stored on Gitea. |
 | Request id | A short name sent with each question. The stub picks its fixed answer by this name. Here it also ties a prompt, a reply and a rejection together in the log. |
 | Review gate | An automated check that must pass before a change is merged. It fails when the work is not acceptable. |
@@ -1406,7 +1359,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Scan findings | A list of problems that a scan found, one entry for each. |
 | Script | A text file of commands or code that the computer runs from top to bottom. |
 | Secret | A cluster object that holds a sensitive value such as a password or token, kept apart from ordinary settings. |
-| sed | A command that edits text as it passes through, often to replace one string with another. |
 | Selector | The part of a LogQL query in curly braces that picks which log streams to search, for example app="ai-fixture". |
 | Service account | An identity for a program instead of a person. The review gate pipeline runs as the service account named pipeline. |
 | Severity | How serious a finding is, such as low, medium, high or critical. |

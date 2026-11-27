@@ -45,6 +45,11 @@ MODULE = {
             "caption": "In the lab (test) setup, a test pod sends requests to the model gateway, and the gateway is the only path to the stub model. A network policy blocks every other path. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["client"], ["token", "gw", "pol"], ["np", "stub"]],
+            "font_scale": 1.25,
+            "ranksep": 0.5,
+            "nodesep": 0.3,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "The gateway and the network policy go in. A request through the gateway reaches the stub model, and a request straight to the stub is refused.",
                 2: "The gateway reads a token from a Secret and refuses a request that has no token or a wrong one.",
@@ -60,7 +65,7 @@ MODULE = {
                 {"id": "gw", "icon": "k8s/deploy", "title": "Model gateway", "sub": "Nginx in front of the model", "zone": "ns", "kind": "ok", "s": 1},
                 {"id": "stub", "icon": "k8s/svc", "title": "Stub model", "sub": "Stand-in for a real model", "zone": "ns"},
                 {"id": "np", "icon": "k8s/netpol", "title": "Network policy", "sub": "Only the gateway may reach the stub", "zone": "ns", "kind": "warn", "s": 1},
-                {"id": "tok", "icon": "k8s/secret", "title": "Token secret", "sub": "Secret gateway-auth holds the accepted token", "zone": "ns", "kind": "ok", "s": 2},
+                {"id": "token", "icon": "k8s/secret", "title": "Token secret", "sub": "Secret gateway-auth holds the accepted token", "zone": "ns", "kind": "ok", "s": 2},
                 {"id": "pol", "icon": "k8s/cm", "title": "Limit rules", "sub": "Config map gateway-policy: rate and body size", "zone": "ns", "kind": "ok", "s": 3},
             ],
             "edges": [
@@ -68,7 +73,7 @@ MODULE = {
                 {"a": "gw", "b": "stub", "label": "Forwards", "kind": "ok", "s": 1},
                 {"a": "client", "b": "stub", "label": "Refused", "kind": "bad", "s": 1},
                 {"a": "np", "b": "stub", "label": "Guards", "s": 1},
-                {"a": "tok", "b": "gw", "label": "Token", "s": 2},
+                {"a": "token", "b": "gw", "label": "Token", "s": 2},
                 {"a": "pol", "b": "gw", "label": "Limits", "s": 3},
             ],
             "reading": [
@@ -106,7 +111,7 @@ MODULE = {
     ],
     "requirement_bullets": [
         "Purpose: show that a model service is reached through one managed entry point, that the entry point enforces who may use it, and that it limits how much one caller can use.",
-        "You build the gateway settings, a NetworkPolicy, a token check and the rate limit. You write one line yourself: the rate limit rule.",
+        "You build the gateway settings, a NetworkPolicy, a token check and the rate limit. You say in plain words what the rate limit must do, read two AI versions of the rule, and pick the one that matches.",
         "You test one request that must pass and three that must be refused.",
     ],
     "mapping": [
@@ -170,7 +175,7 @@ MODULE = {
             "evidence": "A fast burst that gets some 429 answers, and an oversize request that gets 413.",
             "sufficient": "The gateway sets a rate per caller address with a small burst allowance and a body size cap. NIST leaves the kinds of denial-of-service events and the controls to the organization, and the lab picks two: a rate limit and a size limit. The numbers are the lab's choice and not a NIST value.",
             "tieoff": "Refused requests are logged, so a caller who keeps hitting a limit can be seen. A later module builds that detection.",
-            "tool": "A limit_req_zone in the gateway settings with the limit_req rule you write in Step 3, and a client_max_body_size line.",
+            "tool": "A limit_req_zone in the gateway settings with the limit_req rule you pick in Step 3, and a client_max_body_size line.",
         },
     ],
     "terms": [
@@ -257,7 +262,7 @@ MODULE = {
                     "text": "The control asks the organization to protect against, or limit the effects of, denial-of-service events, using controls it selects. NIST leaves the types of events and the controls to the organization. This is done using:",
                 },
                 {"bullets": [
-                    "limit_req_zone and the limit_req rule you write: refuse a caller that asks faster than the zone allows, after the burst.",
+                    "limit_req_zone and the limit_req rule you pick: refuse a caller that asks faster than the zone allows, after the burst.",
                     "client_max_body_size: refuses a request body larger than the cap before it reaches the model.",
                 ]},
                 "The table lists the answers the gateway can give and why.",
@@ -314,7 +319,7 @@ MODULE = {
                         "oc create configmap gateway-policy -n ai-lab --from-file=policy.conf --dry-run=client -o yaml | oc apply -f -"
                     ),
                     "label": "Write the gateway settings and store them in the cluster",
-                    "intro": "You will now paste the gateway settings as a heredoc and store them in two config maps. The rate zone is defined here, but nothing uses it yet. You write the rule that uses it in Step 3.",
+                    "intro": "You will now paste the gateway settings as a heredoc and store them in two config maps. The rate zone is defined here, but nothing uses it yet. The rule that uses it comes in Step 3.",
                     "expect": "Example only. The wording of the answers may differ.\nconfigmap/gateway-conf created\nconfigmap/gateway-policy created",
                     "lines": [
                         ("mkdir -p /workspace/ai-1 && cd /workspace/ai-1", "Makes a folder for this module and moves into it.", "All the files for this module go in one folder so you can find them again."),
@@ -499,13 +504,13 @@ MODULE = {
             "checkpoint": "The rollout finishes and the last line prints 33.",
         },
         {
-            "title": "Limit how often and how much, and write the rate rule yourself",
-            "learn": "Defining a rate zone does nothing until a rule uses it, which you see by testing before and after you write the rule. A size cap, which the gateway checks before it reads the request in full, comes first.",
+            "title": "Limit how often and how much, and pick the rate rule that matches your request",
+            "learn": "Defining a rate zone does nothing until a rule uses it, which you see by testing before and after you apply the rule. A size cap, which the gateway checks before it reads the request in full, comes first.",
             "takeaway": "Defining a limit is not applying it. Test that the limit refuses something.",
             "controls": [
-                {"id": "SC-5 Denial-of-Service Protection", "how": "You add a request size cap, see that the rate zone alone refuses nothing, then write the one rule that applies it."},
+                {"id": "SC-5 Denial-of-Service Protection", "how": "You add a request size cap, see that the rate zone alone refuses nothing, then say what the rule must do, pick the AI version that matches and check it."},
             ],
-            "why": "You are supplied the size cap, because it is one line with no choice in it. You write the rate rule yourself, because the choice in it is the learning: which zone, and how large a burst. The first burst test shows that the zone from Step 1 has done nothing. The reference line is in the lines table of the second block, so try before you read it.",
+            "why": "You are supplied the size cap, because it is one line with no choice in it. For the rate rule you write only your request in plain words: which zone, how large a burst, and what happens to the rest. Two versions of the rule, written by an AI from a request like yours, are placed for you to read. You pick one, and a check prints true or false against your request. The first burst test shows that the zone from Step 1 has done nothing.",
             "blocks": [
                 {
                     "code": (
@@ -528,26 +533,76 @@ MODULE = {
                 },
                 {
                     "code": (
+                        "cat > /workspace/ai-1/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s /workspace/ai-1/intent.txt && ! grep -q '<type' /workspace/ai-1/intent.txt && echo ok || echo NOT-YET"
+                    ),
+                    "label": "Your turn: say what the rate rule must do",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: the zone the rule counts against (perclient, from Step 1), how large a burst it allows (2 requests), and what must happen to every request after the burst (refused at once, not delayed). Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. The check after you pick a version measures the pick against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
+                    "lines": [
+                        ("cat > /workspace/ai-1/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your working folder.", "Your request is the standard the check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the zone, the burst and what happens to the rest is one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/ai-1/ai-versions/version-a.conf\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/ai-1/ai-versions/version-b.conf"
+                    ),
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the rate rule that an AI wrote from a request like yours. Each is one line that goes into the policy file. Compare each one with your request, word by word. Look for these as you read: the zone it names, the size of the burst, and whether the rest are refused at once. Only one version allows exactly the burst your request says.",
+                    "expect": "Example only. Two lines print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.conf", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.conf", "Prints the second version.", "Both versions are valid nginx. The difference is in how much they let through, so a syntax check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK
+                        + "VERSION=a\n"
+                        "sed -i '/^limit_req zone/d' policy.conf\n"
+                        "cat /workspace/ai-1/ai-versions/version-$VERSION.conf >> policy.conf\n"
+                        "cat policy.conf\n"
+                        "test \"$(grep -c '^limit_req zone=perclient burst=2 nodelay;$' policy.conf)\" = 1 && echo true || echo false"
+                    ),
+                    "label": "Pick the version that matches your request and check it",
+                    "intro": "You will now add the version you picked to the policy file and test the pick against your request. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The last line prints true when the rule counts against perclient with a burst of 2, and false when it does not. If it prints false, you took the wider version: change the letter and run this block again, which replaces the rule and never leaves two.",
+                    "expect": "Example only. The policy file prints, ending with the rule you picked, and the last line is true or false.\nif ($token_ok = 0) {\n    return 401;\n}\nclient_max_body_size 1k;\nlimit_req zone=perclient burst=2 nodelay;\ntrue",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("sed -i '/^limit_req zone/d' policy.conf", "Deletes any earlier rate rule from the policy file.", "A second rule would make nginx refuse to start, and this lets you run the block again with the other letter."),
+                        ("cat .../version-$VERSION.conf >> policy.conf", "Adds the chosen version to the end of the policy file. >> adds to a file and > replaces it.", "The chosen rule is what the gateway will apply."),
+                        ("cat policy.conf", "Prints the whole policy file.", "You read back what you are about to deploy."),
+                        ("test \"$(grep -c '...')\" = 1 && echo true || echo false", "Counts the lines that are exactly the rule with the zone perclient and a burst of 2. Prints true when there is one, false when there is none.", "A burst of 2 is what the request asks for. A rule with a larger burst is valid and would pass every syntax check, but it lets far more through than you asked."),
+                    ],
+                },
+                {
+                    "code": (
                         WORK
                         + GW
                         + "TOKEN=$(cat token)\n"
-                        "echo 'limit_req zone=perclient burst=2 nodelay;' >> policy.conf\n"
                         + APPLY_POLICY
                         + LOOP
                     ),
-                    "label": "Write the rate rule, apply it and send the ten requests again",
-                    "intro": "You will now apply the rate rule. Write the line yourself before you run this block. It must name the zone perclient from Step 1 and allow a burst of 2 requests with nodelay, which serves the burst at once and refuses the rest. The block shows the answer in its lines table. Replace the echo line with your own and compare.",
+                    "label": "Apply the rule and send the ten requests again",
+                    "intro": "You will now store the policy file in the cluster, restart the gateway and send the ten fast requests again. If the check before this block printed false, go back and pick again first: the wider rule would let all ten through.",
                     "expect": "Example only. The first requests pass and the rest are refused, and the exact split varies with timing.\ndeployment.apps/model-gateway restarted\ndeployment \"model-gateway\" successfully rolled out\n      3 200\n      7 429",
                     "lines": [
-                        ("echo 'limit_req zone=perclient burst=2 nodelay;' >> policy.conf", "The reference line. It applies the zone perclient, lets 2 extra requests through at once on top of the steady rate, and answers the rest at once with 429 and not after a delay.", "This is the line that turns the rate zone from a definition into a limit."),
-                        ("limit_req zone=perclient", "Names the zone to count against.", "The zone only counts for rules that name it."),
-                        ("burst=2 nodelay", "Allows a short burst and serves it without waiting.", "Real callers send a few requests together, and a burst of 2 is generous for a lab that sends one at a time."),
+                        ("oc create configmap gateway-policy ... | oc apply -f -", "Builds the config map from the policy file and applies it.", "The gateway reads its rules from this config map, so the picked rule reaches it here."),
+                        ("oc rollout restart deploy/model-gateway ...", "Restarts the gateway.", "nginx reads its settings only when it starts."),
+                        ("sort | uniq -c", "Counts how many times each code appeared.", "Some 429 answers show the rule turned the zone from a definition into a limit. Ten 200 answers mean it did not."),
                     ],
                 },
             ],
-            "tip": "If you run the second block twice, policy.conf holds the rule twice, and nginx refuses to start. Open policy.conf, remove the repeat, and apply the config map again.",
-            "action": "Paste the first block, write your rate rule, then run the second block with your line in place of the reference.",
-            "checkpoint": "Before the rate rule all ten answers are 200. After it some are 429.",
+            "tip": "If the check prints false, change VERSION to the other letter and run the pick block again. It replaces the rule, so policy.conf never holds two.",
+            "action": "Paste the first block, write your request, read the two versions, pick one, then apply it and send the ten requests.",
+            "checkpoint": "Before the rate rule all ten answers are 200. The check prints true for your pick. After the rule is applied some are 429.",
         },
     ],
     "verify": [

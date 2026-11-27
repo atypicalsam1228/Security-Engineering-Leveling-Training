@@ -36,6 +36,11 @@ MODULE = {
             "caption": "In the lab (test) setup, a hash record lists the model file, a signature covers the record, and the loader checks both before it uses the file. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["keys"], ["sig", "loader"], ["rec"], ["model"]],
+            "font_scale": 1.4,
+            "ranksep": 0.5,
+            "nodesep": 0.3,
+            "max_height_in": 6.6,
             "step_notes": {
                 1: "A stand-in model file is made and a hash record lists its name and hash.",
                 2: "A key pair signs the record, so a changed record no longer verifies.",
@@ -48,10 +53,10 @@ MODULE = {
             "key": {"k8s/vol": "Model file", "brands/json": "Hash record", "k8s/secret": "Key pair and signature", "brands/python": "Python script"},
             "nodes": [
                 {"id": "model", "icon": "k8s/vol", "title": "Model file", "sub": "Stand-in model weights", "zone": "folder", "s": 1},
-                {"id": "rec", "icon": "brands/json", "title": "Hash record", "sub": "File name and hash, made with jq", "zone": "folder", "s": 1},
-                {"id": "keys", "icon": "k8s/secret", "title": "Key pair", "sub": "Private key signs, public key verifies", "zone": "folder", "kind": "ok", "s": 2},
-                {"id": "sig", "icon": "k8s/secret", "title": "Signature", "sub": "Cosign signature of the record", "zone": "folder", "kind": "ok", "s": 2},
-                {"id": "loader", "icon": "brands/python", "title": "Loader", "sub": "Python script that decides whether to load", "zone": "folder", "kind": "warn", "s": 3},
+                {"id": "rec", "icon": "brands/json", "title": "Hash record", "sub": "File name and hash, made\nwith jq", "zone": "folder", "s": 1},
+                {"id": "keys", "icon": "k8s/secret", "title": "Key pair", "sub": "Private key signs,\npublic key verifies", "zone": "folder", "kind": "ok", "s": 2},
+                {"id": "sig", "icon": "k8s/secret", "title": "Signature", "sub": "Cosign signature of the\nrecord", "zone": "folder", "kind": "ok", "s": 2},
+                {"id": "loader", "icon": "brands/python", "title": "Loader", "sub": "Python script that\ndecides whether to load", "zone": "folder", "kind": "warn", "s": 3},
             ],
             "edges": [
                 {"a": "rec", "b": "model", "label": "Lists hash", "s": 1},
@@ -85,7 +90,7 @@ MODULE = {
         "This module builds a small loader that does those checks and shows each one refusing something."
     ),
     "objectives": [
-        {"label": "Skill", "text": "Record a model file's source and hash, sign the record, and write a loader that refuses a file whose signature or hash does not match."},
+        {"label": "Skill", "text": "Record a model file's source and hash, sign the record, and check a loader that refuses a file whose signature or hash does not match."},
         {"label": "Tools", "text": "`openssl` computes the hash; `jq` writes the record; `cosign` signs and verifies it; `python3` runs the loader."},
         {"label": "Security Function", "text": "Detects a model file that has been changed since it was approved, and detects a record that did not come from the key holder, then refuses to load either."},
         {"label": "NIST SI-7 Software, Firmware, and Information Integrity", "text": "The loader recomputes the file's hash and compares it with the signed record, and refuses to load on a mismatch."},
@@ -94,7 +99,7 @@ MODULE = {
     ],
     "requirement_bullets": [
         "Purpose: show that a model file is software from outside, that its origin and contents are recorded, and that the system checks both before it uses the file.",
-        "You make the record, sign it and run a loader. You write one piece yourself: the hash check that the first loader is missing.",
+        "You make the record, sign it and run a loader. You say in plain words what the loader must check, read two AI versions of the hash check that the first loader is missing, and pick the one that matches.",
         "You test one load that must succeed and two that must be refused.",
     ],
     "mapping": [
@@ -139,7 +144,7 @@ MODULE = {
             "evidence": "The recorded hash, the loader's comparison, and a refusal that stops the load.",
             "sufficient": "The loader recomputes the hash of the file itself, at load time, and compares it with the hash in the signed record. NIST leaves the list of software and information to check, and the actions to take on a change, to the organization. The lab checks the model file and the action is to refuse and exit with status 1.",
             "tieoff": "A refusal is printed and the exit status is 1, so a person or a schedule can see it. Reporting the refusal to the people who must act is left to the monitoring modules.",
-            "tool": "`openssl dgst` (Step 1) computes the hash, and the check you write in Step 3 compares it in the loader.",
+            "tool": "`openssl dgst` (Step 1) computes the hash, and the check you pick in Step 3 compares it in the loader.",
         },
         {
             "control": "CM-14 Signed Components",
@@ -332,14 +337,14 @@ MODULE = {
             "checkpoint": "The first verify prints Verified OK. The second prints an error and the exit status is 1.",
         },
         {
-            "title": "Write the loader, find what it misses and add the hash check yourself",
-            "learn": "A loader that checks only the signature accepts a changed model file, because the signature covers the manifest and not the file. Adding the hash check yourself closes that gap.",
+            "title": "Save the loader, find what it misses and pick the hash check that matches your request",
+            "learn": "A loader that checks only the signature accepts a changed model file, because the signature covers the manifest and not the file. Picking the hash check that matches your request closes that gap.",
             "takeaway": "Check the thing you are about to use, not only the paperwork about it.",
             "controls": [
-                {"id": "SI-7 Software, Firmware, and Information Integrity", "how": "You add the hash comparison to the loader and see a changed file refused."},
+                {"id": "SI-7 Software, Firmware, and Information Integrity", "how": "You say what the loader must check, pick the AI version of the hash comparison that matches, and see a changed file refused."},
                 {"id": "CM-14 Signed Components", "how": "The loader verifies the manifest signature before it reads the manifest."},
             ],
-            "why": "The first loader is supplied. It checks the signature and then loads. You change a copy of the model file and see it load, which is the gap. You then write the hash check yourself, as three lines. The reference answer is in the second block's lines table, so try before you read it.",
+            "why": "The first loader is supplied. It checks the signature and then loads. You change a copy of the model file and see it load, which is the gap. You then write only your request in plain words. Two versions of the three-line hash check, written by an AI from a request like yours, are placed for you to read. You pick one, and a check prints true or false against your request.",
             "blocks": [
                 {
                     "lang": "python",
@@ -442,30 +447,72 @@ MODULE = {
                 },
                 {
                     "code": (
-                        WORK
-                        + "cat > hashcheck.txt <<'EOF'\n"
-                        "    actual = hashlib.sha256((folder / manifest[\"name\"]).read_bytes()).hexdigest()\n"
-                        "    if actual != manifest[\"sha256\"]:\n"
-                        "        refuse(\"the model file does not match the signed hash\")\n"
+                        "cat > /workspace/ai-2/intent.txt <<'EOF'\n"
+                        "<type your request here>\n"
                         "EOF\n"
-                        "sed -i '/# hash check goes here/r hashcheck.txt' load_model.py\n"
-                        "python3 load_model.py model\n"
-                        "python3 load_model.py tampered; echo \"exit status: $?\""
+                        "test -s /workspace/ai-2/intent.txt && ! grep -q '<type' /workspace/ai-2/intent.txt && echo ok || echo NOT-YET"
                     ),
-                    "label": "Add the hash check and run both loads again",
-                    "intro": "You will now add the missing check. Write the three lines yourself first: read the model file named in the manifest, work out its SHA-256 hash with hashlib, and call refuse when it differs from the hash in the manifest. The block shows the answer in its lines table. Replace the lines in hashcheck.txt with your own and compare.",
-                    "expect": "Example only.\nloaded model.bin from lab-generated stand-in\nrefused: the model file does not match the signed hash\nexit status: 1",
+                    "label": "Your turn: say what the loader must check",
+                    "intro": "You will now write the request you would give an AI, the one part of this step you write. Replace the line <type your request here> with one to three plain sentences. Name three things: which file the loader must check (the one it is about to load, in the folder it was given), what it compares that file's hash with (the hash in the signed manifest), and what it must do when they differ (refuse and exit with status 1, without loading). Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. The check after you pick a version measures the pick against what you wrote.",
+                    "expect": "Example only. Your sentences will differ.\nok",
                     "lines": [
-                        ("actual = hashlib.sha256((folder / manifest[\"name\"]).read_bytes()).hexdigest()", "The reference line. Reads the model file named in the manifest and works out its hash.", "The loader works out the hash itself, from the file it is about to load."),
-                        ("if actual != manifest[\"sha256\"]: refuse(...)", "The reference check. Refuses when the hash it worked out is not the hash in the signed manifest.", "The signed manifest is the trusted side of the comparison, and the file is the side not yet trusted."),
-                        ("sed -i '/# hash check goes here/r hashcheck.txt' load_model.py", "Inserts the contents of hashcheck.txt after the marker line.", "You add the check without retyping the file."),
-                        ("python3 load_model.py tampered; echo \"exit status: $?\"", "Runs the loader on the changed copy and prints the exit status. 1 means it refused.", "The same copy that loaded before must now be refused."),
+                        ("cat > /workspace/ai-2/intent.txt <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your working folder.", "Your request is the standard the check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the file, the trusted hash and the refusal is one an AI cannot quietly weaken."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat /workspace/ai-2/ai-versions/version-a.txt\n"
+                        "echo \"----------\"\n"
+                        "cat /workspace/ai-2/ai-versions/version-b.txt"
+                    ),
+                    "label": "Read the two versions the AI wrote",
+                    "intro": "You will now read the two versions of the hash check that an AI wrote from a request like yours. Each is three lines that go in place of the comment in the loader. Compare each one with your request, line by line. Look for these as you read: which file it reads the hash from, what it compares that hash with, and what it does when they differ. Only one version reads the file in the folder the loader was given.",
+                    "expect": "Example only. Two short blocks of three lines print, one after the other, with a line of dashes between them.",
+                    "lines": [
+                        ("cat .../version-a.txt", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid Python and both refuse a file whose hash differs. The difference is which file they look at, so a syntax check will not tell them apart."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK
+                        + "VERSION=a\n"
+                        "sed -i \"/# hash check goes here/r /workspace/ai-2/ai-versions/version-$VERSION.txt\" load_model.py\n"
+                        "sed -n '/^def main/,$p' load_model.py"
+                    ),
+                    "label": "Pick the version that matches your request",
+                    "intro": "You will now add the version you picked to the loader. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command inserts that version after the comment in load_model.py and shows the main function. If you want to change your pick, run the earlier block that saved the loader to start the file over, then run this one again.",
+                    "expect": "Example only. The main function prints with the three lines of your pick after the comment.\ndef main():\n    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(\"model\")\n    if not signature_ok(folder):\n        refuse(\"the manifest signature did not verify\")\n    manifest = json.loads((folder / \"manifest.json\").read_text())\n    # hash check goes here\n    actual = hashlib.sha256(...)\n    ...\n    print(\"loaded \" + manifest[\"name\"] + \" from \" + manifest[\"source\"])\n\n\nmain()",
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("sed -i \"/# hash check goes here/r .../version-$VERSION.txt\" load_model.py", "Inserts the contents of the chosen version after the marker line.", "You add the check without retyping the file."),
+                        ("sed -n '/^def main/,$p' load_model.py", "Prints the file from the line def main to the end.", "You read back what you added, in the place it will run."),
+                    ],
+                },
+                {
+                    "code": (
+                        WORK
+                        + "python3 load_model.py model; REAL=$?\n"
+                        "python3 load_model.py tampered; CHANGED=$?\n"
+                        "echo \"exit status: $CHANGED\"\n"
+                        "test \"$REAL$CHANGED\" = 01 && echo true || echo false"
+                    ),
+                    "label": "Check your pick and run both loads again",
+                    "intro": "You will now run both loads again and test your pick against your request. The last line prints true when the real folder loads and the changed copy is refused, and false otherwise. The wider version passes every check up to here, including a syntax check, and the real folder still loads: only the changed copy shows it. If the last line prints false, you took the wider version: run the block that saved the loader, pick the other version, and run this block again.",
+                    "expect": "Example only.\nloaded model.bin from lab-generated stand-in\nrefused: the model file does not match the signed hash\nexit status: 1\ntrue",
+                    "lines": [
+                        ("python3 load_model.py model; REAL=$?", "Runs the loader on the real folder and keeps its exit status.", "The right file must load, or a refusal later proves nothing."),
+                        ("python3 load_model.py tampered; CHANGED=$?", "Runs the loader on the changed copy and keeps its exit status. 1 means it refused.", "The same copy that loaded before must now be refused."),
+                        ("test \"$REAL$CHANGED\" = 01 && echo true || echo false", "Prints true when the real folder gave status 0 and the changed copy gave status 1, and false for any other pair.", "This is your request as a test: the file about to be loaded is checked against the signed hash, and a difference is refused."),
                     ],
                 },
             ],
-            "tip": "If you run the third block twice, the check is inserted twice. That still works. To start over, paste the second block again to rebuild load_model.py.",
-            "action": "Read the loader, paste the second block, write the hash check, then paste the third block with your lines in hashcheck.txt.",
-            "checkpoint": "Before the check, both loads print loaded. After it, the real folder loads and the tampered copy prints a refusal with exit status 1.",
+            "tip": "If you run the pick block twice, the check is inserted twice. To start over, or to pick the other version, paste the block that saves the loader again to rebuild load_model.py.",
+            "action": "Read the loader, paste the second block, write your request, read the two versions, pick one, then run the last block to check your pick.",
+            "checkpoint": "Before the check, both loads print loaded. After it, the real folder loads, the tampered copy prints a refusal with exit status 1, and the last line prints true.",
         },
     ],
     "verify": [

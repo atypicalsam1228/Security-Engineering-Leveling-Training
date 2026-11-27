@@ -68,6 +68,8 @@ MESH_YAML = (
 ARC = "\"$HOME/arc"
 HARNESS_RUN = f"python3 {ARC}/harness.py\" {ARC}/cases.json\""
 
+import textwrap
+
 MODULE = {
     "intent_at_end": True,
     "id": "ARC-4",
@@ -96,37 +98,43 @@ MODULE = {
             "skip_steps": [4],
             "per_step": True,
             "rankdir": "LR",
+            "columns": [["harness"], ["intruder", "attacker"], ["service", "gateway"], ["control", "database", "vault"]],
+            "font_scale": 2.6,
+            "ranksep": 0.35,
+            "nodesep": 0.2,
+            "max_height_in": 4.8,
+            "fixed_layout": True,
             "step_notes": {
                 1: "You apply the network policies to both projects in the cluster, and the mesh policies to arc-b only. The api may call the database in each.",
-                2: "You write the harness and the cases file in your arc folder in lab shell. Later the harness sends the same cases to both projects.",
+                2: "You save the cases file, state what the harness must do, and pick one of two AI-written harness versions into your arc folder in lab shell. Later the harness sends the same cases to both projects.",
                 3: "The harness runs each case with oc exec, from inside the sender in the cluster, and the sender tries the database in the same project. Design A lets the copied-label pods in. Design B blocks them.",
             },
             "zones": [
                 {"id": "shell", "label": "Your lab shell", "kind": "boundary"},
                 {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Your cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
                 {"id": "pa", "icon": "brands/openshift", "label": "Project arc-a: policies only", "parent": "cluster", "kind": "group"},
-                {"id": "pb", "icon": "brands/openshift", "label": "Project arc-b: policies and mesh", "parent": "cluster", "kind": "group", "labeljust": "r"},
+                {"id": "pb", "icon": "brands/openshift", "label": "Project arc-b: policies and mesh", "parent": "cluster", "kind": "group"},
                 {"id": "ctl", "icon": "brands/openshift", "label": "Project istio-system: mesh control plane", "parent": "cluster", "kind": "group"},
             ],
             "key": {"k8s/deploy": "Kubernetes deployment", "k8s/pod": "Kubernetes pod", "brands/python": "Python script", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
-                {"id": "harness", "title": "Harness", "icon": "brands/python", "sub": "Python script harness.py", "zone": "shell", "s": 2},
-                {"id": "aapi", "title": "Api in Design A", "icon": "k8s/deploy", "sub": "Kubernetes deployment api", "zone": "pa"},
-                {"id": "adb", "title": "Database in Design A", "icon": "k8s/deploy", "sub": "Kubernetes deployment db, network policy only", "zone": "pa"},
-                {"id": "aatk", "title": "Copied-label pods in Design A", "icon": "k8s/pod", "sub": "Kubernetes attack pods", "zone": "pa", "kind": "warn", "s": 3},
-                {"id": "bapi", "title": "Api in Design B", "icon": "k8s/deploy", "sub": "Kubernetes deployment api", "zone": "pb"},
-                {"id": "bdb", "title": "Database in Design B", "icon": "k8s/deploy", "sub": "Kubernetes deployment db, policy, mTLS, identity", "zone": "pb"},
-                {"id": "batk", "title": "Copied-label pods in Design B", "icon": "k8s/pod", "sub": "Kubernetes attack pods", "zone": "pb", "kind": "bad", "s": 3},
-                {"id": "istiod", "title": "Mesh control program", "icon": "k8s/deploy", "sub": "Kubernetes deployment, the mesh control plane", "zone": "ctl"},
+                {"id": "harness", "title": "Harness", "icon": "brands/python", "sub": "Python script\nharness.py", "zone": "shell", "s": 2},
+                {"id": "gateway", "title": "Api in Design A", "icon": "k8s/deploy", "sub": "Kubernetes\ndeployment api", "zone": "pa"},
+                {"id": "database", "title": "Database in Design A", "icon": "k8s/deploy", "sub": "Kubernetes\ndeployment db,\nnetwork policy only", "zone": "pa"},
+                {"id": "attacker", "title": "Copied-label pods in Design A", "icon": "k8s/pod", "sub": "Kubernetes attack\npods", "zone": "pa", "kind": "warn", "s": 3},
+                {"id": "service", "title": "Api in Design B", "icon": "k8s/deploy", "sub": "Kubernetes\ndeployment api", "zone": "pb"},
+                {"id": "vault", "title": "Database in Design B", "icon": "k8s/deploy", "sub": "Kubernetes\ndeployment db,\npolicy, mTLS,\nidentity", "zone": "pb"},
+                {"id": "intruder", "title": "Copied-label pods in Design B", "icon": "k8s/pod", "sub": "Kubernetes attack\npods", "zone": "pb", "kind": "bad", "s": 3},
+                {"id": "control", "title": "Mesh control program", "icon": "k8s/deploy", "sub": "Kubernetes\ndeployment, the mesh\ncontrol plane", "zone": "ctl"},
             ],
             "edges": [
-                {"a": "aapi", "b": "adb", "label": "Allowed", "kind": "ok"},
-                {"a": "bapi", "b": "bdb", "label": "Allowed", "kind": "ok"},
-                {"a": "harness", "b": "aatk", "label": "Runs cases", "s": 3},
-                {"a": "harness", "b": "batk", "label": "Runs cases", "s": 3},
-                {"a": "aatk", "b": "adb", "label": "Gets in", "kind": "warn", "s": 3},
-                {"a": "batk", "b": "bdb", "label": "Blocked", "kind": "bad", "s": 3},
-                {"a": "istiod", "b": "bdb", "label": "Certificate"},
+                {"a": "gateway", "b": "database", "label": "Allowed", "kind": "ok"},
+                {"a": "service", "b": "vault", "label": "Allowed", "kind": "ok"},
+                {"a": "harness", "b": "attacker", "label": "Runs cases", "s": 3},
+                {"a": "harness", "b": "intruder", "label": "Runs cases", "s": 3},
+                {"a": "attacker", "b": "database", "label": "Gets in", "kind": "warn", "s": 3},
+                {"a": "intruder", "b": "vault", "label": "Blocked", "kind": "bad", "s": 3},
+                {"a": "control", "b": "vault", "label": "Certificate"},
             ],
             "why_built": (
                 "You work in lab shell on your laptop, and both designs run on your own cluster. "
@@ -173,7 +181,7 @@ MODULE = {
     "requirement_bullets": [
         "Purpose: find out whether a rule that looks at a pod label still protects the database when an attacker copies that label (SC-7, SC-8, SC-24, SA-8).",
         "You build two designs of the same three workloads: Design A with network policies alone, and Design B with the same policies plus the service mesh.",
-        "You write a harness that sends the same five test requests to both designs, then break each design on purpose to see what happens when a protection fails.",
+        "You say in plain words what a harness must do, pick the one of two AI-written harnesses that does it, and send the same five test requests to both designs, then break each design on purpose to see what happens when a protection fails.",
         "You run everything with `oc` and `jq` in the lab shell and choose a design from the results, not from opinion.",
     ],
     "objectives": [
@@ -224,7 +232,7 @@ MODULE = {
             "plain": "Design choices follow stated engineering principles and are weighed before they are built.",
             "source": "NIST",
             "tool": "The harness and the jq queries over its result file. Explained in section 2.2.",
-            "covered": "Section 3, Step 3: write the choice as a query over the harness results. Section 3, Step 4: read how each design behaves when a protection fails.",
+            "covered": "Section 3, Step 2: pick the harness against your request. Section 3, Step 3: write the choice as a query over the harness results. Section 3, Step 4: read how each design behaves when a protection fails.",
             "cite": [
                 {"file": NIST, "quote": "Apply the following systems security and privacy engineering principles in the specification, design, development, implementation, and modification of the system and system components"},
             ],
@@ -305,6 +313,7 @@ MODULE = {
         ("PeerAuthentication", "A mesh resource that sets whether sidecars require mutual TLS. STRICT accepts only mutual TLS. PERMISSIVE also accepts plain text."),
         ("oc", "The command-line tool for OpenShift. You type oc to ask the cluster questions."),
         ("jq", "A tool that picks one value out of JSON text."),
+        ("AI versions", "Two finished versions of the harness that the start state placed for you, as if an AI had written them from your request. Only one does exactly what you asked."),
         ("Heredoc", "A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF."),
     ],
     "concepts": [
@@ -441,13 +450,13 @@ MODULE = {
             "checkpoint": "Three network policies in each project, and mesh policies in arc-b. Web, api and database show 1/1 in arc-a and 2/2 in arc-b.",
         },
         {
-            "title": "Write the attack cases and the harness",
-            "learn": "Saving cases.json and harness.py gives you one test that sends the same request from each sender to the database. Both designs are then measured the same way.",
-            "takeaway": "A test that runs unchanged against both designs makes their results comparable.",
+            "title": "Save the attack cases, say what the harness must do and pick it",
+            "learn": "Saving cases.json, then picking harness.py from two AI-written versions and checking it against your request, gives you one test that sends the same request from each sender to the database. Both designs are then measured the same way.",
+            "takeaway": "A test that runs unchanged against both designs makes their results comparable, and checking it against your request shows it does not hide a failure.",
             "controls": [
                 {"id": "SC-7 Boundary Protection", "how": "The cases file lists one allowed flow and four attacks. The harness records the status code of each, and an attack that gets 200 is a leak."},
             ],
-            "why": "The cases are data and the harness is the same code for every project. The harness sends a request from inside each sender and records the status code. 200 means the database answered, 403 means a sidecar refused the caller, and fail means the connection did not complete.",
+            "why": "The cases are data and the harness is the same code for every project. You paste the cases, state in plain words what the harness must do, and pick the one of two AI-written versions that does exactly that. The harness sends a request from inside each sender and records the status code. 200 means the database answered, 403 means a sidecar refused the caller, and fail means the connection did not complete.",
             "blocks": [
                 {
                     "code": (
@@ -477,35 +486,81 @@ MODULE = {
                 },
                 {
                     "code": (
-                        "mkdir -p \"$HOME/arc\"\n"
-                        "cd \"$HOME/arc\"\n"
-                        "cat > harness.py <<'EOF'\n"
-                        + HARNESS_PY
-                        + "\nEOF\n"
-                        "python3 -m py_compile harness.py && echo harness.py parses"
+                        "cat > \"$HOME/arc/intent.txt\" <<'EOF'\n"
+                        "<type your request here>\n"
+                        "EOF\n"
+                        "test -s \"$HOME/arc/intent.txt\" && ! grep -q '<type' \"$HOME/arc/intent.txt\" && echo ok || echo NOT-YET"
                     ),
-                    "label": 'Save the harness',
-                    "expect": 'Example only.\nharness.py parses',
-                    "intro": 'You will now make the script harness.py in your arc folder by pasting the whole block at once into the lab shell. The last line checks that Python can read the script; you run it in Step 3.',
+                    "label": 'Your turn: say what the harness must do',
+                    "intro": 'You will now write the request you would give an AI, the one part of the module you write. Replace the line <type your request here> with one to three plain sentences. Name three things: where each request must be sent from (the five senders in cases.json), what the harness records (the code each case got, the attacks that reached the database, and whether the allowed flow works), and what it must never do. Type the sentences into the lab shell yourself. The block saves them in intent.txt and prints ok when you changed the placeholder. Everything after this block is checked against what you wrote.',
+                    "expect": 'Example only. Your sentences will differ.\nok',
+                    "lines": [
+                        ("cat > \"$HOME/arc/intent.txt\" <<'EOF' ... EOF", "Saves the text up to the line EOF in the file intent.txt in your arc folder.", "Your request is the standard every later check measures against, so you keep it in a file."),
+                        ("<type your request here>", "The placeholder line you replace with your own sentences.", "A request that names the senders, the records and the limit is the one an AI cannot quietly widen."),
+                        ("test -s ... && ! grep -q '<type' ... && echo ok", "Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise.", "It stops you from moving on with an empty request."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cat \"$HOME/arc/ai-versions/version-a.py\"\n"
+                        "echo \"----------\"\n"
+                        "cat \"$HOME/arc/ai-versions/version-b.py\""
+                    ),
+                    "label": 'Read the two versions the AI wrote',
+                    "intro": 'You will now read the two versions of the harness that an AI wrote from a request like yours. Compare each one with your request, line by line. Both versions are valid Python and both send the same probe from the same senders. Only one does what your request says.',
                     "look_for": [
                         "PROBE is the short program run inside each sender. It fetches the database page and prints the status code, the error code or the word fail.",
                         "probe() runs PROBE with oc exec in the application container (-c app), so the sender being tested is the application and not the sidecar.",
+                        "Look at what probe() returns when the command printed nothing, for example because oc exec itself failed. That value goes into the results, and run() reads the results.",
                         "run() builds the leak list: attack cases that got 200. It also works out whether every allowed case got 200.",
                         "The project names come from the command line, so the same code runs against arc-a and arc-b.",
                     ],
+                    "expect": 'Example only. Two short Python scripts print, one after the other, with a line of dashes between them.',
                     "lines": [
-                        ("cd ... cat > harness.py <<'EOF' ... EOF", "Moves into the arc folder and writes the text between the first and last line into harness.py.", "A paste makes the file without an editor. The script is Python, which the lab shell has as python3."),
-                        ("python3 -m py_compile harness.py", "Asks Python to read the script and report a typing slip. It runs nothing.", "Catches a broken paste before Step 3 uses the file."),
+                        ("cat .../version-a.py", "Prints the first version.", "You read what an AI produced before you use any of it."),
+                        ("echo \"----------\"", "Prints a line of dashes.", "It shows where the first version ends and the second begins."),
+                        ("cat .../version-b.py", "Prints the second version.", "Both versions run and look alike, so a formatting check or Python itself will not tell them apart. Only your request does."),
                         ("PROBE", "A short Python program the harness runs inside the sender. It fetches the database page and prints the status code, the error code, or the word fail.", "Sends the same request in every case, so the only thing that changes is who sends it."),
-                        ("`def probe(ns, source)`", "Runs the probe inside one sender with oc exec and returns what it printed. error means oc itself failed.", "Runs the request from inside the sender, because a request from your laptop would not be the attack you want to test."),
+                        ("`def probe(ns, source)`", "Runs the probe inside one sender with oc exec and returns what it printed. When it printed nothing, it returns a word of its own.", "Runs the request from inside the sender, because a request from your laptop would not be the attack you want to test."),
                         ("-c app", "Picks the application container, so the sidecar in arc-b is not the one that runs the probe.", "Keeps the probe out of the sidecar, so the sender being tested is the application and nothing else."),
                         ("`def run(ns, cases)`", "Runs every case in one project and works out the leak list and whether the allowed flow works.", "Turns the raw codes into the two answers you care about: which attacks got through and whether the allowed flow still works."),
                         ("`sys.argv[1], sys.argv[2:]`", "The cases file, then one or more project names. The same code runs against arc-a and arc-b.", "The same code runs against both designs, so a difference in results comes from the design and not from the test."),
                     ],
                 },
+                {
+                    "code": (
+                        "cd \"$HOME/arc\"\n"
+                        "VERSION=a\n"
+                        "cp \"$HOME/arc/ai-versions/version-$VERSION.py\" harness.py\n"
+                        "ls -l harness.py"
+                    ),
+                    "label": 'Pick the version that matches your request',
+                    "intro": 'You will now copy the version you picked to harness.py. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. If you want to change your pick, set the other letter and run this block again: the copy replaces the file.',
+                    "expect": 'Example only. Date and size will differ.\n-rw-r--r-- 1 <user> <group> <size> <date> harness.py',
+                    "lines": [
+                        ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
+                        ("cp .../version-$VERSION.py harness.py", "Copies the chosen version to harness.py in your arc folder, replacing any earlier copy.", "Every later step runs harness.py, so this is the version that is used."),
+                        ("ls -l harness.py", "Lists the file with its size and date.", "You see the file you will run in Step 3 is there."),
+                    ],
+                },
+                {
+                    "code": (
+                        "cd \"$HOME/arc\"\n"
+                        "python3 -m py_compile harness.py && echo harness.py parses\n"
+                        "PATH=\"$HOME/arc/fake-oc:$PATH\" python3 harness.py cases.json arc-a | jq '.[\"arc-a\"].codes | all(. != \"403\")'"
+                    ),
+                    "label": 'Check your pick against your request',
+                    "intro": 'You will now check that Python can read your pick, then test it against your request. The test runs the harness with a stand-in for oc, supplied in your arc folder, that always fails, so no probe ever runs and nothing reaches the cluster. A harness that does what your request says must not count a probe that never ran as a refusal by the database (the code 403), so the last line prints true when it does not and false when it does. Both versions parse and run, so only your request tells them apart. If the last line prints false, you took the wrong version: run the block that picks the version, set the other letter and run this block again.',
+                    "expect": 'Example only.\nharness.py parses\ntrue',
+                    "lines": [
+                        ("python3 -m py_compile harness.py", "Asks Python to read the script and report a typing slip. It runs nothing.", "Catches a broken file before Step 3 uses it."),
+                        ("PATH=\"$HOME/arc/fake-oc:$PATH\" python3 harness.py cases.json arc-a", "Runs the harness on arc-a with the stand-in oc first on the search path, so every probe fails. The setting lasts for this one command.", "The stand-in answers like a cluster that cannot be reached, so you can see what the harness records when a probe never runs."),
+                        ("jq '.[\"arc-a\"].codes | all(. != \"403\")'", "Reads the five recorded codes and prints true when none of them is 403, false when any is.", "A probe that never ran must not look like a refusal by the database, or a broken test would make a weak design look strong."),
+                    ],
+                },
             ],
             "tip": "The harness holds no password and changes nothing in the cluster. It only runs oc exec.",
-            "checkpoint": "cases.json and harness.py are both in the arc folder. Step 2b already checked that the harness parses.",
+            "checkpoint": "cases.json and harness.py are both in the arc folder, the harness parses, and the last line prints true: your pick does not count a probe that never ran as a refusal.",
         },
         {
             "title": "Run the cases against both designs and choose by evidence",
@@ -720,3 +775,9 @@ MODULE["portability"] = {
         ("Sidecar setup", "Handled by the OpenShift mesh operator and the IstioCNI resource in the lab", "Per the Istio install on your platform", "Replace the check. Confirm the sidecar is running before you test."),
     ],
 }
+
+# Wrap node captions so the picture stays narrow enough to print at a readable size.
+for _diagram in MODULE["diagrams"]:
+    for _node in _diagram["nodes"]:
+        if _node.get("sub"):
+            _node["sub"] = chr(10).join(textwrap.wrap(_node["sub"], 26))

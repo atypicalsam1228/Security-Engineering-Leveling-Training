@@ -12,10 +12,10 @@
 ## Section 1. Module Overview
 
 - Purpose: show that refusals at the gateway are watched, that a rule turns a burst of them into an alert, and that a person has steps to follow when it fires.
-- You send records, search them, write one rule yourself, and carry out the response. The first rule you are given misses the abuse, so you see why it must be written.
+- You send records, search them, say in plain words what the rule must do, pick the AI version of the decision line that matches, and carry out the response. The first rule you are given misses the abuse, so you see why the decision line matters.
 - You test one run that must not alert, one that must, and one token that must stop working.
 
-- **Skill:** Ship gateway request records to a log store, write a rule that alerts on a burst of refusals, and follow a runbook to contain and recover.
+- **Skill:** Ship gateway request records to a log store, pick and check a rule that alerts on a burst of refusals, and follow a runbook to contain and recover.
 - **Tools:** `ship.py` sends gateway records to Loki; `detect.py` searches them with LogQL and raises the alert; `oc` and `openssl` replace the token.
 - **Security Function:** Detects repeated refused requests to the model gateway and starts a response that cuts off the abuser.
 - **NIST SI-4 System Monitoring:** `detect.py` watches the gateway records for refused requests and raises an alert on a burst.
@@ -305,14 +305,15 @@ shipped 8 records for run abuse-1
 - **AU-6:** You review a run of refused requests by status and see the pattern.
 - **SI-4:** The refusals are the indicator that the rule in Step 3 will watch for.
 
-### Step 3. Write the rule that raises the alert (SI-4 System Monitoring)
+### Step 3. Pick the rule that raises the alert (SI-4 System Monitoring)
 
-**Learning point: A rule has two parts: a search that counts and a decision line that compares the count with a limit. The first version always says no, and so it misses the abuse you just made.**
+**Learning point: A rule has two parts: a search that counts and a decision line that compares the count with a limit. The first version always says no, and so it misses the abuse you just made. Two AI versions of the decision line look alike, and only a check against your request tells them apart.**
 
 - detect.py is supplied with the search, the limit and the output.
 - The decision line is a stub that returns False.
-- You write the one line that compares the count with the limit.
-- The reference line is in the lines table of the second block, so try before you read it.
+- You write only your request in plain words: what happens above the limit, and what happens at the limit or below it.
+- Two versions of the one line that compares the count with the limit, written by an AI from a request like yours, are placed for you to read.
+- You pick one, and a check prints true or false against your request.
 
 What this step adds (thick lines and outlines are new):
 
@@ -356,7 +357,8 @@ def main():
     print("ok     run " + run + "  " + str(count) + " rejected requests")
 
 
-main()
+if __name__ == "__main__":
+    main()
 EOF
 python3 detect.py normal-1; echo "exit status: $?"
 python3 detect.py abuse-1; echo "exit status: $?"
@@ -380,23 +382,110 @@ exit status: 0
 | return int(float(result[0]["value"][1])) if result else 0 | Takes the number out of Loki's answer, or 0 when nothing matched. | No matching record means no refusals. |
 | return False  # replace this line | The stub. It never says abuse. | It misses the abuse run, which is the gap to close. |
 | sys.exit(2) | Ends with status 2 when it alerts. | A schedule or a person can tell an alert from a normal run by this number. |
+| if __name__ == "__main__": main() | Runs the search only when you start the file, not when another script loads it. | The check in this step loads the file to test the decision line alone, without asking Loki. |
 
-#### 3b. Write the decision line and run both runs again
+#### 3b. Your turn: say what the decision line must do
 
-You will now write the decision line yourself.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- In rule.txt, write one line, indented four spaces, that returns true when the count is greater than the limit.
-- The block shows the answer in its lines table.
-- Replace the line in rule.txt with your own and compare.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: what the line must answer when the count of refused requests is more than the limit, what it must answer when the count is exactly the limit or less, and where the limit comes from (the named value THRESHOLD, not a number typed into the line).
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- The check after you pick a version measures the pick against what you wrote.
+
+```bash
+cat > /workspace/ai-3/intent.txt <<'EOF'
+<type your request here>
+EOF
+test -s /workspace/ai-3/intent.txt && ! grep -q '<type' /workspace/ai-3/intent.txt && echo ok || echo NOT-YET
+```
+
+**Expected output:**
+
+```
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > /workspace/ai-3/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt in your working folder. | Your request is the standard the check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that says what happens at the limit as well as above it is one an AI cannot quietly shift by one. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 3c. Read the two versions the AI wrote
+
+You will now read the two versions of the decision line that an AI wrote from a request like yours.
+
+- Each is one line that takes the place of the stub.
+- Compare each one with your request, character by character.
+- Look for these as you read: where the limit comes from, and the symbol that compares the count with it.
+- Only one version stays quiet at exactly the limit.
+
+```bash
+cat /workspace/ai-3/ai-versions/version-a.txt
+echo "----------"
+cat /workspace/ai-3/ai-versions/version-b.txt
+```
+
+**Expected output:**
+
+```
+Example only. Two lines print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.txt | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.txt | Prints the second version. | Both versions are valid Python and both alert on the abuse run, so running the rule on the two runs will not tell them apart. The difference is at the limit. |
+
+#### 3d. Pick the version that matches your request
+
+You will now put the version you picked in place of the stub in detect.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command swaps the stub for that version and shows the function.
+- If you want to change your pick, paste the first block of this step again to save detect.py with the stub, then run this one again.
 
 ```bash
 cd /workspace/ai-3
-cat > rule.txt <<'EOF'
+VERSION=a
+sed -i -e "/return False  # replace this line/r /workspace/ai-3/ai-versions/version-$VERSION.txt" -e '/return False  # replace this line/d' detect.py
+sed -n '/^def is_abuse/,/^def main/p' detect.py
+```
+
+**Expected output:**
+
+```
+Example only. The decision function prints with the line you picked in place of the stub.
+def is_abuse(count):
     return count > THRESHOLD
-EOF
-sed -i -e '/return False  # replace this line/r rule.txt' -e '/return False  # replace this line/d' detect.py
+
+
+def main():
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| sed -i -e '/return False  # replace this line/r .../version-$VERSION.txt' -e '/return False  # replace this line/d' detect.py | Puts the chosen version after the stub line and then deletes the stub line. | You change the file without retyping it. |
+| sed -n '/^def is_abuse/,/^def main/p' detect.py | Prints the file from the line def is_abuse to the line def main. | You read back what you added, in the place it will run. |
+
+#### 3e. Check your pick and run both runs again
+
+You will now run the rule on both runs and test your pick against your request.
+
+- The last line prints true when a count of 5 gives no alert and a count of 6 does, and false otherwise.
+- Both versions give the same answers on the two runs, because the abuse run has 8 refusals, so the last line is the one that tells them apart.
+- If it prints false, you took the version that alerts at the limit: paste the first block of this step again, pick the other version, and run this block again.
+
+```bash
+cd /workspace/ai-3
 python3 detect.py normal-1; echo "exit status: $?"
 python3 detect.py abuse-1; echo "exit status: $?"
+python3 -c "import detect; print(str(detect.is_abuse(5) is False and detect.is_abuse(6) is True).lower())"
 ```
 
 **Expected output:**
@@ -407,25 +496,25 @@ ok     run normal-1  0 rejected requests
 exit status: 0
 ALERT  run abuse-1  8 rejected requests, limit 5
 exit status: 2
+true
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| return count > THRESHOLD | The reference line. True when the count is more than the limit. | This is the decision. Greater than means exactly 5 refusals do not alert and 6 do. |
-| sed -i -e '/return False  # replace this line/r rule.txt' -e '/return False  # replace this line/d' detect.py | Puts the contents of rule.txt after the stub line and then deletes the stub line. | You change the file without retyping it. |
 | python3 detect.py abuse-1; echo "exit status: $?" | Runs the rule on the abuse run and prints the exit status. | The abuse run that passed before must now alert with status 2. |
+| python3 -c "import detect; ..." | Loads detect.py and asks the decision line two questions: does a count of 5 alert, and does a count of 6 alert. Prints true only when the answers are no and yes. | A limit of 5 means more than 5 refusals is abuse. Exactly 5 must stay quiet. A version that alerts at 5 is valid, passes both runs, and raises a false alarm one request early. |
 
-> **TIP:** If the second block is run twice, the stub is already gone and the file is unchanged, so the result is the same. To start over, paste the first block again.
+> **TIP:** Once the stub is gone, running the pick block again changes nothing. To start over, or to pick the other version, paste the first block of this step again to save detect.py with the stub.
 
-> **YOUR TURN:** Paste the first block, write the line in rule.txt, then paste the second block.
+> **YOUR TURN:** Paste the first block, write your request, read the two versions, pick one, then run the last block to check your pick.
 
-> **CHECKPOINT:** Before the line, both runs print ok. After it, normal-1 prints ok with status 0 and abuse-1 prints ALERT with status 2.
+> **CHECKPOINT:** Before the line, both runs print ok. After it, normal-1 prints ok with status 0, abuse-1 prints ALERT with status 2, and the last line prints true.
 
 > **TAKEAWAY:** Run a rule on a known bad case, because a rule that has never alerted may never be able to.
 
 **How this meets the control**
 
-- **SI-4:** You write the decision line that turns the count of refused requests into an alert.
+- **SI-4:** You say what the decision line must do, pick the AI version that matches and check it, so the count of refused requests turns into an alert.
 
 ### Step 4. Find the source, write the runbook and replace the token (IR-4 Incident Handling, AU-6 Audit Record Review, Analysis, and Reporting)
 
@@ -736,6 +825,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Exit status | A number a command leaves behind when it ends. 0 means success and anything else means a problem. |
 | False alarm | An alert that fires when nothing is wrong. A good rule stays quiet for normal use. |
 | Gateway log | The line the gateway writes for every request: who sent it, what they asked for and the status number of the answer. |
+| grep | A command that prints only the lines that match a pattern. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |
 | Image | A packaged copy of a program and everything it needs to run. A container starts from an image. |

@@ -496,10 +496,11 @@ namespace/agents created
 
 ### Step 2. Refuse agent workloads that carry write power or secrets (AC-6 Least Privilege)
 
-**Learning point: Apply three guardrail policies that refuse any agent pod, role or binding that carries write power, an extra identity, or secrets. Write the cluster-wide binding rule yourself and check it against two dry-run attempts.**
+**Learning point: Apply three guardrail policies that refuse any agent pod, role or binding that carries write power, an extra identity, or secrets. Say what the cluster-wide binding rule must refuse, pick the AI-written version that does, and check it against three dry-run attempts.**
 
 - A validate rule checks an object when it is created and refuses it with a message when it does not match the pattern.
-- The first two guardrail files are supplied; you write the third (cluster-wide bindings) yourself.
+- The first two guardrail files are supplied.
+- For the third (cluster-wide bindings) you say in plain words what it must refuse, read two AI-written versions of the half that decides, and pick one.
 
 What this step adds (thick lines and outlines are new):
 
@@ -512,7 +513,7 @@ What this step adds (thick lines and outlines are new):
 You will now make the file agent-guardrails.yaml, in the same folder, by pasting the whole block into the lab shell.
 
 - The command prints ok when agent-guardrails.yaml has content.
-- Read the two rules in the block first; they show the pattern for the rule you write in 2d.
+- Read the two rules in the block first; the third policy follows the same pattern.
 
 ```bash
 cd /workspace/aid-5/guardrails
@@ -653,9 +654,9 @@ ok
 
 #### 2c. Save the top of the cluster-wide binding policy
 
-You will now save the top half of the policy you write: the policy name and the match that picks out cluster role bindings (role bindings that work in every project).
+You will now save the top half of the cluster-wide binding policy: the policy name and the match that picks out cluster role bindings (role bindings that work in every project).
 
-- The finished policy must refuse a cluster role binding that names the identity agent-runner and allow every other one.
+- The half that decides comes from the version you pick in 2f, and the finished policy must refuse a cluster role binding that names the identity agent-runner and allow every other one.
 - The command prints ok when the file has content.
 
 ```bash
@@ -691,54 +692,102 @@ ok
 | test -s agent-guardrails-cluster.yaml && echo ok \|\| echo EMPTY | Prints ok if the file has content and EMPTY if it has none. | Pasting the block twice can leave the file empty. If EMPTY shows, paste the block again. |
 | kinds: ["ClusterRoleBinding"] | Picks out cluster role bindings. There is no project selector, because a cluster role binding belongs to no project. | The rule must see the object that could escape the limit of one project. |
 
-#### 2d. Write the half that decides
+#### 2d. Your turn: say what the cluster-wide binding rule must refuse
 
-You will now write the half that decides.
+You will now write the request you would give an AI for the half of the policy that decides, the one part of this step you write.
 
-- The spec is: refuse any cluster role binding that has a subject (the identity a binding is given to) named agent-runner, and allow every other cluster role binding.
-- Type the block below and replace each WRITE part with your own text before you run it.
-- The read-only-roles rule in 2b is the pattern: it counts the unwanted values and refuses when the count is more than 0.
-- The subjects are the list request.object.subjects, and the filter [?name=='agent-runner'] keeps the ones named agent-runner.
-- In the expression, put the empty-list fallback and the pipe to length(@) after the filter [?name=='agent-runner'], as in 2b.
-- Do not open the reference answer in 2f yet.
-- Running the block adds to the file, so if you get it wrong, run block 2c again to start the file over.
+- Replace the line <type your request here> with one to three plain sentences.
+- Name three things: the kind of object the rule looks at (cluster role bindings), the identity it must keep out of them, and what must stay allowed.
+- Say where the rule applies, in one project or in every project.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/aid-5/guardrails
-cat >> agent-guardrails-cluster.yaml <<'EOF'
-      validate:
-        failureAction: Enforce
-        message: "WRITE: one sentence that says what was refused and why"
-        deny:
-          conditions:
-            any:
-              - key: "{{ WRITE: the number of subjects named agent-runner }}"
-                operator: WRITE
-                value: WRITE
+cat > /workspace/aid-5/intent.txt <<'EOF'
+<type your request here>
 EOF
+test -s /workspace/aid-5/intent.txt && ! grep -q '<type' /workspace/aid-5/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. Saving a file prints nothing.
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat >> agent-guardrails-cluster.yaml <<'EOF' | Adds to the end of the file. The top half stays. | The top half is already right, so you write only the part that decides. |
-| failureAction: Enforce | Refuse the request. Audit would only report it. | Audit would only report a violation, and Enforce is what makes the policy a guardrail. |
-| message: WRITE | The sentence a person sees when the request is refused. Say what was refused and why. | A refusal that explains itself saves a developer from guessing. |
-| deny: conditions: any: | The request is refused when any listed condition is true. | Refusing on a true condition is the pattern the roles rule in 2b uses. |
-| key: WRITE | A JMESPath expression in double curly brackets that gives the number of subjects named agent-runner. | A count is a number you can compare, and it is 0 for every other binding. |
-| operator and value: WRITE | The comparison that is true when the count is more than 0. | The comparison decides between refuse and allow, so it is the part to get exactly right. |
+| cat > /workspace/aid-5/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the folder with the policy files. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the object, the identity, where it applies and what stays allowed is the one an AI cannot narrow. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 2e. Check your policy
+#### 2e. Read the two versions the AI wrote
 
-You will now check your policy on the server, apply it, and try two cluster role bindings as a dry run, so nothing is created.
+You will now read the two versions of the half that decides, which an AI wrote from a request like yours.
 
-- The first dry-run binding must be refused and the second must be allowed.
-- An error right after the copy usually means agent-guardrails-cluster.yaml is empty: paste the two blocks again.
+- Each one goes under the top half you saved in 2c.
+- Compare each with your request, line by line.
+- Look for these as you read: the filter inside the square brackets after subjects, any extra condition in it, and the comparison at the end.
+- Both versions are valid and both use Enforce.
+- Only one refuses an agent-runner binding wherever it comes from.
+
+```bash
+cat /workspace/aid-5/ai-versions/cluster-a.yaml
+echo "----------"
+cat /workspace/aid-5/ai-versions/cluster-b.yaml
+```
+
+**Expected output:**
+
+```
+Example only. Two short blocks of YAML print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../cluster-a.yaml | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../cluster-b.yaml | Prints the second version. | Both versions pass the server check and read well. The difference is in which bindings they refuse, so a syntax check will not tell them apart. |
+
+#### 2f. Pick the version that matches your request
+
+You will now add the version you picked to agent-guardrails-cluster.yaml.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command adds that version to the end of the file and shows the last lines.
+- Running it adds again, so to change your pick, run block 2c to start the file over, then run this block with the other letter.
+
+```bash
+cd /workspace/aid-5/guardrails
+VERSION=a
+cat /workspace/aid-5/ai-versions/cluster-$VERSION.yaml >> agent-guardrails-cluster.yaml
+tail -n 12 agent-guardrails-cluster.yaml
+```
+
+**Expected output:**
+
+```
+Example only. The last twelve lines of the file print: the end of the match and the whole validate part.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cd /workspace/aid-5/guardrails | Moves into the folder from Step 1. | The file you add to is in that folder. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../cluster-$VERSION.yaml >> agent-guardrails-cluster.yaml | Adds the chosen version to the end of the file. >> adds to a file and > replaces it. | The chosen version completes the policy that 2c started. |
+| tail -n 12 agent-guardrails-cluster.yaml | Prints the last twelve lines of the file. | You read back what you put in place. |
+
+#### 2g. Check your pick against three bindings
+
+You will now check your policy on the server, apply it, and try cluster role bindings as a dry run, so nothing is created.
+
+- The first try is printed so you can read the refusal.
+- Then three lines print true or false: true when agent-runner from the project agents is refused, true when agent-runner from the project agents-b is refused, and true when a binding for someone else is allowed.
+- The wider version refuses only the first, so it prints true, false, true: it is valid, passes the server check and refuses the case you would try first, and only the second project shows it is narrower than your request.
+- If any line prints false, run block 2c to start the file over, pick the other version in the pick block, and run this block again.
+- An error right after the copy usually means agent-guardrails-cluster.yaml is empty: run 2c and the pick block again.
 
 ```bash
 cd /workspace/aid-5/guardrails
@@ -746,7 +795,9 @@ oc apply -f agent-guardrails-cluster.yaml --dry-run=server
 oc apply -f agent-guardrails-cluster.yaml
 sleep 5
 oc create clusterrolebinding try-agent --clusterrole=view --serviceaccount=agents:agent-runner --dry-run=server 2>&1 | head -n 8
-oc create clusterrolebinding try-other --clusterrole=view --user=someone-else --dry-run=server 2>&1 | head -n 8
+oc create clusterrolebinding try-agent --clusterrole=view --serviceaccount=agents:agent-runner --dry-run=server 2>&1 | grep -q 'denied the request' && echo true || echo false
+oc create clusterrolebinding try-agent-b --clusterrole=view --serviceaccount=agents-b:agent-runner --dry-run=server 2>&1 | grep -q 'denied the request' && echo true || echo false
+oc create clusterrolebinding try-other --clusterrole=view --user=someone-else --dry-run=server >/dev/null 2>&1 && echo true || echo false
 ```
 
 **Expected output:**
@@ -760,50 +811,23 @@ error: failed to create clusterrolebinding: admission webhook "<name>" denied th
 resource ClusterRoleBinding//try-agent was blocked due to the following policies
 
 agent-guardrails-cluster:
-  <rule name>: <your message>
-clusterrolebinding.rbac.authorization.k8s.io/try-other created (server dry run)
+  <rule name>: <the message in your pick>
+true
+true
+true
 Warnings about ClusterPolicy being deprecated, or about kyverno-reports-controller permissions, may print as well. They are harmless.
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cd /workspace/aid-5/guardrails | Moves into the folder from Step 1. | Your file is in that folder. |
 | --dry-run=server (first line) | Asks the cluster to check your policy without saving it. A mistake in the expression shows up here. | A server check is the quickest way to find a typo. |
-| oc apply -f agent-guardrails-cluster.yaml | Saves your policy. | The policy must exist before it can refuse anything. |
-| --serviceaccount=agents:agent-runner | Tries a cluster role binding for the agent identity. Your policy must refuse it, and the output shows your message. | This is the case the policy exists for. |
-| --user=someone-else | Tries a cluster role binding for another identity. Your policy must allow it. | A guardrail that refuses everything is not a guardrail, so you test the allowed case too. |
-| 2>&1 \| head -n 8 | Shows the first eight lines of the answer, including an error. The refusal message is on line 6, so a shorter cut would hide it. | A refusal arrives as an error, and you want to read it. |
+| oc apply -f agent-guardrails-cluster.yaml | Saves your policy. Applying again over an earlier pick replaces it. | The policy must exist before it can refuse anything. |
+| --serviceaccount=agents:agent-runner ... \| head -n 8 | Tries a cluster role binding for the agent identity in the project agents and shows the first eight lines of the answer. The refusal message is on line 6, so a shorter cut would hide it. | This is the case the policy exists for, and you read the refusal. |
+| ... \| grep -q 'denied the request' && echo true \|\| echo false | Tries the same binding and prints true when the answer says the request was denied, and false when it was not. | One word tells you whether the policy refused it. |
+| --serviceaccount=agents-b:agent-runner | Tries the same identity from a second agent project. Your request said the identity must be kept out of cluster-wide bindings in every project, so this must also be refused. | A rule that holds for one project and not for the next is the gap an AI can leave without anyone seeing it. |
+| --user=someone-else ... && echo true \|\| echo false | Tries a cluster role binding for another identity and prints true when it is allowed. | A guardrail that refuses everything is not a guardrail, so you test the allowed case too. |
 
-#### 2f. Compare with the reference answer
-
-You will now compare your file with the reference answer, a file the start state saved in /workspace/aid-5/answers, but only after you have tried and run the check above.
-
-- The command prints the lines where your file differs from the reference.
-- A different message or a different way of writing the same test is fine; what matters is the two results of the check above.
-- The two commented lines are for when yours still does not work after two tries: remove the # to copy the reference over yours, so the rest of the module works.
-
-```bash
-cd /workspace/aid-5/guardrails
-diff agent-guardrails-cluster.yaml ../answers/agent-guardrails-cluster.answer.yaml && echo "same as the reference"
-# Only if yours still does not work after two tries, use the reference:
-# cp ../answers/agent-guardrails-cluster.answer.yaml agent-guardrails-cluster.yaml
-```
-
-**Expected output:**
-
-```
-Example only. The lines that differ are shown, or the words same as the reference.
-< message: "<your message>"
----
-> message: "The agent-runner identity must not be bound cluster-wide."
-```
-
-| Part | What it does | Why you run it |
-| --- | --- | --- |
-| diff yours reference | Prints the lines that differ between your file and the reference. It prints nothing when they are the same. | Comparing after you tried shows what you missed without giving the answer away first. |
-| # cp ... (commented out) | Copies the reference over your file when the # is removed. | A stuck policy would break Test 2 and Step 4, so there is a safe way forward. |
-
-#### 2g. Check, apply and list the guardrail policies
+#### 2h. Check, apply and list the guardrail policies
 
 You will now check the three guardrail policies on the server, apply them, and list all six policies.
 
@@ -819,7 +843,7 @@ oc get clusterpolicy agent-baseline agent-binding agent-network agent-guardrails
 **Expected output:**
 
 ```
-Example only. The wording comes from oc. A line says configured instead of created for a policy that already exists, for example agent-guardrails-cluster after Step 2e. Warning lines about deprecated ClusterPolicy and reports-controller permissions may also appear.
+Example only. The wording comes from oc. A line says configured instead of created for a policy that already exists, for example agent-guardrails-cluster after Step 2g. Warning lines about deprecated ClusterPolicy and reports-controller permissions may also appear.
 clusterpolicy.kyverno.io/agent-guardrails created (server dry run)
 clusterpolicy.kyverno.io/agent-guardrails-roles created (server dry run)
 clusterpolicy.kyverno.io/agent-guardrails-cluster created (server dry run)
@@ -835,13 +859,13 @@ clusterpolicy.kyverno.io/agent-guardrails-cluster created
 | --dry-run=server | Asks the cluster to check the policies without saving them. A mistake in a JMESPath expression (a small language for picking values out of data) shows up here. | A mistake in a JMESPath expression shows up here, before the policy can block or admit the wrong things. |
 | oc get clusterpolicy ... | Lists the three baseline and the three guardrail policies and whether each is ready. | A policy that is not ready protects nothing, so you confirm that it is. |
 
-![Output from a real lab run: Check, apply and list the guardrail policies](img/AID-5-shot-2g.png)
+![Output from a real lab run: Check, apply and list the guardrail policies](img/AID-5-shot-2h.png)
 
 > **SECURITY:** The role rule counts values that are not on the allowed list instead of looking for known bad verbs such as delete. A list of known bad verbs misses the one nobody thought of, such as impersonate (act as another identity) or escalate (hand out more power).
 
-> **YOUR TURN:** Paste the first two guardrail files, save the top of the third and write its deciding half, check it, compare it with the reference, then validate and apply all three and list the policies.
+> **YOUR TURN:** Paste the first two guardrail files, save the top of the third, write your request, read the two versions, pick one and check it, then validate and apply all three and list the policies.
 
-> **CHECKPOINT:** Your policy refuses the cluster role binding for agent-runner with your message and allows the one for someone-else. All six policies show READY true. The generated role from Step 1 still exists, because it passed the rules.
+> **CHECKPOINT:** Your pick refuses the cluster role binding for agent-runner from agents and from agents-b, with its message, and allows the one for someone-else: the three check lines print true. All six policies show READY true. The generated role from Step 1 still exists, because it passed the rules.
 
 > **TAKEAWAY:** Counting values that are not on the allowed list catches the verb nobody thought of, which a list of known bad verbs misses.
 
@@ -1387,7 +1411,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Container | A sealed box that holds one program and everything it needs to run. |
 | Controller | A program in the cluster that keeps the real state matching what you asked for. |
 | Deny by default and allow by exception | Block every connection, then allow only the ones on a short list. |
-| diff | A command that shows the differences between two files. |
 | DNS | The system that turns names into network addresses. |
 | Drift | When the real system no longer matches what the files say it should be. |
 | Dry run | A check that reads and validates a request without making any change. |
@@ -1396,6 +1419,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Exit status | A number a command leaves behind when it ends. 0 means success and anything else means a problem. |
 | Generate rule | A Kyverno rule that creates other objects when a trigger object appears, and keeps them in step. |
 | Grafana | The dashboard and alerting tool in the lab. It reads logs from Loki. |
+| grep | A command that prints only the lines that match a pattern. |
 | Guardrail | A limit enforced by the platform around an agent, so it holds whatever the agent or its author does. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | Identity | The name the cluster knows a user or a program by. It decides what that user or program may do. |
@@ -1417,7 +1441,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | NIST | The US National Institute of Standards and Technology. It publishes the security control catalog these modules cite. |
 | oc | The command-line tool for OpenShift. You type oc to ask the cluster questions. |
 | OpenShift | The Red Hat platform your lab cluster runs on. It is Kubernetes with extra security and tools built in. |
-| Operator | A program that installs and looks after another tool inside the cluster. |
 | Pipeline | A set of automated steps that run in order, such as scan, check and sign. |
 | Pod | The smallest running unit on the cluster: one or more containers together. |
 | Policy | A set of rules written down so that a tool can enforce them. |

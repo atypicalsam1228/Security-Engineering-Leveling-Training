@@ -292,7 +292,7 @@ Example only.
 | high-fixable-exposed | Block a HIGH finding with a fix at once when the application is reachable from outside. | On an exposed application a fixable HIGH should not wait for the clock. |
 | known-exploited | Block any finding whose CVE ID is on the known-exploited list, with a fix or without one, at any severity. | Exploitation has been seen, so waiting for the clock or for a fix is not a safe default. |
 
-> **YOUR TURN:** Run the first two blocks and read the counts. Paste the policy block to create policy.json. The file reference-rule_match.py is now in your folder: do not open it yet. Step 2 says when.
+> **YOUR TURN:** Run the first two blocks and read the counts. Paste the policy block to create policy.json. The file reference-rule_match.py is now in your folder as an answer key for the lab; the exercise does not use it.
 
 > **CHECKPOINT:** You can say how many findings the broadest rule would block compared with the fixable-only rule, the list holds more than zero IDs, and policy.json is saved.
 
@@ -307,7 +307,7 @@ Example only.
 **Learning point: Writing the matches function and checking it against ten known cases proves the gate will block what it should and pass what it should, before the gate itself is assembled.**
 
 - The gate rests on one small function, matches, which decides whether one finding matches one rule.
-- You write the last three of its five conditions yourself from the spec below, and a supplied check tells you whether your function gives the right answer for ten cases.
+- You state the last three of its five conditions in your own words, pick the one of two AI-written versions that follows them, and a supplied check tells you whether your function gives the right answer for ten cases.
 - Read gate_rules.py and gate_exceptions.py first; you do not write them.
 - gate_rules.py calls your function for each rule and lists the findings that block, and gate_exceptions.py reads the exceptions file and classifies each entry as active, expired or invalid.
 
@@ -315,7 +315,7 @@ What this step adds (thick lines and outlines are new):
 
 ![A shared gate that every team pipeline inherits, after step 2](img/VM-5-step-2.png)
 
-- You write the rule check in your folder in lab shell and read the exceptions code. The exceptions are a file named exceptions.json in the folder .vm of the team's repository on Gitea.
+- You state the rule check in plain words, pick the one of two AI-written versions in your folder in lab shell, and read the exceptions code. The exceptions are a file named exceptions.json in the folder .vm of the team's repository on Gitea.
 
 #### 2a. Read the two supplied files
 
@@ -325,7 +325,7 @@ You will now print the two supplied files, which Step 1 copied into your folder.
 
 Look for these as you read:
 
-- gate_rules.py takes matches from a file named rule_match.py, which you write in the next block.
+- gate_rules.py takes matches from a file named rule_match.py, which you build in the next blocks.
 - evaluate skips any finding excused by an active exception before it looks at the rules, and marks each remaining finding as exploited when its ID is on the list.
 - Each blocking record names the rules it matched and the age of the finding.
 - REQUIRED lists the fields every entry must have, filled in. An empty reason makes the entry invalid.
@@ -361,14 +361,14 @@ Example only. The text of the two files, about 50 lines in all.
 
 You will now create rule_match.py with the function header and its first two conditions already written.
 
-- You add the rest in the next block.
-- Pasting this block again starts the file over.
+- The last lines are picked in the blocks that follow.
+- Pasting this block again starts the file over, which is how you retry the pick.
 
 Look for these as you read:
 
 - The function takes the rule from policy.json, one finding, the finding's age in days, and the exposure the pipeline was given.
-- Each condition is an if that returns False when the rule names a condition the finding does not meet. Your three conditions follow the same pattern.
-- If every if passes, the function must still end with a return that gives True or False. You write that.
+- Each condition is an if that returns False when the rule names a condition the finding does not meet. The three conditions you pick follow the same pattern.
+- If every if passes, the function must still end with a return that gives True or False. The version you pick supplies that.
 
 ```bash
 cd /workspace/vm-5
@@ -402,49 +402,104 @@ Example only.
 | if "fix" in rule and ... != rule["fix"] | Returns False when the rule says fix true or false and the finding disagrees. A finding with an empty fix text counts as having no fix. | The second condition. A rule that does not name fix is not checked. |
 | wc -l rule_match.py | Counts the lines of the file. | A quick check that the paste arrived whole. |
 
-#### 2c. Add your three conditions to rule_match.py
+#### 2c. Your turn: say what the last three conditions must do
 
-You will now add the rest of the function.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- Before you run this block, delete the four comment lines and type your own code in their place, with four spaces at the start of each line.
-- The double >> adds to the end of the file, so run this block only once; to start again, run the previous block first.
-
-Look for these as you read:
-
-- Write conditions 3 and 4 as if statements like the two you were given. The last line is a return, not an if.
-- Python needs the four spaces at the start of every line. Without them it stops with an indentation error.
-- Run as it is, this block adds only comments, and the check in the next block will say which cases fail. That is a safe way to see what is missing.
+- The first two conditions of the function, severity and fix, are given.
+- Replace the line <type your request here> with one to three plain sentences about the other conditions.
+- Say what the known-exploited flag must do, what the rule's minimum age must do (say whether a finding exactly that old counts), what the exposure must do, and what happens to a condition the rule does not name.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
 
 ```bash
-cd /workspace/vm-5
-cat >> rule_match.py <<'EOF'
-    # Write three conditions here. Indent each line by four spaces.
-    # Condition 3: if the rule names "exploited", return False unless the finding's "exploited" equals it.
-    # Condition 4: return False if age_days is less than the rule's "min_age_days" (a rule that has none means 0).
-    # Last line: return True only when the rule's "exposure" equals the exposure given (a rule that names none matches any exposure).
+cat > /workspace/vm-5/intent.txt <<'EOF'
+<type your request here>
 EOF
-wc -l rule_match.py
+test -s /workspace/vm-5/intent.txt && ! grep -q '<type' /workspace/vm-5/intent.txt && echo ok || echo NOT-YET
 ```
 
 **Expected output:**
 
 ```
-Example only. Run as given, with only the four comment lines added, the count is 13. Your count depends on how you write the lines, and the reference answer gives 14.
-13 rule_match.py
+Example only. Your sentences will differ.
+ok
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cat >> rule_match.py <<'EOF' ... EOF | Adds the lines you type to the end of the file. The double >> adds and does not start new. | The first half of the function stays as given, and only your part is new. |
-| Condition 3 | The finding's exploited flag must equal the one the rule names. gate_rules.py sets the flag from the known-exploited list. | This is how the known-exploited rule matches only listed findings. |
-| Condition 4 | A finding younger than the rule's minimum age does not match. A rule with no minimum uses 0, so every age passes. | This is how the overdue rule waits 30 days from the ledger's first-seen date. |
-| Last line | Returns True only when the exposure agrees. A rule that names no exposure always agrees. | This is how the exposed rules switch on only when the pipeline says external. |
+| cat > /workspace/vm-5/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the code files of this module. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that says what happens at the edge, such as an age exactly equal to the minimum, is one an AI cannot quietly change. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
 
-#### 2d. Check your function
+#### 2d. Read the two versions the AI wrote
+
+You will now read the two versions of the last lines of rule_match.py that an AI wrote from a request like yours.
+
+- Each one adds the known-exploited condition, the minimum age condition and a last line that returns the answer.
+- Compare each one with your request, line by line.
+- Only one version treats a finding that is exactly as old as the minimum age the way your request says.
+
+Look for these as you read:
+
+- A condition is an if that returns False when the rule names something the finding does not meet.
+- age_days < minimum means the finding is too young only when it is below the minimum. age_days <= minimum also rejects a finding that is exactly as old.
+- rule.get("min_age_days", 0) means a rule with no minimum uses 0, so every age passes. Check the default in each version.
+- The last line is a return, and it returns True only when the exposure agrees.
+
+```bash
+cat /workspace/vm-5/ai-versions/version-a.py
+echo "----------"
+cat /workspace/vm-5/ai-versions/version-b.py
+```
+
+**Expected output:**
+
+```
+Example only. Two short pieces of code print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.py | Prints the second version. | Both versions are valid Python. The difference is in which findings they match, so a code editor will not tell them apart. |
+
+#### 2e. Pick the version that matches your request
+
+You will now add the version you picked to the end of rule_match.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command adds that version to the end of the file and prints the whole file.
+- If you want to change your pick, run the block that created rule_match.py to start the file over, then run this one again with the other letter.
+
+```bash
+cd /workspace/vm-5
+VERSION=a
+cat /workspace/vm-5/ai-versions/version-$VERSION.py >> rule_match.py
+cat rule_match.py
+```
+
+**Expected output:**
+
+```
+Example only. The whole function prints: the header, the two given conditions and the lines you picked, about fourteen lines.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../version-$VERSION.py >> rule_match.py | Adds the chosen version to the end of rule_match.py. >> adds to a file and > replaces it. | The chosen version becomes the code that the rest of the module uses. |
+| cat rule_match.py | Prints the file. | You read back what you put in place. |
+
+#### 2f. Check your function
 
 You will now run the supplied check, which calls your function on ten cases with known answers.
 
-- Run the check again after every change to rule_match.py.
+- It prints ok when every case is right, and the names of the cases that came out wrong when your pick differs from the request.
+- The other version is valid code and passes every other check in this module, so only this check tells them apart.
+- If it names a case, start rule_match.py over, pick the other letter and run this check again.
 - If it fails at once with an import error, rule_match.py is probably empty (a heredoc pasted twice): check with wc -l rule_match.py and write it again.
 
 ```bash
@@ -466,9 +521,9 @@ ok: all 10 cases
 | ok: all 10 cases | Every case came out as expected. | Your function is ready for the gate. |
 | not yet right: | Lists the cases that came out wrong, by name. | The name tells you which condition to look at. |
 
-> **NOTE:** Spec for matches: a rule matches a finding only when every condition the rule names holds, and a condition the rule does not name is ignored. The five conditions, in order, are severity, fix, exploited, minimum age in days, and exposure. The first two are given.
+> **NOTE:** The standard is: a rule matches a finding only when every condition the rule names holds, and a condition the rule does not name is ignored. The five conditions, in order, are severity, fix, exploited, minimum age in days, and exposure. The first two are given. If your sentences left something out, the version you picked is checked against this standard anyway.
 
-> **YOUR TURN:** Run the first block and read the two files. Paste the second block. Write your three conditions and run the third block. Run the check and fix your lines until it says ok. Only then read reference-rule_match.py with cat, and compare it with yours.
+> **YOUR TURN:** Run the first block and read the two files. Paste the second block. Write your request, read the two versions, pick one and run the check. If it names a case, start the file over and pick the other.
 
 > **CHECKPOINT:** The check prints ok: all 10 cases.
 
@@ -476,7 +531,7 @@ ok: all 10 cases
 
 **How this meets the control**
 
-- **SA-11:** The control asks for a verifiable flaw remediation process. You write the function that decides whether a finding matches a rule and prove it with a check that has known answers, and you read the code that decides whether an exception is active, expired or invalid.
+- **SA-11:** The control asks for a verifiable flaw remediation process. You state what the function that decides whether a finding matches a rule must do, pick the version that does it, and prove it with a check that has known answers, and you read the code that decides whether an exception is active, expired or invalid.
 
 ### Step 3. Read the ledger, write the gate, and run it on fixtures (SI-2 Flaw Remediation, SA-11 Developer Testing and Evaluation)
 
@@ -690,7 +745,7 @@ exit code: 1
 | jq -c '.blocking[] \| ...' | Lists each blocking finding and the rules it matched. | Shows which rule blocks which finding, which is what a team would be told. |
 | jq -c .exceptions | Shows how many entries were active, expired and invalid. | Checks that the gate classifies each sample exception from its fields and expiry. |
 
-> **YOUR TURN:** Read the ledger code, paste the two parts of gate.py, then run the last block. The gate uses the rule_match.py you wrote in Step 2.
+> **YOUR TURN:** Read the ledger code, paste the two parts of gate.py, then run the last block. The gate uses the rule_match.py you built in Step 2.
 
 > **CHECKPOINT:** The exit code is 1, three findings block with named rules, the exceptions line shows one active, one expired and two invalid.
 
@@ -1415,6 +1470,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of the last lines of the rule check that the start state placed for you, as if an AI had written them from your request. Only one matches findings exactly as you asked. |
 | Base image | The image named on the FROM line of a Dockerfile, which supplies the operating system packages. |
 | Branch | A separate line of changes in git. The main branch is the agreed version. |
 | Certificate | A file that proves a server's identity, signed by a trusted authority. |
@@ -1435,6 +1491,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Function | A named piece of code that takes inputs and gives back an answer. |
 | Gate | A step in a pipeline that stops the run when a rule is broken. |
 | Gitea | A git server that runs in your lab. It holds the repository vm-app. |
+| grep | A command that prints only the lines that match a pattern. |
 | Header | A line of extra information sent with a web request, such as a sign-in token. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |

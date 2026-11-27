@@ -366,3 +366,5 @@ hashcheck
 hexdigest
 awk
 int
+icacls
+publickey

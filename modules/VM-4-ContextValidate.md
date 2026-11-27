@@ -232,6 +232,8 @@ rank.py
 | mkdir -p ... && cd ... | Makes a folder for this module and moves into it, so files from other modules cannot collide with yours. The folder persists between lab sessions. | Gives the files of this module one folder, so the scripts and their outputs sit together. |
 | oc extract ... --confirm | Fetches the supplied rank.py and deadlines.py, which are the files you wrote in the previous module, and facts_lib.py, the helper shown in the next block. This module uses rank.py in Step 2 and does not use deadlines.py. | The supplied helper files are kept in the cluster, so you copy them into your folder before the scripts import them. |
 
+![Output from a real lab run: Fetch the supplied files](img/VM-4-shot-1a.png)
+
 #### 1b. Read the supplied facts_lib.py
 
 You will now read the supplied file facts_lib.py, copied in the previous block; you do not type it, and it prints nothing.
@@ -567,6 +569,8 @@ wrote evidence.json: <n> CVEs, <n> in the KEV catalog, <n> with an EPSS score
 | jq '{catalogVersion, dateReleased, count, entries: ...}' | Prints the catalog version, its release date, the count it states and the entries it holds. | Lets you see that the catalog is current and that the count equals the entries. |
 | python3 evidence.py catalog.json evidence.json ... | Looks up every CVE ID of both reports in the catalog and in the EPSS service, and writes evidence.json. | This is the exploit evidence the plan joins to each finding. |
 
+![Output from a real lab run: Download the catalog and build the evidence](img/VM-4-shot-2d.png)
+
 > **NOTE:** Few matches, or even zero, in the KEV catalog can be a valid answer, but only because the catalog loaded and its count matched. On the lab images a handful of CVEs (about eight) are in the catalog. Test 4 breaks the catalog on purpose.
 
 > **YOUR TURN:** Run 2a, save evidence.py in 2b and 2c, then run 2d.
@@ -583,7 +587,7 @@ wrote evidence.json: <n> CVEs, <n> in the KEV catalog, <n> with an EPSS score
 
 **Learning point: Building plan.json joins the findings, the facts and the evidence into one tier and one action for each finding on each workload.**
 
-- Write the decision rules yourself, then paste the script that joins findings, facts and evidence; rank.py from the previous module reads the reports.
+- State the decision rules in your own words and pick the one of two AI-written versions that follows them, then paste the script that joins findings, facts and evidence; rank.py from the previous module reads the reports.
 - A known-exploited finding is P1 on any running workload and is never suppressed, and inside a tier the highest EPSS score comes first.
 
 What this step adds (thick lines and outlines are new):
@@ -592,85 +596,123 @@ What this step adds (thick lines and outlines are new):
 
 - The prioritize script joins the findings, the facts and the evidence into plan.json in your folder.
 
-#### 3a. Your turn: write the tier rules
+#### 3a. Your turn: say how the tiers must be decided
 
-You will now write tiers.py with two rules missing on purpose: the known-exploited rule and the critical-project rule.
+You will now write the request you would give an AI, the one part of this step you write.
 
-- action is already complete.
-- Run the block once so the file exists, then add the two rules yourself from the note below this block by running the same command again with your own lines.
+- Replace the line <type your request here> with one to three plain sentences.
+- Say what a finding on the known-exploited list gets on a running workload and on a stopped one, when a finding in a critical project rises to P2, and what a finding that is not serious must never get.
+- The table in section 2.2 is what the check at the end of this step tests, so say its rules in your own words.
+- Type the sentences into the lab shell yourself.
+- The block saves them in intent.txt and prints ok when you changed the placeholder.
+- Everything after this block is checked against what you wrote.
+
+```bash
+cat > /workspace/vm-4/intent.txt <<'EOF'
+<type your request here>
+EOF
+test -s /workspace/vm-4/intent.txt && ! grep -q '<type' /workspace/vm-4/intent.txt && echo ok || echo NOT-YET
+```
+
+**Expected output:**
+
+```
+Example only. Your sentences will differ.
+ok
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat > /workspace/vm-4/intent.txt <<'EOF' ... EOF | Saves the text up to the line EOF in the file intent.txt, outside the code files of this module. | Your request is the standard every later check measures against, so you keep it in a file. |
+| <type your request here> | The placeholder line you replace with your own sentences. | A request that names the exceptions to each rule is one an AI cannot quietly widen. |
+| test -s ... && ! grep -q '<type' ... && echo ok | Prints ok when the file has content and the placeholder is gone, and NOT-YET otherwise. | It stops you from moving on with an empty request. |
+
+#### 3b. Read the two versions the AI wrote
+
+You will now read the two versions of tiers.py that an AI wrote from a request like yours.
+
+- Each is a whole file: the function tier and the function action.
+- Compare each one with your request, one rule at a time.
+- Only one version gives each finding exactly the tier your request says.
 
 Look for these as you read:
 
-- tier is the table in section 2.2 written as code. This starter holds the not-running rule and the exposed rule.
-- Without exploit evidence, a workload that is not running is P4, a serious finding that is exposed is P1, a serious finding in a critical project is P2, and anything else is P3.
-- action turns a workload, a fix and the KEV flag into a decision: suppress, fix or exception. A known-exploited finding is never suppressed.
+- tier is a list of rules read from the top, and the first rule that fits decides, so the order of the rules matters.
+- serious is true only for Critical and High. Check which of the rules for P1 and P2 use it.
+- Look at the rule for a critical project in each version. One asks whether the finding is serious and one does not, so ask yourself which findings in a critical project each one raises to P2.
+- action is the same in both versions.
+
+```bash
+cat /workspace/vm-4/ai-versions/version-a.py
+echo "----------"
+cat /workspace/vm-4/ai-versions/version-b.py
+```
+
+**Expected output:**
+
+```
+Example only. Two short pieces of code print, one after the other, with a line of dashes between them.
+```
+
+| Part | What it does | Why you run it |
+| --- | --- | --- |
+| cat .../version-a.py | Prints the first version. | You read what an AI produced before you use any of it. |
+| echo "----------" | Prints a line of dashes. | It shows where the first version ends and the second begins. |
+| cat .../version-b.py | Prints the second version. | Both versions are valid Python. The difference is in the tiers they give, so a code editor will not tell them apart. |
+
+#### 3c. Pick the version that matches your request
+
+You will now put the version you picked in place as tiers.py.
+
+- Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b.
+- The command replaces tiers.py with that version and prints it.
+- If you want to change your pick, set the other letter and run this block again.
 
 ```bash
 cd /workspace/vm-4
-cat > tiers.py <<'EOF'
-"""Decision rules: a priority tier and an action for one finding on one workload."""
-
-SERIOUS = ("CRITICAL", "HIGH")
-
-
-def tier(finding, workload):
-    serious = finding["severity"] in SERIOUS
-    if not workload["running"]:
-        return "P4"
-    if serious and workload["exposed"]:
-        return "P1"
-    return "P3"
-
-
-def action(finding, workload):
-    if not workload["running"] and not finding["exploited"]:
-        return "suppress"
-    return "fix" if finding["fix"] else "exception"
-EOF
-wc -l tiers.py
+VERSION=a
+cat /workspace/vm-4/ai-versions/version-$VERSION.py > tiers.py
+cat tiers.py
 ```
 
 **Expected output:**
 
 ```
-Example only.
-18 tiers.py
+Example only. The whole of tiers.py prints, about twenty lines.
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cd /workspace/vm-4 | Moves into the working folder of this module. | The file must land next to the other files, whatever folder you were in before. |
-| cat > tiers.py <<'EOF' ... EOF | Writes every line between the two marker lines into the file tiers.py. The quotes around EOF keep each dollar sign and backslash exactly as typed. | Lab shell has no editor, so a block like this is how a file is made. Running it twice writes the same file again. |
-| wc -l tiers.py | Counts the lines of the file you just made. | A quick check that the whole file arrived. The count should match the expected output. |
-| SERIOUS | The severities that can reach P1 or P2 without exploit evidence. | Names the lab's cut-off in one place, so the tier rule is easy to find and change. |
-| if finding["exploited"] | A known-exploited finding is P1 on a running workload, and P3 when nothing runs. | Evidence of exploitation outranks the guess that severity and exposure make, so it is tested first. |
-| tier(finding, workload) | Without evidence: not running is P4, serious and exposed is P1, serious in a critical project is P2, anything else is P3. | This function is the table in section 2.2 written as code, so you can read the rule and test it. |
-| action(finding, workload) | Not running and not known-exploited means suppress. Otherwise a fix means fix, and no fix means exception. | Turns a tier and a fix into a decision, which Steps 4 and 5 then carry out. |
+| VERSION=a | Sets which version to take. You change the letter. | Choosing is the step: the check that follows tells you whether your choice matched your request. |
+| cat .../version-$VERSION.py > tiers.py | Replaces tiers.py with the chosen version. > starts the file new and >> adds to a file. | The chosen version becomes the code that the rest of the module uses. |
+| cat tiers.py | Prints the file. | You read back what you put in place. |
 
-#### 3b. Check your tier rules on six known cases
+#### 3d. Check your pick on seven known cases
 
-You will now run tier on six findings whose right tier is known.
+You will now run tier on seven findings whose right tier is known.
 
-- The command prints True when all six are right, then the six tiers it produced.
-- Until you add the two rules it prints False.
+- The command prints True when all seven are right, then the seven tiers it produced.
+- It prints False when your pick gives a finding a different tier from the request.
+- The other version is valid code and passes every other check in this module, so only this check tells them apart.
+- If it prints False, set VERSION to the other letter in the previous block and run both blocks again.
 
 ```bash
-cd /workspace/vm-4 && python3 -c 'import tiers; f = {"severity": "LOW", "exploited": False, "fix": "1"}; w = {"running": True, "exposed": False, "critical": False}; cases = [({**f, "exploited": True}, w, "P1"), ({**f, "exploited": True}, {**w, "running": False}, "P3"), ({**f, "severity": "HIGH"}, {**w, "exposed": True}, "P1"), ({**f, "severity": "HIGH"}, {**w, "critical": True}, "P2"), ({**f, "severity": "HIGH"}, {**w, "running": False}, "P4"), (f, {**w, "exposed": True}, "P3")]; got = [tiers.tier(a, b) for a, b, _ in cases]; print(got == [c for _, _, c in cases], got)'
+cd /workspace/vm-4 && python3 -c 'import tiers; f = {"severity": "LOW", "exploited": False, "fix": "1"}; w = {"running": True, "exposed": False, "critical": False}; cases = [({**f, "exploited": True}, w, "P1"), ({**f, "exploited": True}, {**w, "running": False}, "P3"), ({**f, "severity": "HIGH"}, {**w, "exposed": True}, "P1"), ({**f, "severity": "HIGH"}, {**w, "critical": True}, "P2"), ({**f, "severity": "HIGH"}, {**w, "running": False}, "P4"), (f, {**w, "exposed": True}, "P3"), (f, {**w, "critical": True}, "P3")]; got = [tiers.tier(a, b) for a, b, _ in cases]; print(got == [c for _, _, c in cases], got)'
 ```
 
 **Expected output:**
 
 ```
 Example only.
-True ['P1', 'P3', 'P1', 'P2', 'P4', 'P3']
+True ['P1', 'P3', 'P1', 'P2', 'P4', 'P3', 'P3']
 ```
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| cases = [...] | Six findings on workloads, each with the tier the rules in section 2.2 give: a known-exploited one on a running and a stopped workload, a serious one that is exposed, one in a critical project, one on a stopped workload, and a low one that is exposed. | A known right answer for each rule shows which rule your tier is missing. |
-| print(got == [...], got) | Prints True when every tier matches, then the tiers your function returned. | A check that proves your rules before the plan uses them. |
+| cases = [...] | Seven findings on workloads, each with the tier the rules in section 2.2 give: a known-exploited one on a running and a stopped workload, a serious one that is exposed, a serious one in a critical project, one on a stopped workload, and a low one that is exposed and a low one in a critical project. | A known right answer for each rule shows which rule your pick gets wrong. |
+| print(got == [...], got) | Prints True when every tier matches, then the tiers your pick returned. | A check that proves your pick before the plan uses it. |
 
-#### 3c. Create prioritize.py
+#### 3e. Create prioritize.py
 
 You will now paste this block into lab shell to create prioritize.py in the same folder, and you run it in the next block.
 
@@ -742,7 +784,7 @@ Example only.
 | sorted(rows, key=...) | Orders by tier, then by EPSS descending (no score counts as 0), then by CVSS score, CVE ID and workload. | Puts the flaws most likely to be exploited first inside each tier. |
 | scans = dict(pair.split("=", 1) ...) | Reads arguments of the form IMAGE=report.json. | Lets you pair each image name with its report on the command line. |
 
-#### 3d. Build the plan and read it
+#### 3f. Build the plan and read it
 
 You will now build plan.json from the facts, the evidence and the two reports, and read the top rows.
 
@@ -768,11 +810,13 @@ P1	fix	vm-lab/legacy-web	<SEVERITY>	CVE-<id>	<package>	<score>
 | prioritize.py facts.json evidence.json plan.json ... | Writes plan.json. | Builds the plan from the facts, the evidence and the two reports. |
 | jq -r ... @tsv \| head -12 | Prints the first twelve rows: tier, action, workload, severity, ID, package, EPSS score. | Shows the top of the plan, where the urgent rows should be. |
 
-> **NOTE:** Your tier must give a known-exploited finding P1 on a running workload and P3 on a stopped one, tested first, and give a serious finding in a critical project P2. Use the two rules already in the starter as your pattern. Reference, only after you have tried: the first lines of tier are if finding["exploited"]: return "P1" if workload["running"] else "P3", and the extra rule goes after the exposed rule: if serious and workload["critical"]: return "P2".
+![Output from a real lab run: Build the plan and read it](img/VM-4-shot-3f.png)
 
-> **YOUR TURN:** Write tiers.py yourself, run the check, save prioritize.py, then build and read the plan.
+> **NOTE:** The table in section 2.2 is the standard: a known-exploited finding is P1 on a running workload and P3 on a stopped one, tested first, and only a serious finding in a critical project is P2. If your sentences left one of these out, the version you picked is checked against the table anyway.
 
-> **CHECKPOINT:** The tier check prints True, plan.json is written and the first rows are P1 for legacy-web.
+> **YOUR TURN:** Write your request, read the two versions, pick one, run the check, save prioritize.py, then build and read the plan.
+
+> **CHECKPOINT:** The tier check prints True for your pick, plan.json is written and the first rows are P1 for legacy-web.
 
 > **TAKEAWAY:** The same flaw gets a different priority on each workload, because the rules read facts about where it runs.
 
@@ -1270,6 +1314,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 
 | Term | Plain meaning |
 | --- | --- |
+| AI versions | Two finished versions of tiers.py that the start state placed for you, as if an AI had written them from your request. Only one gives every finding exactly the tier you asked for. |
 | Base image | The image named on the FROM line of a Dockerfile, which supplies the operating system packages. |
 | Branch | A named line of changes inside a repository. main is the main one. |
 | Clone | Copy a repository from a server into a folder of your own. |
@@ -1291,6 +1336,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Finding | One thing a scan reports: a flaw in a package or a bad setting, with a severity. |
 | Gitea | A git server that runs in your lab. It holds the repository vm-app, the pull requests and the issues. |
 | Gitea API | The web address and rules a script or curl uses to read and change Gitea without the web page. |
+| grep | A command that prints only the lines that match a pattern. |
 | Header | A line of extra information sent with a web request, such as a sign-in token. |
 | Heredoc | A way to make a file by pasting its text between a first line such as cat > name <<'EOF' and a last line that says EOF. |
 | HTTP | The protocol that web pages and web APIs use. HTTPS is the encrypted form. |
