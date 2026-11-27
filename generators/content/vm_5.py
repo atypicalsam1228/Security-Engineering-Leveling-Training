@@ -416,7 +416,7 @@ MODULE = {
             "font_scale": 1.9,
             "ranksep": 0.4,
             "nodesep": 0.2,
-            "max_height_in": 4.8,
+            "max_height_in": 3.9,
             "step_notes": {
                 1: "In lab shell you count what each candidate rule would block in the supplied scan file of the team's base image, and you write the chosen rules to a policy file in your folder.",
                 2: "You state the rule check in plain words, pick the one of two AI-written versions in your folder in lab shell, and read the exceptions code. The exceptions are a file named exceptions.json in the folder .vm of the team's repository on Gitea.",
@@ -752,7 +752,7 @@ MODULE = {
                         "curl -fsS \"$CATALOG_URL\" | jq -e '[.vulnerabilities[].cveID] | sort | select(length > 0)' > exploited-ids.json"
                     ),
                     "label": 'Download the known-exploited list',
-                    "intro": 'You will now download the KEV catalog, keep only its CVE IDs in a file.',
+                    "intro": 'You will now download the KEV catalog and keep only its CVE IDs in a file.',
                     "expect": 'Example only. The count grows as the catalog grows.\n<n>',
                     "lines": [
                         ("curl -fsS \"$CATALOG_URL\"", "Downloads the catalog. -f makes curl fail on an HTTP error, -s hides the progress bar, -S still shows an error.", "A failed download must not leave an error page to be read as a list."),
@@ -1107,7 +1107,7 @@ MODULE = {
             "controls": [
                 {"id": "SA-11 Developer Testing and Evaluation", "how": "The control asks for a verifiable process, which includes proving that an exception ends on its date and that bad input is refused. This test runs the gate on two dates: the finding is excused on the first and blocks on the second, and neither invalid entry excuses its finding."},
             ],
-            "why": "An exception that never ends is a hidden risk. libcharlie has no fix and is excused by an exception that ends on 2026-10-20. Run the same gate on two dates, in external mode where a CRITICAL blocks whether or not it has a fix, and count how often libcharlie blocks. Check the two entries that break the rules: libhotel has an empty reason, and libindia has an expiry much further away than the 30-day limit.",
+            "why": "An exception that never ends is a hidden risk. libcharlie has no fix and is excused by an exception that ends on 2026-10-20. Run the same gate on two fixed dates (they are dates inside the fixture, not today's date, so the result is the same on every day you run it), in external mode where a CRITICAL blocks whether or not it has a fix, and count how often libcharlie blocks. Check the two entries that break the rules: libhotel has an empty reason, and libindia has an expiry much further away than the 30-day limit.",
             "code": (
                 "cd /workspace/vm-5\n"
                 "cp ledger-seed.json ledger-test.json\n"

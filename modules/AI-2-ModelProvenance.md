@@ -6,14 +6,14 @@
 | Timed work | About 50 minutes (35 hands-on, 15 verify) |
 | Standalone start | `lab start ai-2` |
 | Combined start | Continue from the end state of the previous module |
-| Tools | Python (python3), Cosign (free, open source), openssl, jq, curl |
+| Tools | Python (python3), Cosign (free, open source), openssl, jq |
 | Prerequisites | GRC-4 Evidence Signing (cosign sign-blob and verify-blob with a key pair, and what a signature does and does not cover) |
 
 ## Section 1. Module Overview
 
 - Purpose: show that a model file is software from outside, that its origin and contents are recorded, and that the system checks both before it uses the file.
 - You make the record, sign it and run a loader. You say in plain words what the loader must check, read two AI versions of the hash check that the first loader is missing, and pick the one that matches.
-- You test one load that must succeed and two that must be refused.
+- You test one load that must succeed and three that must be refused.
 
 - **Skill:** Record a model file's source and hash, sign the record, and check a loader that refuses a file whose signature or hash does not match.
 - **Tools:** `openssl` computes the hash; `jq` writes the record; `cosign` signs and verifies it; `python3` runs the loader.
@@ -31,7 +31,6 @@ Each tool name links to its official overview. The table columns say how each to
 | Tool (overview link) | What it is | Used in this lab | Why this tool |
 | --- | --- | --- | --- |
 | [jq](https://jqlang.org/) | Command-line JSON processor. | Picks fields out of JSON output. | It picks one field out of a long JSON reply, so a test can read a single value. |
-| [curl](https://curl.se/docs/manpage.html) | Command-line tool for transferring data over URLs, used here to call web endpoints. | Calls web endpoints to test behavior. | It calls a web address from the terminal, so you can check what a service really returns instead of trusting a screen. |
 
 ### How it fits together
 
@@ -42,11 +41,11 @@ Each tool name links to its official overview. The table columns say how each to
 
 ![The loader trusts a file only after two checks](img/AI-2-diagram-1.png)
 
-- **1. Model file:** a stand-in for real model weights.
-- **2. Hash record:** a file that lists the model file name and its hash.
-- **3. Key pair:** a private key that signs and a public key that verifies.
-- **4. Signature:** the Cosign signature of the hash record.
-- **5. Loader:** a Python script that verifies the signature on the record and then checks the hash of the model file before it loads anything.
+- **Model file:** a stand-in for real model weights.
+- **Hash record:** a file that lists the model file name and its hash.
+- **Key pair:** a private key that signs and a public key that verifies.
+- **Signature:** the Cosign signature of the hash record.
+- **Loader:** a Python script that verifies the signature on the record and then checks the hash of the model file before it loads anything.
 
 ### 2.1 A model file is software that came from outside (SI-7 Software, Firmware, and Information Integrity)
 
@@ -696,7 +695,7 @@ The table shows what changes on each platform:
 | Signature (Cosign) | Local key pair, no transparency log | A key held in a key management service, or Sigstore with a log | The key reference and whether to upload to a log. |
 | Loader (load_model.py) | python3 in lab shell | Same on any OS with Python 3 and Cosign | Nothing, except the path of the public key. |
 
-> **TIP:** Next module: Watch the Gateway and Respond: you read the gateway log for abuse, write a detection in Loki and a short runbook.
+> **TIP:** Next module in this dimension: Watch the Gateway and Respond: you read the gateway log for abuse, write a detection in Loki and a short runbook.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

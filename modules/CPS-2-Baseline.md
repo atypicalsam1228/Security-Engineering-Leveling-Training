@@ -642,7 +642,7 @@ The table shows what changes on each platform:
 | Scan | TailoredProfile and ScanSettingBinding in openshift-compliance | Use the platform's equivalent scanner | Replace the check. |
 | Scan results | Read each rule result from the Compliance Operator, filtered by scan name | Use the platform's equivalent scanner | Replace the check. |
 
-> **TIP:** Next module: CPS-3 Least-Privilege Roles and Baselines. You write the role, the network rule and the security context yourself, and pass a review gate.
+> **TIP:** Next module in this dimension: CPS-3 Least-Privilege Roles and Baselines. You write the role, the network rule and the security context yourself, and pass a review gate.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

@@ -44,12 +44,13 @@ Each tool name links to its official overview. The table columns say how each to
 
 ### How it fits together
 
-#### A model answer is checked before it is used
+#### A model answer is checked and logged
 
 - The diagram shows the lab (test) setup.
-- The script runs from lab shell against a stub model service, with Loki for logs and Gitea for the merge gate.
-- In production the pipeline posts the commit status itself, the branch protection rule is one that administrators cannot override, and Loki is replicated to protected storage.
-- Each step below adds one part, drawn with thick lines.
+- The script runs from lab shell against a stub model service, with Loki for logs.
+- In production Loki is replicated to protected storage.
+- Each of the first two steps below adds one part, drawn with thick lines.
+- The next two pictures show the review gate (step 3) and the drafted queries (step 4).
 
 How the lab is set up, and why:
 
@@ -60,20 +61,15 @@ How the lab is set up, and why:
 - The review gate runs in its own project (a named section of the cluster) and is stored there, not in your repository, so the person who writes a script cannot weaken the check that judges it.
 - Your script reaches the model and Loki over the network from lab shell, and Gitea decides about the merge using the status the gate left.
 - In the last step the same stand-in model drafts search queries, and a checker you paste tests them against eight sign-in events whose answer is known before the query runs.
+- Three pictures follow: the script and its log, the review gate, and the drafted queries.
 
-![A model answer is checked before it is used](img/AID-3-diagram-1.png)
+![A model answer is checked and logged](img/AID-3-diagram-1.png)
 
-- **1. Stub model service:** a Python service in project ai-lab that gives fixed answers by request id.
-- **2. Scan findings file:** findings.json in your working copy, fetched from the stub through a port forward.
-- **3. Shape check:** shape.py, which accepts one exact reply shape and refuses everything else.
-- **4. Summary script:** summarize.py, which sends the findings to the stub, passes the reply through the shape check and logs every exchange.
-- **5. Loki:** the log store in project siem that receives every prompt, reply and rejection.
-- **6. Review gate:** the Tekton pipeline ai-script-review in project build, which checks your pushed branch.
-- **7. Pull request:** the Gitea request to merge the branch add-summarizer into main.
-- **8. Main branch (protected):** merges only when the commit status from the gate is success.
-- **9. Drafted queries:** three LogQL query files that the stub drafts.
-- **10. Query checker:** check_query.py, which refuses a draft with the wrong scope and compares the others with the known events.
-- **11. Known sign-in events:** eight events in Loki with the label app=ai-fixture, whose right counts you know before any query runs.
+- **Stub model service:** a Python service in project ai-lab that gives fixed answers by request id.
+- **Loki:** the log store in project siem that receives every prompt, reply and rejection.
+- **Scan findings file:** findings.json in your working copy, fetched from the stub through a port forward.
+- **Shape check:** shape.py, which accepts one exact reply shape and refuses everything else.
+- **Summary script:** summarize.py, which sends the findings to the stub, passes the reply through the shape check and logs every exchange.
 
 Where each part runs, and why:
 
@@ -83,8 +79,45 @@ Where each part runs, and why:
 | Stub model service | Pods in project ai-lab on the lab cluster | It returns fixed answers by request id, so the bad replies are the same for every learner and no account or key is needed. |
 | Port forward | A tunnel from lab shell to the stub service in project ai-lab | The service is only reachable inside the cluster, so a tunnel is the simplest way to reach it from lab shell. |
 | Loki | Inside the lab cluster, in project siem | The records live in one shared place that the script only writes to, so you can search them later by request id. |
+
+#### A script merges only after the review gate passes
+
+- This is the lab (test) setup, as in the first picture.
+- In production the pipeline posts the commit status itself, and the branch protection rule is one that administrators cannot override.
+- In this lab you record the gate result in Gitea yourself, from lab shell.
+- This picture shows step 3.
+
+![A script merges only after the review gate passes](img/AID-3-diagram-2.png)
+
+- **Summary script:** summarize.py on the branch add-summarizer in your working copy, pushed to Gitea.
+- **Review gate:** the Tekton pipeline ai-script-review in project build, which checks your pushed branch.
+- **Pull request:** the Gitea request to merge the branch add-summarizer into main.
+- **Main branch (protected):** merges only when the commit status from the gate is success.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
 | Repository ai-tools on Gitea | Inside the lab cluster, in project gitea | Your branch and the pull request live on the server, so the merge rule is enforced there and not on your laptop. |
 | Review gate | A pipeline in project build, with its script stored in a config map there | The check is held outside the repository it judges, so the author of a script cannot weaken it in the same change. |
+
+#### A drafted query is tested against events with a known answer
+
+- The stub model service drafts three LogQL queries.
+- A query checker in your working copy refuses a draft with the wrong scope, runs the others against eight known sign-in events in Loki, and compares the result with the answer it already knows.
+- This is the lab (test) setup, as in the first picture, and the picture shows step 4.
+
+![A drafted query is tested against events with a known answer](img/AID-3-diagram-3.png)
+
+- **Drafted queries:** three LogQL query files that the stub drafts.
+- **Query checker:** check_query.py, which refuses a draft with the wrong scope and compares the others with the known events.
+- **Stub model service:** the Python service in project ai-lab that drafts the queries.
+- **Known sign-in events:** eight events in Loki with the label app=ai-fixture, whose right counts you know before any query runs.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
 | Known sign-in events and query checker | Eight events in Loki with the label app=ai-fixture, and a checker in your working copy | A drafted query is believed only when it finds events whose count you knew before it ran. |
 
 ### 2.1 A model reply is an input (SI-10 Information Input Validation, AU-12 Audit Record Generation)
@@ -198,7 +231,7 @@ The table lists each drafted query, what is wrong with it and what catches it.
 
 What this step adds (thick lines and outlines are new):
 
-![A model answer is checked before it is used, after step 1](img/AID-3-step-1.png)
+![A model answer is checked and logged, after step 1](img/AID-3-step-1.png)
 
 - The lab starts with the stub model service in project ai-lab, Loki in project siem, and a repository on Gitea (project gitea) whose main branch needs a passing check. You clone that repository into your working copy and fetch the scan findings from the stub. A shape check is added in your working copy. It accepts one exact reply shape and refuses everything else.
 
@@ -486,7 +519,7 @@ true
 
 What this step adds (thick lines and outlines are new):
 
-![A model answer is checked before it is used, after step 2](img/AID-3-step-2.png)
+![A model answer is checked and logged, after step 2](img/AID-3-step-2.png)
 
 - The summary script in your working copy sends the findings to the stub model service, applies the shape check to the reply, and sends a log record of every prompt, reply and rejection to Loki in project siem.
 
@@ -556,8 +589,6 @@ def query(expr):
 | push(labels, line) | Sends one record to Loki with the labels you pass in and its own timestamp in nanoseconds, which is what Loki expects. | Loki orders records by their time, so each record needs its own, and the labels are how you find the record again. |
 | log_event(kind, request_id, text) | Writes one record: what kind of event, which request, and the text. Only app and kind are labels, so a search by app and kind is fast. | Every exchange goes through one function, so no event can be logged in a different way or forgotten. |
 | query(expr) | Sends one LogQL query to Loki as an instant query and returns the answer as data. | The checker in Step 4 needs to ask Loki a question from code, and reusing this file keeps the sign-in and certificate handling in one place. |
-
-![Output from a real lab run: Read ailog.py](img/AID-3-shot-2a.png)
 
 #### 2b. Save the summary script as summarize.py
 
@@ -658,6 +689,8 @@ Example only. The summary text and the severity come from the stub.
 | curl -s ... \|\| { oc port-forward ... } | Opens the tunnel to the stub only if it is not already open. | The script asks the stub for the reply, and the tunnel from Step 1 is gone if you opened a new lab shell. |
 | summarize.py summary-ok | Asks the stub for its good summary. The id chooses the fixed answer. The script sends the prompt and the reply to Loki, checks the reply and prints it. | A good case first shows the script works end to end before Verify feeds it bad replies. |
 
+![Output from a real lab run: Run the script on the good reply](img/AID-3-shot-2c.png)
+
 > **NOTE:** The first block is `ailog.py`, which is already in the repository you cloned. It is shown so you can read how it works. You paste only summarize.py.
 
 > **SECURITY:** The script logs the whole prompt. Here the prompt holds scan findings, which carry no secrets. If a prompt could include a password, a token or personal data, remove or mask it before it is logged and before it is sent.
@@ -679,12 +712,6 @@ Example only. The summary text and the severity come from the stub.
 
 - The gate is a pipeline in project build that clones your branch and runs a check script held in a config map, outside your repository.
 - The protected main branch requires a passing commit status before it merges.
-
-What this step adds (thick lines and outlines are new):
-
-![A model answer is checked before it is used, after step 3](img/AID-3-step-3.png)
-
-- You push the branch add-summarizer to the repository on Gitea. You start the review gate, a pipeline in project build, on that branch. You then record its pass or fail result in Gitea against the commit from lab shell, and the pull request merges into the main branch only because the gate passed.
 
 #### 3a. Commit, push the branch and read the start of the review gate
 
@@ -716,7 +743,7 @@ branch 'add-summarizer' set up to track 'origin/add-summarizer'.
 | git push -u origin add-summarizer | Sends the branch to Gitea. A push straight to main would be refused. | The branch must be on Gitea for the gate to check it and for a pull request to be opened. |
 | oc get configmap ai-review-gate ... \| head -n 30 | Prints the top of the gate script, so you can read what it will check before it judges your work. | Reading the gate before it judges your work shows what is checked and where it is stored. |
 
-![Output from a real lab run: Commit, push the branch and read the start of the review gate](img/AID-3-shot-3a.png)
+![Output from a real lab run: commit, push and read the start of the review gate](img/AID-3-shot-cap4a.png)
 
 #### 3b. Run the review gate pipeline and record its result in Gitea
 
@@ -819,12 +846,6 @@ pull request: <n>
 - You push eight sign-in events whose answer you know in advance, then test each draft against those known counts.
 - The scope check (`scope.py`) came with the repository; you paste `check_query.py` that uses it.
 
-What this step adds (thick lines and outlines are new):
-
-![A model answer is checked before it is used, after step 4](img/AID-3-step-4.png)
-
-- The stub model service drafts three LogQL queries. A query checker in your working copy refuses a draft with the wrong scope, runs the others against eight known sign-in events in Loki, and compares the result with the answer it already knows.
-
 #### 4a. Read the seed script and push the eight known events
 
 You will now read the supplied seed script and run it.
@@ -853,7 +874,7 @@ pushed 8 events to app=ai-fixture
 | python3 seed_fixture.py | Pushes each event to Loki as one record with its own timestamp, and writes the same list to fixture.json. It refuses to run twice, because a second push would double every count; the \|\| true lets the block carry on when it refuses. | The checker reads fixture.json to work out the expected counts without using Loki or the query. |
 | sleep 5 | Waits a few seconds so Loki and your shell agree that the events are in the last hour. | The checker counts events in the last hour, and a clock that is a little off could leave one out. |
 
-![Output from a real lab run: Read the seed script and push the eight known events](img/AID-3-shot-4a.png)
+![Output from a real lab run: read the seed script and push the eight known events](img/AID-3-shot-cap5a.png)
 
 #### 4b. Ask the stub for three drafted queries
 
@@ -889,6 +910,8 @@ sum by (user) (count_over_time({app="ai-fixture"} | json | event="login_failed" 
 | curl ... \|\| { oc port-forward ... } | Opens the tunnel to the stub only if it is not already open. | A second tunnel would fail while the first runs, so the command checks first. |
 | jq -n --arg id ... --arg p ... | Builds the request with the request id and the prompt, quoted safely. The stub picks its fixed answer by the id and never reads the prompt. | Building the JSON with jq stops a quote in the prompt from breaking the request. |
 | jq -r .reply > draft-$id.logql | Saves the reply text as a file, one file for each draft. | The checker reads a file, so the draft is kept exactly as the model wrote it. |
+
+![Output from a real lab run: ask the stub for three drafted queries](img/AID-3-shot-cap5b.png)
 
 #### 4c. Read the scope check in scope.py
 
@@ -1293,7 +1316,7 @@ The table shows what changes on each platform:
 | Review gate pipeline | OpenShift Pipelines (Tekton), `ai-script-review` | Replace the check | Replace the `tkn` commands with the target CI system; the gate Python script is unchanged. |
 | Query checker (`check_query.py`) | Loki LogQL, instant query endpoint | Replace the check | Rewrite `scope.py` for the target query language and endpoint. |
 
-> **TIP:** Next module: AID-4 Build a Constrained Triage Agent: you build a loop where a model proposes steps and your code decides which may run, then attack it with a planted instruction.
+> **TIP:** Next module in this dimension: AID-4 Build a Constrained Triage Agent: you build a loop where a model proposes steps and your code decides which may run, then attack it with a planted instruction.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

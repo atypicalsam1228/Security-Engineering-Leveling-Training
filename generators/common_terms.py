@@ -127,7 +127,7 @@ COMMON: dict[str, tuple[str, list[str]]] = {
     "url": ("A web address, such as https://example.com/page.", ["urls"]),
     "cli": ("Command-line interface: a program you use by typing commands.", []),
     "sso": ("Single sign-on: one sign-in that works for many tools.", ["single sign-on"]),
-    "uid": ("The number that identifies the user a process runs as.", ["uids"]),
+    "uid": ("A unique ID. On Linux it is the number of the user a process runs as; in Grafana it is the fixed name a rule is stored under.", ["uids"]),
     "jsonl": ("A text file with one JSON object on each line.", []),
     "tsv": ("Tab-separated values: a table written as text, with a tab between columns.", []),
     "heredoc": ("A shell way to write a multi-line file: type text until a marker line such as EOF.", ["here-document"]),

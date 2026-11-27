@@ -847,7 +847,7 @@ MODULE = {
             "alternatives": "The alternative is to allow everything and add deny rules for known risks. Advantage: fewer outages while the real flows are being discovered. Drawback: every new pod stays open until someone remembers to block it.",
         },
     ],
-    "next": "Next module: CPS-4 Secure a Workload End to End: you secure one workload on your own, including its secrets and a Falco rule.",
+    "next": "Next module in this dimension: CPS-4 Secure a Workload End to End: you secure one workload on your own, including its secrets and a Falco rule.",
 }
 
 MODULE["portability"] = {

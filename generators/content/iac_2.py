@@ -181,7 +181,7 @@ MODULE = {
             "caption": "In the lab (test) setup, you write the baseline as Terraform files and save a plan; thick lines mark new parts. A gate you wrote checks the plan on your own machine and then in the cluster before a merge, and a drift check later compares the cluster with the files. In production a pipeline with Terraform in its image makes the plan itself, and the git server and pipeline are the organization's approved services.",
             "per_step": True,
             "rankdir": "LR",
-            "columns": [["plan", "tf"], ["drift", "gate"], ["prot", "main", "pr"], ["guard", "task"]],
+            "columns": [["tf", "plan", "gate", "drift"], ["pr", "main", "prot"], ["task", "guard"]],
             "font_scale": 2.0,
             "ranksep": 0.35,
             "nodesep": 0.2,
@@ -214,6 +214,9 @@ MODULE = {
                 {"id": "drift", "icon": "brands/gnubash", "title": "Drift check", "sub": "Shell script\ndrift-check.sh,\nexit 0, 2 or 1", "zone": "shell", "kind": "warn", "s": 5},
             ],
             "edges": [
+                {"a": "tf", "b": "plan", "until": 0},
+                {"a": "gate", "b": "drift", "until": 0},
+                {"a": "plan", "b": "drift", "until": 0},
                 {"a": "tf", "b": "main", "label": "Cloned from", "s": 1},
                 {"a": "tf", "b": "plan", "flat": True, "label": "Planned into", "s": 2},
                 {"a": "plan", "b": "gate", "flat": True, "label": "Read by", "s": 3},
@@ -469,7 +472,7 @@ MODULE = {
                     "text": "The control asks the organization to review proposed configuration-controlled changes and approve or disapprove them with explicit consideration of security and privacy impact, document the decisions, and implement only the approved changes. This is done using:",
                 },
                 {"bullets": [
-                    "The plan gate, gate.py reads the saved plan as data and fails on a wildcard, a cluster-admin binding, a missing default-deny policy or quota, or an empty input.",
+                    "gate.py, the plan gate, reads the saved plan as data and fails on a wildcard, a cluster-admin binding, a missing default-deny policy or quota, or an empty input.",
                     "The Tekton gate task runs the gate in the cluster on the pull request and posts a pass or fail on the commit, which is the recorded decision.",
                     "Gitea branch protection makes a passing gate status a condition for merging, even for an administrator.",
                     "A saved Terraform plan is applied only after the merge, so only the approved change is implemented.",
@@ -748,7 +751,7 @@ MODULE = {
                     "label": "Push a branch and open a pull request",
                     "intro": "You will now put your files and plan.json on a branch, send it to Gitea and open a pull request.",
                     "expect": "Example only. Your branch details will differ.\n(git prints the new branch and the push result)\npull request 1: Add the iac-lab baseline",
-                    "screenshot": {"file": "IAC-2-gitea-pr.png", "alt": "The Gitea pull request with the required check iac-plan-gate passed, before the merge", "width": 6.0},
+                    "screenshot": {"file": "IAC-2-gitea-pr.png", "alt": "The Gitea pull request opened from the add-baseline branch", "width": 6.0},
                     "lines": [
                         ("cd /workspace/iac-2/iac-baseline", "Moves into the repository folder.", "git and the files are in this folder."),
                         ("git checkout -B add-baseline", "Makes a branch for your change, or resets it if it exists. A branch is a line of work in git.", "The change must travel as a pull request, so it needs a branch of its own and cannot go onto main."),
@@ -844,10 +847,11 @@ MODULE = {
             "kind": "positive",
             "title": "The baseline is applied and matches the files",
             "controls": [
-                {"id": "CM-2 Baseline Configuration", "how": "Reading the five objects from the cluster and running the drift check shows the cluster holds the baseline in the files. The evidence is the object list and an exit code of 0."},
+                {"id": "CM-2 Baseline Configuration", "how": "Reading the quota, policy, role and binding from the cluster and running the drift check shows the cluster holds the baseline in the files. The evidence is the object list and an exit code of 0."},
                 {"id": "CM-6 Configuration Settings", "how": "Asking what the default service account may do and running the drift check shows the settings are in force and unchanged. The evidence is one yes, one no and an exit code of 0."},
             ],
             "why": "An apply that printed success is only a claim, so you ask the cluster what it holds and what the account can do, then ask Terraform whether anything differs.",
+            "screenshot": {"file": "IAC-2-shot-test1-rerun.png", "alt": "Output from a real lab run: the baseline is applied and matches the files", "width": 6.3},
             "code": L(
                 "cd /workspace/iac-2/iac-baseline",
                 "oc get resourcequota,networkpolicy,role,rolebinding -n iac-lab",
@@ -949,6 +953,7 @@ MODULE = {
                 {"id": "CM-6 Configuration Settings", "how": "Changing the pod limit by hand and running the drift check shows a change to a setting is noticed. The check exits 2 and names the quota, then exits 0 after you revert."},
             ],
             "why": "Changing a setting on the cluster without touching the files is what drift is, and the drift check must notice it. You then put the value back and check that the cluster returns to a match.",
+            "screenshot": {"file": "IAC-2-shot-test3-rerun.png", "alt": "Output from a real lab run: a hand edit is caught by the drift check", "width": 6.3},
             "code": L(
                 "cd /workspace/iac-2/iac-baseline",
                 "oc patch resourcequota lab-quota -n iac-lab --type merge -p '{\"spec\":{\"hard\":{\"pods\":\"50\"}}}'",
@@ -1006,7 +1011,7 @@ MODULE = {
             "alternatives": "The alternative is to keep a copy of the gate inside every branch. The advantage is that the gate and the files travel together and are always the same version. The drawback is that an author can weaken the gate in the same pull request that it judges.",
         },
     ],
-    "next": "Next module: IAC-3 Terraform or Ansible: Choose by Evidence: you meet the same baseline written with Ansible, compare it with Terraform through the same tests, and choose from what you measured.",
+    "next": "Next module in this dimension: IAC-3 Terraform or Ansible: Choose by Evidence: you write a similar baseline as an Ansible playbook, compare it with Terraform, and close the gap neither tool sees with a live check.",
 }
 
 MODULE["portability"] = {

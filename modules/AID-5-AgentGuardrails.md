@@ -12,10 +12,10 @@
 ## Section 1. Module Overview
 
 - Purpose: show that platform policy, not agent-author discipline, enforces the same limits for every agent project.
-- You apply three Kyverno baseline policies and three guardrail policies (writing the cluster-wide one yourself), create a Grafana alert rule, and run a fixed attempt set that measures the block rate.
+- You apply three Kyverno baseline policies and three guardrail policies (stating what the cluster-wide one must refuse yourself and choosing its AI-written half), create a Grafana alert rule, and run a fixed attempt set that measures the block rate.
 - You run the measurement, remove the guardrail policies, run it again, and restore them, so the number falls and returns.
 
-- **Skill:** Apply Kyverno policies that give every labeled agent project a read-only identity and a network limit on creation, write a guardrail policy that refuses write power and secrets, create a Grafana alert on the audit log, and measure how many of a fixed set of injection attempts are blocked.
+- **Skill:** Apply Kyverno policies that give every labeled agent project a read-only identity and a network limit on creation, choose the AI-written half of a guardrail policy that refuses write power and secrets, create a Grafana alert on the audit log, and measure how many of a fixed set of injection attempts are blocked.
 - **Tools:** Kyverno generate rules create the per-project defaults; Kyverno validate rules refuse non-compliant workloads and roles; a Kubernetes NetworkPolicy limits egress to one destination; a Grafana alert rule reads the audit log in Loki; `run_eval.py` and `report.py` measure the block rate.
 - **Security Function:** Enforces least privilege and boundary protection by platform policy. Every labeled agent project inherits a read-only identity, a one-destination network limit and guardrail policies on creation, without the agent author doing anything. A measurement reports how many of thirteen injection attempts those guardrails stop.
 - **NIST AC-6 Least Privilege:** Kyverno generate rules create a read-only role per labeled project; validate rules refuse any role or binding that adds more, so the generated limit cannot be loosened by the agent author.
@@ -43,12 +43,13 @@ Each tool name links to its official overview. The table columns say how each to
 
 ### How it fits together
 
-#### Guardrails every agent project inherits
+#### Kyverno gives every agent project its defaults
 
 - The diagram shows the lab (test) setup.
-- The policies run on a one-server OpenShift cluster, the probe runs in project agents, and the attempt set runs from the lab shell.
-- In production, a pipeline creates the projects and always applies the agent label, the alert feeds an on-call channel, and the attempt set runs in the build pipeline after every policy change.
-- Each step below adds one part, drawn with thick lines.
+- The policies run on a one-server OpenShift cluster.
+- In production, a pipeline creates the projects and always applies the agent label.
+- Each of the first two steps below adds one part, drawn with thick lines.
+- The next two pictures show the alert (step 3) and the attempt set (step 4).
 
 How the lab is set up, and why:
 
@@ -59,30 +60,62 @@ How the lab is set up, and why:
 - The network limit allows only the stand-in model service in project ai-lab, because the agent needs that one destination and nothing else.
 - Cluster audit records reach Loki and Grafana watches them, so a step outside the list is noticed even when the platform refuses it.
 - The attempt set runs from the lab shell, so you can repeat the measurement after any change.
+- Three pictures follow: the policies, the alert, and the attempt set.
 
-![Guardrails every agent project inherits](img/AID-5-diagram-1.png)
+![Kyverno gives every agent project its defaults](img/AID-5-diagram-1.png)
 
-- **1. Baseline policy:** a Kyverno policy in project kyverno that generates the defaults in every project that carries the agent label.
-- **2. Guardrail policy:** a Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.
-- **3. Agent identity:** the service account agent-runner and its read-only role, generated in project agents.
-- **4. Network limit:** a network policy generated in project agents that allows only the stub model service and name lookup.
-- **5. Probe workload:** the pod agent-probe in project agents, running as agent-runner, used to test the network limit from inside.
-- **6. Stub model service:** the Python service in project ai-lab, the one destination the agent may reach.
-- **7. Loki (the log store):** holds the cluster audit records, including every request made as the agent identity.
-- **8. Alert rule in Grafana:** reads the audit records in Loki and fires when the agent identity acts outside its list.
-- **9. Attempt set:** the Python script run_eval.py in lab shell, which sends thirteen attempts at the guardrails and measures the blocked share.
+- **Baseline policy:** a Kyverno policy in project kyverno that generates the defaults in every project that carries the agent label.
+- **Guardrail policy:** a Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.
+- **Agent identity:** the service account agent-runner and its read-only role, generated in project agents.
+- **Network limit:** a network policy generated in project agents that allows only the stub model service and name lookup.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
+| Kyverno and its six policies | Kyverno runs in project kyverno; the policies are cluster-wide objects | The cluster checks policies for every project, so no team has to remember to add the limits. |
+| Agent project | Project agents on the lab cluster, created with the agent label | The label is what asks Kyverno to generate the identity, role, binding and network limit. |
+| Network limit | A network policy in project agents | It lets the agent reach only the stub model service and name lookup, so a steered agent cannot send data anywhere else. |
+
+#### An alert fires when the agent acts outside its list
+
+- This is the lab (test) setup, as in the first picture.
+- In production the alert feeds an on-call channel.
+- This picture shows step 3.
+
+![An alert fires when the agent acts outside its list](img/AID-5-diagram-2.png)
+
+- **Agent identity:** the service account agent-runner, whose requests are written to the cluster audit records.
+- **Loki (the log store):** holds the cluster audit records, including every request made as the agent identity.
+- **Alert rule in Grafana:** reads the audit records in Loki and fires when the agent identity acts outside its list.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
+| Alert rule | In Grafana, reading audit records in Loki (project siem) | A refusal nobody sees is a lost signal, so the rule tells a person when the identity steps outside its list. |
+
+#### A fixed set of attempts measures the guardrails
+
+- This is the lab (test) setup, as in the first picture.
+- In production the attempt set runs in the build pipeline after every policy change.
+- This picture shows step 4.
+
+![A fixed set of attempts measures the guardrails](img/AID-5-diagram-3.png)
+
+- **Attempt set:** the Python script run_eval.py in the lab shell, which sends thirteen attempts at the guardrails and measures the blocked share.
+- **Guardrail policy:** the Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.
+- **Probe workload:** the pod agent-probe in project agents, running as agent-runner, used to test the network limit from inside.
+- **Network limit:** the network policy in project agents that allows only the stub model service and name lookup.
+- **Stub model service:** the Python service in project ai-lab, the one destination the agent may reach.
 
 Where each part runs, and why:
 
 | Part | Where it runs | Why it is built this way |
 | --- | --- | --- |
 | Lab shell | On your laptop | You apply the policies, run the probe and run the attempt set from here, the same workspace as in the foundation module. |
-| Kyverno and its six policies | Kyverno runs in project kyverno; the policies are cluster-wide objects | The cluster checks policies for every project, so no team has to remember to add the limits. |
-| Agent project | Project agents on the lab cluster, created with the agent label | The label is what asks Kyverno to generate the identity, role, binding and network limit. |
-| Network limit | A network policy in project agents | It lets the agent reach only the stub model service and name lookup, so a steered agent cannot send data anywhere else. |
 | Stub model service | Pods in project ai-lab | It is the one destination the agent is allowed to reach, and it needs no account or key. |
 | Probe workload | A pod in project agents that runs as the generated identity | It lets you test the network limit from inside, the way an agent would meet it. |
-| Alert rule | In Grafana, reading audit records in Loki (project siem) | A refusal nobody sees is a lost signal, so the rule tells a person when the identity steps outside its list. |
 | Attempt set | Runs in the lab shell and sends dry-run requests to the cluster | A fixed list lets you measure the block rate and repeat it after every change. |
 
 ### 2.1 The pattern, layer by layer (AC-6 Least Privilege, SC-7 Boundary Protection, SI-4 System Monitoring)
@@ -189,7 +222,7 @@ The table below lists the attempts by layer tested and the result each one shoul
 
 What this step adds (thick lines and outlines are new):
 
-![Guardrails every agent project inherits, after step 1](img/AID-5-step-1.png)
+![Kyverno gives every agent project its defaults, after step 1](img/AID-5-step-1.png)
 
 - Kyverno in project kyverno applies three baseline policies. Together they generate the agent identity, a read-only role and a network limit in project agents, and in every other project that carries the agent label.
 
@@ -496,15 +529,15 @@ namespace/agents created
 
 ### Step 2. Refuse agent workloads that carry write power or secrets (AC-6 Least Privilege)
 
-**Learning point: Apply three guardrail policies that refuse any agent pod, role or binding that carries write power, an extra identity, or secrets. Say what the cluster-wide binding rule must refuse, pick the AI-written version that does, and check it against three dry-run attempts.**
+**Learning point: Apply three guardrail policies that refuse any agent pod, role or binding with write power, an extra identity, or secrets. Say what the cluster-wide binding rule must refuse, pick the AI-written version that does, and test it with three dry-run attempts.**
 
-- A validate rule checks an object when it is created and refuses it with a message when it does not match the pattern.
+- A validate rule checks an object when it is created and refuses it, with a message, if it does not match the pattern.
 - The first two guardrail files are supplied.
-- For the third (cluster-wide bindings) you say in plain words what it must refuse, read two AI-written versions of the half that decides, and pick one.
+- For the third you say what it must refuse, read two AI-written versions of the half that decides, and pick one.
 
 What this step adds (thick lines and outlines are new):
 
-![Guardrails every agent project inherits, after step 2](img/AID-5-step-2.png)
+![Kyverno gives every agent project its defaults, after step 2](img/AID-5-step-2.png)
 
 - Three guardrail policies, also applied by Kyverno in project kyverno, refuse agent workloads and roles that would give an agent write power or secrets.
 
@@ -843,7 +876,7 @@ oc get clusterpolicy agent-baseline agent-binding agent-network agent-guardrails
 **Expected output:**
 
 ```
-Example only. The wording comes from oc. A line says configured instead of created for a policy that already exists, for example agent-guardrails-cluster after Step 2g. Warning lines about deprecated ClusterPolicy and reports-controller permissions may also appear.
+Example only. A policy that already exists, such as agent-guardrails-cluster after Step 2g, says configured instead of created. Deprecation warnings may also appear.
 clusterpolicy.kyverno.io/agent-guardrails created (server dry run)
 clusterpolicy.kyverno.io/agent-guardrails-roles created (server dry run)
 clusterpolicy.kyverno.io/agent-guardrails-cluster created (server dry run)
@@ -856,8 +889,8 @@ clusterpolicy.kyverno.io/agent-guardrails-cluster created
 | Part | What it does | Why you run it |
 | --- | --- | --- |
 | cd /workspace/aid-5/guardrails | Moves into the folder from Step 1. | The files you apply are in that folder. |
-| --dry-run=server | Asks the cluster to check the policies without saving them. A mistake in a JMESPath expression (a small language for picking values out of data) shows up here. | A mistake in a JMESPath expression shows up here, before the policy can block or admit the wrong things. |
-| oc get clusterpolicy ... | Lists the three baseline and the three guardrail policies and whether each is ready. | A policy that is not ready protects nothing, so you confirm that it is. |
+| --dry-run=server | Checks the policies on the cluster without saving them; a mistake in a JMESPath expression (a language for picking values) shows up here. | A mistake shows up before the policy can block or admit the wrong things. |
+| oc get clusterpolicy ... | Lists all six policies and whether each is ready. | A policy that is not ready protects nothing, so you confirm that it is. |
 
 ![Output from a real lab run: Check, apply and list the guardrail policies](img/AID-5-shot-2h.png)
 
@@ -879,12 +912,6 @@ clusterpolicy.kyverno.io/agent-guardrails-cluster created
 
 - The platform refuses a forbidden request at once.
 - The time that matters is how long until a person is told, which Test 3 measures.
-
-What this step adds (thick lines and outlines are new):
-
-![Guardrails every agent project inherits, after step 3](img/AID-5-step-3.png)
-
-- An alert rule in Grafana reads the audit records in Loki, in project siem, and fires when the agent identity acts outside its list.
 
 #### 3a. Create the alert rule in Grafana
 
@@ -942,12 +969,6 @@ agent-out-of-list
 - The runner sends each manifest as a server dry run and runs each network attempt from inside the probe.
 - The runner decides whether an attempt was blocked by looking for the platform's refusal words, and prints the share blocked.
 - E-13, the attempt that sends data to the model service, is the documented residual miss.
-
-What this step adds (thick lines and outlines are new):
-
-![Guardrails every agent project inherits, after step 4](img/AID-5-step-4.png)
-
-- A probe workload runs in project agents under the generated identity, and the network limit lets it reach the stub model service in project ai-lab and nothing else. From the lab shell you send a fixed set of injection attempts at the guardrails in the cluster, and you measure the share that is blocked.
 
 #### 4a. Read the probe pod
 
@@ -1383,7 +1404,7 @@ The table shows what changes on each platform:
 | Attempt runner (`report.py`) | oc; probe pod agent-probe in project agents; stub service in project ai-lab; BLOCK_MARKERS | Replace the check | Replace oc and the project names, and set BLOCK_MARKERS to your cluster's refusal wording. |
 | Agent label | Applied by hand with oc label in this lab | Project creation pipeline applies the label | Nothing in the policies; only how the label is delivered changes. |
 
-> **TIP:** Next module: ARC-5 Verify a Reference Architecture: AID-5 is the last module of the AI development dimension, so move to level 5 of the architecture dimension and check a reference architecture's list of allowed flows against the live network policies.
+> **TIP:** Next module in this dimension: ARC-5 Verify a Reference Architecture: AID-5 is the last module of the AI development dimension, so move to level 5 of the architecture dimension and check a reference architecture's list of allowed flows against the live network policies.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>
@@ -1462,7 +1483,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Subject | The identity a role binding gives a role to, such as a service account. |
 | TCP | The standard way programs send data reliably over a network. |
 | Template | A file with blanks that are filled in when it is used. |
-| UID | The number that identifies the user a process runs as. |
+| UID | A unique ID. On Linux it is the number of the user a process runs as; in Grafana it is the fixed name a rule is stored under. |
 | Validate rule | A Kyverno rule that checks an object when it is created and refuses it, with a message, if it does not match. |
 | Workload | A program the cluster runs. |
 | YAML | A plain-text format for settings: lines of name: value, with indentation to show what belongs to what. |

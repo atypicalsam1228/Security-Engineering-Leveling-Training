@@ -595,7 +595,7 @@ MODULE = {
             "alternatives": "A limit range that injects default values is the alternative. Advantage: pods that forgot their limits are still accepted. Drawback: the defaults are chosen centrally, may suit no workload, and hide that a team never set a limit.",
         },
     ],
-    "next": "Next module: CPS-3 Least-Privilege Roles and Baselines. You write the role, the network rule and the security context yourself, and pass a review gate.",
+    "next": "Next module in this dimension: CPS-3 Least-Privilege Roles and Baselines. You write the role, the network rule and the security context yourself, and pass a review gate.",
 }
 
 MODULE["portability"] = {

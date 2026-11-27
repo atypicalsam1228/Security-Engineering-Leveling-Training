@@ -37,7 +37,7 @@ Each tool name links to its official overview. The table columns say how each to
 | [oc](https://docs.redhat.com/en/documentation/openshift_container_platform/4.22/html/cli_tools/openshift-cli-oc) | The OpenShift command-line tool for creating and managing applications and projects from a terminal. | Fetches the supplied files from their ConfigMap. | It is the one command that talks to the cluster, so every module uses it to ask what is true and to make changes. You sign in once, and it works on OpenShift objects as well as standard Kubernetes ones. Unlike clicking in the web console, a command can be pasted, repeated and checked by a test. |
 | [Git](https://git-scm.com/about) | Version control that stores repository history. | Clones the repository and the fixed branch. | It keeps scripts and settings with a history, so every change has a record of who made it and when, and a mistake can be undone. |
 | [curl](https://curl.se/docs/manpage.html) | Command-line tool for transferring data over URLs, used here to call web endpoints. | Checks Gitea directly, with a token, against what the script created. | It calls a web address from the terminal, so you can check what a service really returns instead of trusting a screen. |
-| [jq](https://jqlang.org/) | Command-line JSON processor. | Counts findings in the scan reports to check the ranking. | It picks one field out of a long JSON reply, so a test can read a single value. |
+| [jq](https://jqlang.org/) | Command-line JSON processor. | Prints one finding's fields from the scan report and reads the tracking items back from the Gitea API. | It picks one field out of a long JSON reply, so a test can read a single value. |
 
 ### How it fits together
 
@@ -834,8 +834,8 @@ curl -s -H "Authorization: token $GITEA_TOKEN" "$GITEA_URL/api/v1/repos/$GITEA_U
 ```
 Example only. Your findings differ.
 29
-closed	CRITICAL CVE-2020-14343 in pyyaml	2026-11-13
-open	HIGH CVE-2019-10906 in jinja2	2026-11-28
+closed  CRITICAL CVE-2020-14343 in pyyaml  2026-12-11
+open    HIGH CVE-2019-10906 in jinja2    2026-12-26
 ```
 
 | Part | What it does | Why you run it |
@@ -924,8 +924,6 @@ exit code: 1
 | sed 's/-SEVERITY_ORDER/SEVERITY_ORDER/' ... | Removes one minus sign in the copy of ranking_rule.py. | Removing it reverses the severity order. |
 | FAIL  items are ranked ... | The gate catches the wrong order. | A gate you have seen fail is a gate you can trust. |
 | exit code: 1 | The gate ends with a non-zero code. | A pipeline would stop on this code. |
-
-![Output from a real lab run: The gate fails a broken ranking](img/VM-3-shot-test3.png)
 
 > **CHECKPOINT:** The ranking check says FAIL, the result is FAIL, and the exit code is 1. Your own files are untouched.
 
@@ -1036,7 +1034,7 @@ The table shows what changes on each platform:
 | Review gate | review_gate.py with its fixtures, run by hand | The same script, run in a pipeline on every change | Where it runs. The script stays the same. |
 | Re-scan after a fix | trivy fs on the deps-updated branch | trivy fs on the branch or build that carries the fix | The branch name. |
 
-> **TIP:** Next module: VM-4 Prioritize by Context and Validate: add what runs, what is exposed and what is critical, suppress findings with a reason and an expiry, fix through a Gitea branch, and record exceptions.
+> **TIP:** Next module in this dimension: VM-4 Prioritize by Context and Validate: add what runs, what is exposed and what is critical, suppress findings with a reason and an expiry, fix through a Gitea branch, and record exceptions.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

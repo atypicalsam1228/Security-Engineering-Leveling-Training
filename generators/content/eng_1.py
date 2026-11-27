@@ -64,10 +64,10 @@ MODULE = {
             "title": "How a request travels in this module",
             "caption": "The picture shows the lab (test) setup. A client pod calls the web pod by name, and a network policy can drop the call. In production the router presents a certificate that your organization's own certificate authority issued. The network policy box is drawn in every picture, but the policies exist only from Step 4. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
-            "rankdir": "TB",
-            "columns": [["hop", "ssl", "oc"], ["client", "web", "svc", "policy"], ["router", "dns"]],
+            "rankdir": "LR",
+            "columns": [["hop", "oc", "ssl"], ["client", "router"], ["svc", "dns", "policy"], ["web"]],
             "font_scale": 2.0,
-            "ranksep": 0.5,
+            "ranksep": 0.25,
             "nodesep": 0.25,
             "max_height_in": 4.8,
             "fixed_layout": True,
@@ -86,25 +86,31 @@ MODULE = {
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "k8s/ns": "Kubernetes namespace (OpenShift project)", "brands/openshift": "OpenShift command line tool", "brands/python": "Python script", "k8s/pod": "Kubernetes pod", "k8s/svc": "Kubernetes service", "k8s/netpol": "Kubernetes network policy"},
             "nodes": [
-                {"id": "client", "icon": "k8s/pod", "title": "Client pod", "sub": "Kubernetes pod, label\napp=client, runs curl", "zone": "nsz", "s": 1},
-                {"id": "policy", "icon": "k8s/netpol", "title": "Network policies", "sub": "Kubernetes network\npolicies: a deny rule\nand allow-client", "zone": "nsz", "s": 4, "kind": "warn"},
-                {"id": "web", "icon": "k8s/pod", "title": "Web pod", "sub": "Kubernetes pod, label\napp=web, port 8080", "zone": "nsz", "s": 1, "kind": "ok"},
-                {"id": "oc", "icon": "brands/openshift", "title": "OpenShift tool", "sub": "OpenShift command line\ntool oc: get, exec,\npatch", "zone": "shellz", "s": 1},
-                {"id": "dns", "title": "Cluster DNS", "sub": "Turns a name into an\naddress", "zone": "svcz", "s": 2},
-                {"id": "ssl", "title": "TLS reader", "sub": "The openssl command,\nplus curl for the\nRoute", "zone": "shellz", "s": 3},
+                {"id": "client", "icon": "k8s/pod", "title": "Client pod", "sub": "Kubernetes pod,\nlabel app=client,\nruns curl", "zone": "nsz", "s": 1},
+                {"id": "policy", "icon": "k8s/netpol", "title": "Network policies", "sub": "Kubernetes network\npolicies: a deny\nrule and\nallow-client", "zone": "nsz", "s": 4, "kind": "warn"},
+                {"id": "web", "icon": "k8s/pod", "title": "Web pod", "sub": "Kubernetes pod,\nlabel app=web,\nport 8080", "zone": "nsz", "s": 1, "kind": "ok"},
+                {"id": "oc", "icon": "brands/openshift", "title": "OpenShift tool", "sub": "OpenShift command\nline tool oc:\nget, exec, patch", "zone": "shellz", "s": 1},
+                {"id": "dns", "title": "Cluster DNS", "sub": "Turns a name\ninto an address", "zone": "svcz", "s": 2},
+                {"id": "ssl", "title": "TLS reader", "sub": "The openssl\ncommand, plus curl\nfor the Route", "zone": "shellz", "s": 3},
                 {"id": "hop", "icon": "brands/python", "title": "Hop check", "sub": "Python script\nhop_check.py", "zone": "shellz", "s": 5},
-                {"id": "svc", "icon": "k8s/svc", "title": "Service web", "sub": "Kubernetes service:\none stable address and\nname", "zone": "nsz", "s": 1},
-                {"id": "router", "title": "Router", "sub": "Ends TLS, sends plain\nHTTP to the Service", "zone": "svcz", "s": 3},
+                {"id": "svc", "icon": "k8s/svc", "title": "Service web", "sub": "Kubernetes service:\none stable address\nand name", "zone": "nsz", "s": 1},
+                {"id": "router", "title": "Router", "sub": "Ends TLS, sends\nplain HTTP to\nthe Service", "zone": "svcz", "s": 3},
             ],
             "edges": [
+                {"a": "ssl", "b": "oc", "until": 0},
+                {"a": "oc", "b": "hop", "until": 0},
+                {"a": "client", "b": "svc", "until": 0},
+                {"a": "svc", "b": "web", "until": 0},
+                {"a": "web", "b": "policy", "until": 0},
+                {"a": "router", "b": "dns", "until": 0},
                 {"a": "client", "b": "dns", "label": "Asks the name", "s": 2},
                 {"a": "client", "b": "svc", "label": "Calls", "s": 2},
-                {"a": "svc", "b": "web", "flat": True, "label": "Forwards to the target port", "kind": "ok", "s": 1},
-                {"a": "policy", "b": "web", "flat": True, "label": "Decides who may reach it", "kind": "warn", "s": 4},
+                {"a": "svc", "b": "web", "label": "Forwards to the port", "kind": "ok", "s": 1},
+                {"a": "policy", "b": "web", "label": "Decides who may reach it", "kind": "warn", "s": 4},
                 {"a": "ssl", "b": "router", "label": "Reads the certificate", "s": 3},
-                {"a": "router", "b": "svc", "flat": True, "label": "Passes plain HTTP", "s": 3},
-                {"a": "hop", "b": "client", "label": "Runs curl inside, through oc", "s": 5},
-                {"a": "oc", "b": "web", "label": "Reads addresses", "s": 1},
+                {"a": "router", "b": "svc", "label": "Passes plain HTTP", "s": 3},
+                {"a": "hop", "b": "client", "label": "Runs curl through oc", "s": 5},
+                {"a": "oc", "b": "web", "minlen": 2, "label": "Reads addresses", "s": 1},
             ],
             "why_built": (
                 "A request in a cluster does not go straight from one program to another. A name becomes an address, the address leads to a pod, and every rule on the way must let the call through. "
@@ -359,7 +365,7 @@ MODULE = {
                     "code": (
                         "host=$(oc get route web -n net-lab -o jsonpath='{.spec.host}')\n"
                         "openssl s_client -connect \"$host:443\" -servername \"$host\" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates\n"
-                        "env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -s -o /dev/null \"https://$host/\"\n"
+                        "env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -o /dev/null -s \"https://$host/\"\n"
                         "echo \"curl exit: $?\"\n"
                         "curl -sk -o /dev/null -w '%{http_code}\\n' \"https://$host/\""
                     ),
@@ -370,7 +376,7 @@ MODULE = {
                         ("host=$(oc get route web ...)", "Reads the Route host name again, so this block works on its own.", "A block that needs a value must set it, in case you opened a new lab shell."),
                         ("openssl s_client -connect \"$host:443\" -servername \"$host\" </dev/null", "Opens a TLS connection to the router the way a browser would, tells it which host name you want (-servername), and closes at once because the input is empty.", "Gets the certificate the router presents, without a browser."),
                         ("2>/dev/null | openssl x509 -noout -subject -issuer -dates", "Hides error messages, then prints four facts from the certificate: who it names (subject), who issued it (issuer), and the dates it is valid from and to.", "Subject, issuer and dates are what you check on any certificate."),
-                        ("env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -s -o /dev/null \"https://$host/\"", "Calls the Route over HTTPS and checks the certificate the way a browser does. env -u removes the two settings that point curl at the lab's trusted issuers, because the lab shell normally trusts the lab router certificate and the call would succeed.", "Shows what a machine does when it does not trust the issuer."),
+                        ("env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -o /dev/null -s \"https://$host/\"", "Calls the Route over HTTPS and checks the certificate the way a browser does. env -u removes the two settings that point curl at the lab's trusted issuers, because the lab shell normally trusts the lab router certificate and the call would succeed.", "Shows what a machine does when it does not trust the issuer."),
                         ("echo \"curl exit: $?\"", "Prints the exit code of that call. 60 means the certificate is not trusted by the default list curl now uses, which does not include the lab issuer.", "Tells you whether the check passed without reading the page."),
                         ("curl -sk ... -w '%{http_code}\\n'", "The same call with -k, which skips the certificate check, and prints the status code.", "Proves the Route works even though the check failed. Use -k to look, never to decide that something is safe."),
                     ],
@@ -394,7 +400,7 @@ MODULE = {
                     ),
                     "label": 'Apply the fault and see how the call fails',
                     "intro": 'You will now apply the supplied fault file without reading it and repeat the call from the client pod.',
-                    "expect": 'Example only. (oc lists the policies and the Service it created or changed)\n000command terminated with exit code 28\nexit: 28',
+                    "expect": 'Example only. (oc lists the policies and the Service it created or changed)\n000\ncommand terminated with exit code 28\nexit: 28',
                     "lines": [
                         ("oc apply -f ~/net/break.yaml", "Applies the supplied file. It adds network policies and changes the Service. Do not read it yet.", "Creates the fault you are about to find, so you work from symptoms and not from the answer."),
                         ("oc exec ... -- curl -s -m 5 ... http://web:8080/", "The same call as in Step 2, from the client pod to the Service.", "Shows what the fault looks like from the caller. Compare it to Step 2."),
@@ -569,7 +575,7 @@ MODULE = {
             "alternatives": "Advantage of dedicated tools such as dig (looks up names), a port scanner (tests which ports answer) or a packet capture (records raw network traffic): more detail about each step. Drawback: they are not in the tools image, a packet capture needs extra privileges on the node, and an exit code is easier for a beginner to read.",
         },
     ],
-    "next": "Next module: GRC-2 Run Evidence Collection: collect and check evidence for a control with commands you run yourself.",
+    "next": "Next module in this dimension: GRC-2 Run Evidence Collection: collect and check evidence for a control with commands you run yourself.",
 }
 
 MODULE["portability"] = {

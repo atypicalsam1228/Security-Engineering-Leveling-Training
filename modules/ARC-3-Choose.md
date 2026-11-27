@@ -379,8 +379,10 @@ exit code 1
 
 | Part | What it does | Why you run it |
 | --- | --- | --- |
-| review_gate.py bad_measure.py | Runs the same gate on the careless script from the kit. The kit's bad script times with a wall clock, takes one sample and does not discard it, creates a real pod and reports no median, which together break the six rules. The gate only reads the file, so it does not disturb the loop. | Shows that the gate really fails a careless script, which you cannot know from seeing it pass. |
+| review_gate.py bad_measure.py | Runs the same gate on the careless script from the kit. The kit's bad script times with a wall clock (which breaks two rules), takes one sample (too few) and does not discard the first, creates a real pod instead of a dry run and reports no median, which together break the six rules. The gate only reads the file, so it does not disturb the loop. | Shows that the gate really fails a careless script, which you cannot know from seeing it pass. |
 | echo "exit code $?" | Prints the exit code (the number a command leaves behind when it ends) of the gate. A rejected script returns 1. | A pipeline reads this number and not the words, so you check that it is 1 for a rejected script. |
+
+![Output from a real lab run: Run the gate on the careless script](img/ARC-3-shot-3b.png)
 
 #### 3c. Follow the loop and list the result files
 
@@ -406,8 +408,6 @@ audit.json  enforce.json  none.json
 | --- | --- | --- |
 | tail -f loop.log | Follows the loop's log. Press Ctrl+C when the third snapshot saved line appears. Ctrl+C stops only the tail, not the loop. | Lets you watch the loop make progress, so you know when to move on. |
 | ls results | Lists the result files. | Confirms the three files exist before you try to compare them. |
-
-![Output from a real lab run: Follow the loop and list the result files](img/ARC-3-shot-3c.png)
 
 > **NOTE:** If the gate fails inside the loop, read its FAIL lines in loop.log, pick the version into measure.py again and run the loop again. Do not run lab start for this module again after this step: it clears the results folder.
 
@@ -479,8 +479,6 @@ enforce
 | select(.outcomes.root == "denied" and ... > 0) | Keeps only a condition that refused the root request and also left at least one record of any kind. | Writes the requirement as a check anyone can rerun, so the choice is not argued from memory. |
 | \| .mode | Prints the name of each condition that passes. | Gives the answer as the name of the condition that meets the requirement. |
 | set_mode.sh none | Removes the policy and the load so the project is back to the starting condition. | Puts the project back to the starting condition so the next run starts clean. |
-
-![Output from a real lab run: Write the requirement as a filter and reset the project](img/ARC-3-shot-4b.png)
 
 > **NOTE:** Read only the request outcome rows and the record rows. Each of the 20 load pods breaks three rules, so in Audit mode expect three failed results per pod.
 
@@ -627,7 +625,7 @@ The table shows what changes on each platform:
 | Review gate | review_gate.py is a plain Python script | Runs anywhere Python 3 runs | Nothing. |
 | Test images | ubi-minimal 9.5 and latest from registry.access.redhat.com | Any image your cluster can pull, with one pinned and one latest | The image names in the case files. |
 
-> **TIP:** Next module: ARC-4 Test Two Designs: run the same attack cases against two ways of isolating workloads and compare what each blocks.
+> **TIP:** Next module in this dimension: ARC-4 Test Two Designs: run the same attack cases against two ways of isolating workloads and compare what each blocks.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

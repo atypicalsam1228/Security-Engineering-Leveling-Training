@@ -150,12 +150,12 @@ MODULE = {
     ],
     "objectives": [
         {"label": "Skill", "text": "Write one list of allowed flows, generate network policies and an admission rule from it, and build a conformance test that compares the running project with the list and times how fast it notices drift."},
-        {"label": "Tools", "text": "`python3` with PyYAML runs the generators and the test. Kubernetes NetworkPolicy blocks every flow the list does not allow, and Kyverno refuses unlisted policies and pods. `oc` applies the files and reads the cluster, `jq` reads the test report, and OpenShift runs the four components."},
-        {"label": "Security Function", "text": "Blocks every flow between components that the list does not allow, and refuses unlisted policies and pods when they are created. It also detects drift that gets around that (a deleted policy, an extra deployment, an edited list) and measures the detection time."},
+        {"label": "Tools", "text": "`python3` with PyYAML runs the generators and the test. NetworkPolicy blocks unlisted flows, Kyverno refuses unlisted policies and pods, `oc` applies the files, `jq` reads the report, and OpenShift runs the four components."},
+        {"label": "Security Function", "text": "Blocks every flow between components that the list does not allow, and refuses unlisted policies and pods when they are created. It also detects drift that gets around that (a deleted policy, an extra deployment, an edited list) and times the detection."},
         {"label": "NIST PL-8 Security and Privacy Architectures", "text": "The flow list is the architecture written as data. The Python generators build the running rules from it and the conformance test fails when the project no longer matches it."},
         {"label": "NIST SC-7 Boundary Protection", "text": "Kubernetes NetworkPolicy objects start from default deny and allow only listed flows. The conformance test opens real connections between every pair of components, and Kyverno refuses a hand-written policy."},
-        {"label": "NIST CM-2 Baseline Configuration", "text": "The flow list is the baseline. The generators put a hash of it on every object. The conformance test reports any object or admission rule built from an older version of the list."},
-        {"label": "NIST CM-8 System Component Inventory", "text": "Kyverno refuses a pod the list does not name, and the conformance test reports an unlisted deployment. The drift timer measures how long that detection takes against the 300 second limit (FedRAMP's five-minute maximum delay)."},
+        {"label": "NIST CM-2 Baseline Configuration", "text": "The flow list is the baseline. The generators put a hash of it on every object, and the conformance test reports any object built from an older list."},
+        {"label": "NIST CM-8 System Component Inventory", "text": "Kyverno refuses a pod the list does not name, and the conformance test reports an unlisted deployment. The drift timer checks detection time against the 300 second limit (FedRAMP's five-minute maximum delay)."},
     ],
     "mapping": [
         {

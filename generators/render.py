@@ -198,6 +198,8 @@ def _shot(b: DocBuilder, block: dict, auto: str = "", label: str = "") -> None:
     """A cropped screenshot of the relevant part of a real run, shown under the block's expected output.
     With no explicit screenshot key, a file named <ID>-shot-<step>.png in img/ is used when it exists."""
     shot = block.get("screenshot")
+    if shot is False:  # the content opts out of the automatic picture for this block
+        return
     if not shot and auto and (OUT_DIR / "img" / f"{auto}.png").exists():
         shot = {"file": f"{auto}.png", "alt": f"Output from a real lab run: {label or auto}", "width": 6.3}
     if shot:
@@ -208,6 +210,7 @@ def _shot(b: DocBuilder, block: dict, auto: str = "", label: str = "") -> None:
 def _intro(b: DocBuilder, block: dict) -> None:
     """The block intro, then its short sequence (each line starts First, Then, Next or Finally) and any look-for bullets."""
     first, *rest = re.split(r"(?<=[.!?])\s+(?=[A-Za-z`])", block["intro"].strip())
+    started = len(b.doc.paragraphs)
     b.para(first)
     for sentence in rest:
         b.bullet(sentence)
@@ -217,6 +220,8 @@ def _intro(b: DocBuilder, block: dict) -> None:
         b.para("Look for these as you read:")
         for item in block["look_for"]:
             b.bullet(item)
+    if len(b.doc.paragraphs) > started:  # the intro's last line stays on the page with the block it introduces
+        b.doc.paragraphs[-1].paragraph_format.keep_with_next = True
 
 
 def _setup(b: DocBuilder, m: dict) -> None:

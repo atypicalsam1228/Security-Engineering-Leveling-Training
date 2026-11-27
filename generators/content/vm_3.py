@@ -747,8 +747,8 @@ MODULE = {
             "expect": (
                 "Example only. Your findings differ.\n"
                 "29\n"
-                "closed\tCRITICAL CVE-2020-14343 in pyyaml\t2026-11-13\n"
-                "open\tHIGH CVE-2019-10906 in jinja2\t2026-11-28"
+                "closed  CRITICAL CVE-2020-14343 in pyyaml  2026-12-11\n"
+                "open    HIGH CVE-2019-10906 in jinja2    2026-12-26"
             ),
                         "lines": [
                 ('cd /workspace/vm-3', 'Moves into the working folder.', 'repo.json is read from here.'),
@@ -876,7 +876,7 @@ MODULE = {
             "alternatives": "Advantage of closing items when a pull request merges: it matches how developers work and needs no re-scan. Drawback: a merge proves a proposal, not a fix, so items could close while the flaw is still deployed.",
         },
     ],
-    "next": "Next module: VM-4 Prioritize by Context and Validate: add what runs, what is exposed and what is critical, suppress findings with a reason and an expiry, fix through a Gitea branch, and record exceptions.",
+    "next": "Next module in this dimension: VM-4 Prioritize by Context and Validate: add what runs, what is exposed and what is critical, suppress findings with a reason and an expiry, fix through a Gitea branch, and record exceptions.",
 }
 
 MODULE["portability"] = {

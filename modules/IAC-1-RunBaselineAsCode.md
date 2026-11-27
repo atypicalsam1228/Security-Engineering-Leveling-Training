@@ -458,6 +458,8 @@ create kubernetes_role_v1.reader
 | jq -c '[.resource_changes[].change.actions[]] \| group_by(.) \| map(...) \| add' | Collects every action in the plan, groups equal ones and counts each group. | A one-line count: here five creates and nothing else. |
 | jq -r '.resource_changes[] \| ...' | Prints one line per object: its action, then its name. | You see which object gets which action, and can check each one against the file you read. |
 
+![Output from a real lab run: Write a plan to a file and read it](img/IAC-1-shot-2a.png)
+
 #### 2b. Apply the saved plan and look at the result
 
 You will now apply the plan you just read, and nothing else, and then look at what exists.
@@ -490,8 +492,6 @@ rolebinding.rbac.authorization.k8s.io/config-reader-binding
 | terraform apply -input=false baseline.plan | Applies the saved plan. Because a plan file is named, Terraform does not ask for approval or work out a new plan. | Only the changes you read are made. If the cluster changed since the plan, Terraform refuses instead of guessing. |
 | oc get namespace iac-lab | Shows the namespace Terraform created. | Proof from the cluster itself, not from Terraform's own report. |
 | oc get resourcequota,networkpolicy,role,rolebinding -n iac-lab | Lists the four kinds of object the baseline built in that namespace. | Checks the other four objects exist, by asking the cluster. |
-
-![Output from a real lab run: Apply the saved plan and look at the result](img/IAC-1-shot-2b.png)
 
 > **SECURITY:** Apply only a plan you have read. Applying a plan without reading it is the same as typing the changes without looking.
 
@@ -576,8 +576,6 @@ exit code: 2
 | echo "exit code: $?" | Prints the exit code of the plan command, the one just before it. | Shows the signal a script would use. Here it is 2, which means changes. |
 | grep -E 'will be\|pods' | Keeps only the lines that name the object being changed and the pod values. | Cuts a long plan down to the lines that tell you what Terraform wants to change back. |
 
-![Output from a real lab run: Ask Terraform what it sees](img/IAC-1-shot-3b.png)
-
 #### 3c. Repair the change and check again
 
 You will now apply the repair plan, which puts the limit back, and then check that Terraform sees no differences.
@@ -606,6 +604,8 @@ exit code: 0
 | terraform apply -input=false repair.plan | Applies the one update you read. | The repair is the reviewed plan, not another hand edit. |
 | oc get resourcequota ... jsonpath | Prints the pod limit from the cluster. | Proof from the cluster itself: it is back to 10. |
 | terraform plan ... > /dev/null; echo ... | Runs a plan, hides its text, and prints the exit code. | Exit code 0 means the cluster matches the files again. |
+
+![Output from a real lab run: Repair the change and check again](img/IAC-1-shot-3c.png)
 
 > **NOTE:** Ansible in Step 4 does not know about this quota, because the playbook does not mention it. Each tool only knows about what its own files describe.
 
@@ -809,6 +809,7 @@ configmap/settings-record patched
 terraform: the cluster matches the files (exit code 0)
 ansible: 1 change(s) the playbook would make
 (then the diff, which includes the lines with "baseline" in them: one showing changed-by-hand and one showing iac-1)
+localhost : ok=2 changed=1 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0
 ```
 
 | Part | What it does | Why you run it |
@@ -894,6 +895,8 @@ localhost : ok=2 changed=0 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0
 | cd /workspace/iac-1 / ansible-playbook ... --check \| grep ... | Runs the playbook in check mode and keeps the recap line. changed=0 is expected. | changed=0 means the cluster matches the playbook, and check mode cannot change anything. |
 | oc get networkpolicy default-deny ... jsonpath | Prints the traffic directions the policy blocks. | Proves from the cluster itself that the protection is in place. |
 
+![Output from a real lab run: Both tools report no changes](img/IAC-1-shot-test1.png)
+
 > **CHECKPOINT:** Terraform exits with 0, the Ansible recap shows changed=0, and the default-deny policy blocks traffic in both directions.
 
 **How this meets the control**
@@ -939,6 +942,8 @@ default-deny   <none>         12m
 | terraform show -json risky.plan \| jq ... index("delete") | Lists the objects that would be destroyed, then counts them. | Names the protection that would go: the default-deny policy. |
 | oc get networkpolicy default-deny -n iac-lab | Asks the cluster for the policy. It is still there. | Proves nothing was applied. |
 
+![Output from a real lab run: A plan that removes the default-deny policy is a stop](img/IAC-1-shot-test2.png)
+
 > **CHECKPOINT:** The plan says 1 to destroy, the object named is the default-deny policy, and the policy still exists on the cluster because you did not apply. This is a stop. Do not run terraform apply. Send risky.tfvars and the line Plan: 0 to add, 0 to change, 1 to destroy to the file owner, and ask whether removing the policy was intended.
 
 **How this meets the control**
@@ -978,6 +983,8 @@ exit code: 1
 | cp ... broken/ && cp broken-main.tf.txt broken/main.tf | Copies the good files, then the supplied bad main file as main.tf. | Only the main file has the mistake. |
 | terraform init ... > /dev/null | Prepares the folder and hides the text. | validate needs the provider. |
 | terraform validate -no-color; echo ... | Checks the files. An error and exit code 1 are expected. | A mistake is caught before the cluster is touched. |
+
+![Output from a real lab run: A file with a typo is rejected before anything runs](img/IAC-1-shot-test3.png)
 
 > **CHECKPOINT:** validate prints an error that names the file, the line and the misspelled argument, and the exit code is 1. Send the error text to the file owner instead of fixing the file yourself. Exit code 1 here means the command could not do its job. In a plan run with -detailed-exitcode, exit code 2 means changes.
 
@@ -1048,7 +1055,7 @@ The table shows what changes on each platform:
 | Reading objects | oc get and oc patch in iac-lab | kubectl get and kubectl patch | The tool name. |
 | Namespace defaults | OpenShift adds its own labels, annotations and role bindings to a new namespace | A plain Kubernetes namespace has none of these | The ignore_annotations and ignore_labels lists in the provider block. |
 
-> **TIP:** Next module: IAC-2 Deliver a Baseline as Code with Terraform: you write the baseline as Terraform files yourself, pass the change through an automated review gate, apply it, and check for drift.
+> **TIP:** Next module in this dimension: IAC-2 Deliver a Baseline as Code with Terraform: you write the baseline as Terraform files yourself, pass the change through an automated review gate, apply it, and check for drift.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

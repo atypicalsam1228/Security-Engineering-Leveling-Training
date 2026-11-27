@@ -111,11 +111,13 @@ def _shade(paragraph, color: str) -> None:
 
 SHORT_BLOCK_LINES = 12
 BLOCK_EDGE_LINES = 3
+BLOCK_COLUMNS = 85  # characters of 10 pt Consolas that fit the 6.5 in text width
 
 
 def _keep_block_together(block: list) -> None:
     """Keep a short code or output block on one page; split a long one only away from its first and last lines."""
-    if len(block) <= SHORT_BLOCK_LINES:
+    printed = sum(max(1, -(-len(p.text) // BLOCK_COLUMNS)) for p in block)  # long lines wrap onto more printed lines
+    if printed <= SHORT_BLOCK_LINES:
         for paragraph in block[:-1]:
             paragraph.paragraph_format.keep_with_next = True
         return
@@ -568,6 +570,7 @@ class DocBuilder:
             self._link_cell(row.cells[0], name, url)
             for index, value in enumerate((what, use, *why), start=1):
                 _set_cell(row.cells[index], value, 9)
+        _repeat_header(table)
         self.doc.add_paragraph("")
         self._md("| " + " | ".join(headers) + " |")
         self._md("| " + " | ".join("---" for _ in headers) + " |")

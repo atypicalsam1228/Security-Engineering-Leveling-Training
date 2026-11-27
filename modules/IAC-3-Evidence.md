@@ -17,7 +17,7 @@
 
 - **Skill:** Write an Ansible playbook for a baseline that Terraform already holds, see which objects each tool can and cannot see, and close the gap with a conformance check you write. Then join all checks into one gate and prove it with one passing test and two negative tests.
 - **Tools:** `terraform plan -detailed-exitcode` compares the Terraform code and its state file with the live namespace. `ansible-playbook --check` tests the playbook against the namespace without changing it, and `ansible-lint` checks its style. `oc` makes the hand changes in the tests and reads the live objects. `python3` runs `conformance.py`, which compares live objects with the playbook. `drift_check.sh` runs every check and ends with one exit code.
-- **Security Function:** Detects a quota edited by hand, a deleted network policy and a role binding that no code lists, and blocks a wildcard role before it is applied. The combined gate exits non-zero on each of them.
+- **Security Function:** Detects a role binding that no code lists, and blocks a wildcard role before it is applied. The combined gate exits non-zero on each of them.
 - **NIST CM-2 Baseline Configuration:** Terraform code and an Ansible playbook hold the same five baseline objects, and each tool's check compares the live namespace with them.
 - **NIST CM-3 Configuration Change Control:** The code mode of `conformance.py` reviews a proposed playbook and refuses a wildcard role before apply, and `drift_check.sh` gives a pipeline one exit code to stop on.
 - **NIST CM-6 Configuration Settings:** The Terraform plan, the Ansible check and the live conformance check monitor the quota, the default-deny policy and the roles, and the combined check catches the role binding that neither tool lists.
@@ -43,7 +43,7 @@ Each tool name links to its official overview. The table columns say how each to
 
 - In the lab (test) setup, a lab shell on your computer runs the tools against your own cluster.
 - Terraform code and an Ansible playbook each hold the five baseline objects.
-- You change the five objects by hand to test the tools, then add a check for what neither tool sees.
+- You change the namespace by hand to test the tools, then add a check for what neither tool sees.
 - In production a pipeline runs the same checks against the real cluster and nobody changes the objects by hand.
 - New parts are drawn with thick lines.
 
@@ -53,7 +53,7 @@ How the lab is set up, and why:
 - The baseline objects live in one namespace, iac-lab, so every change and every hand change you make stays inside it.
 - The Terraform code, the playbook and your scripts sit together in one folder in your lab shell, because both tools run from there and read the cluster from the same kubeconfig file.
 - The picture mentions a state file only on the Terraform side because only Terraform keeps one; you see this in Step 3.
-- Only you edit the namespace by hand, in the two negative tests at the end, and each test puts the namespace back.
+- Only you edit the namespace by hand, once in Step 2 and once in Test 2, and each time the namespace is put back.
 
 ![One baseline, two tools, one gate](img/IAC-3-diagram-1.png)
 
@@ -276,6 +276,8 @@ Example only. Making a file prints nothing. The next blocks add to it.
 | vars: baseline: (a list of objects) | Writes each object as plain data: the same kind, name and values as the Terraform code. The list is still open: the role and the binding follow. | One list of objects is the single place both the task and the conformance check read. |
 | hard: pods, requests, limits | The quota values. Numbers are quoted so they stay text, as the cluster returns them. | A different value here would make the first run change something instead of finding it equal. |
 | podSelector: {} and policyTypes: [Ingress, Egress] | Selects every pod and lists no allowed traffic, in both directions. | This is a default-deny rule: all traffic is blocked until another policy allows it. |
+
+![Output from a real lab run: Save the first part of the playbook](img/IAC-3-shot-1b.png)
 
 #### 1c. Your turn: say what the role must allow
 
@@ -684,8 +686,6 @@ Example only. Making a file prints nothing. The next block runs it.
 | mode and path | The first argument picks code, live or all. The optional second names a playbook file. | Lets you check a proposed playbook file before it replaces the real one. |
 | sys.exit(1 if problems else 0) | Exits 1 if anything was found and 0 if not. | A gate can only stop on a failure if the script reports one. |
 
-![Output from a real lab run: Save the conformance check](img/IAC-3-shot-3b.png)
-
 #### 3c. Run the conformance check on the clean namespace
 
 You will now run both modes of the check against the clean namespace and print its exit code.
@@ -718,7 +718,7 @@ exit=0
 
 **How this meets the controls**
 
-- **CM-6:** The conformance check finds the role bindings and network policies that no code lists, which neither code base lists.
+- **CM-6:** The conformance check finds the role bindings and network policies that neither code base lists.
 - **CM-3:** The code mode of the same script refuses a wildcard role before apply, which makes an automated review gate for the playbook.
 
 ### Step 4. Combine the checks into one gate (CM-3 Configuration Change Control, CM-6 Configuration Settings)
@@ -803,8 +803,6 @@ Example only. Making a file prints nothing. The next block runs it.
 | python3 conformance.py live | The live check: finds any undeclared role binding or network policy, or a wildcard role. | This is the only check that sees an object that no code lists. |
 | cat ... \| grep '^FAIL' | Prints the FAIL lines from both conformance logs, which say what was found. | A DRIFT line says which check; a FAIL line says which object. |
 | [ "$broken" -eq 0 ] \|\| exit 3 and exit "$drift" | Exits 3 if any check could not run, else exits 1 if any found drift, else 0. | Exit codes: 0 clean, 1 drift or a violation, 3 a check could not run. A gate never reads a broken check as clean. |
-
-![Output from a real lab run: Save the combined gate](img/IAC-3-shot-4a.png)
 
 #### 4b. Run the gate on the clean namespace
 
@@ -1055,7 +1053,7 @@ The table shows what changes on each platform:
 | Manual changes in the tests | oc delete resourcequota iac-quota | kubectl delete resourcequota iac-quota | The tool name. |
 | drift_check.sh | Runs the code check, the plan, the Ansible check and the live check, then one exit code | The same script | Nothing, apart from the paths above. |
 
-> **TIP:** Next module: CPS-5 Guardrails Developers Inherit: IAC-3 is the last module in the infrastructure as code dimension, and CPS-5 turns checks like these into defaults every new project receives.
+> **TIP:** Next module in this dimension: CPS-5 Guardrails Developers Inherit: IAC-3 is the last module in the infrastructure as code dimension, and CPS-5 turns checks like these into defaults every new project receives.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

@@ -90,9 +90,9 @@ MODULE = {
             "per_step": True,
             "rankdir": "TB",
             "columns": [["stranger", "client", "check"], ["netpol", "api", "falco"], ["sa", "hardened", "secret", "etcd"]],
-            "font_scale": 2.0,
+            "font_scale": 3.2,
             "ranksep": 0.3,
-            "nodesep": 0.2,
+            "nodesep": 0.8,
             "max_height_in": 6.6,
             "fixed_layout": True,
             "step_notes": {
@@ -898,7 +898,7 @@ MODULE = {
                 "NAME            TYPE     DATA   AGE",
                 "sample-api-db   Opaque   1      4m",
                 "total 0",
-                "lrwxrwxrwx. 1 root 1001 15 Oct 29 14:02 password -> ..data/password",
+                "lrwxrwxrwx. 1 root 1001 15 <date> password -> ..data/password",
             ),
             "lines": [
                 ("oc get deployment,pod ... -o yaml | grep -c ...", "Prints the live workload and its pod as text and counts the lines that contain the old plain-text password.", "The old value must be gone from every live object that could hold it."),
@@ -1108,7 +1108,7 @@ MODULE = {
             "alternatives": "One broad allow rule for the whole project is the alternative. Advantage: a single short file that is quick to write. Drawback: every pod can then reach the workload, which largely undoes the default-deny.",
         },
     ],
-    "next": "Next module: CPS-5 Guardrails Developers Inherit: you build a template and policies so every new project starts with these protections.",
+    "next": "Next module in this dimension: CPS-5 Guardrails Developers Inherit: you build a template and policies so every new project starts with these protections.",
 }
 
 MODULE["portability"] = {

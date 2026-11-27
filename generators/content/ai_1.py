@@ -77,12 +77,12 @@ MODULE = {
                 {"a": "pol", "b": "gw", "label": "Limits", "s": 3},
             ],
             "reading": [
-                "1. Test pod: sends the requests you try.",
-                "2. Model gateway: an nginx deployment that every allowed request passes through on its way to the model.",
-                "3. Stub model: a stand-in for a real model that only the gateway may reach.",
-                "4. Network policy: blocks any path to the stub model that does not start at the gateway.",
-                "5. Token secret: holds the token the gateway accepts.",
-                "6. Limit rules: a config map that sets the request rate and the largest request body the gateway lets through.",
+                "Test pod: sends the requests you try.",
+                "Model gateway: an nginx deployment that every allowed request passes through on its way to the model.",
+                "Stub model: a stand-in for a real model that only the gateway may reach.",
+                "Network policy: blocks any path to the stub model that does not start at the gateway.",
+                "Token secret: holds the token the gateway accepts.",
+                "Limit rules: a config map that sets the request rate and the largest request body the gateway lets through.",
             ],
         },
     ],
@@ -725,7 +725,7 @@ MODULE = {
             "alternatives": "Limiting only at the model provider is the alternative. Advantage: the provider knows the true cost. Drawback: you pay for the request first, and one caller can use the whole quota for everyone.",
         },
     ],
-    "next": "Next module: Check a Model File Before You Use It: you verify the integrity and signature of a model file and refuse a tampered one.",
+    "next": "Next module in this dimension: Check a Model File Before You Use It: you verify the integrity and signature of a model file and refuse a tampered one.",
 }
 
 MODULE["portability"] = {

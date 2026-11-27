@@ -223,7 +223,7 @@ rank.py
 
 #### 1b. Download the known-exploited list
 
-You will now download the KEV catalog, keep only its CVE IDs in a file.
+You will now download the KEV catalog and keep only its CVE IDs in a file.
 
 ```bash
 cd /workspace/vm-5
@@ -1150,6 +1150,8 @@ exit code: 0
 | gate.py --scan scan-after.json ... | Runs the gate on the fixture after the fixes, using the ledger from the earlier run. The fixed findings get their fixed date now. | This shows the other side: with the fixes made the gate passes, and time to fix is computed. |
 | cat after-summary.json | Shows the measurements after the fixes. | Lets you compare the numbers before and after the fixes. |
 
+![Output from a real lab run: Read the run's summary, then run the gate on the after-fix scan](img/VM-5-shot-5a.png)
+
 #### 5b. Create adopt-gate.json
 
 You will now create the file adopt-gate.json (the trick is called a heredoc).
@@ -1235,8 +1237,6 @@ pipeline.tekton.dev/team-c-release patched
 | while read -r p; do oc patch pipeline ... | Applies the patch to each pipeline on the list in the project build. | This is the one change that makes the gate the default for every team in the project. |
 | second jq | Measures coverage again. | Proves the patch worked: the gated count now equals the total. |
 
-![Output from a real lab run: Measure coverage, then patch every pipeline that lacks the gate](img/VM-5-shot-5c.png)
-
 > **YOUR TURN:** Run the three blocks in order and read the coverage after the fix.
 
 > **CHECKPOINT:** The gate summary shows the run blocked, the after-fix run passes with a mean time to fix, and coverage rises to every pipeline in build.
@@ -1284,7 +1284,7 @@ jq -c '{blocked, blocking: (.blocking | length), time_to_fix}' after.json
 
 - An exception that never ends is a hidden risk.
 - libcharlie has no fix and is excused by an exception that ends on 2026-10-20.
-- Run the same gate on two dates, in external mode where a CRITICAL blocks whether or not it has a fix, and count how often libcharlie blocks.
+- Run the same gate on two fixed dates (they are dates inside the fixture, not today's date, so the result is the same on every day you run it), in external mode where a CRITICAL blocks whether or not it has a fix, and count how often libcharlie blocks.
 - Check the two entries that break the rules: libhotel has an empty reason, and libindia has an expiry much further away than the 30-day limit.
 
 ```bash

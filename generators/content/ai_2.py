@@ -25,7 +25,7 @@ MODULE = {
     "mentions": [],
     "unit_values_ok": ["4096 bytes", "12 characters"],
     "minutes": {"hands_on": 35, "verify": 15},
-    "tools": ["Python (python3)", "Cosign (free, open source)", "openssl", "jq", "curl"],
+    "tools": ["Python (python3)", "Cosign (free, open source)", "openssl", "jq"],
     "tool_why": True,
     "hide_draft": True,
     "hover": True,
@@ -66,11 +66,11 @@ MODULE = {
                 {"a": "loader", "b": "model", "label": "Checks hash", "kind": "ok", "s": 3},
             ],
             "reading": [
-                "1. Model file: a stand-in for real model weights.",
-                "2. Hash record: a file that lists the model file name and its hash.",
-                "3. Key pair: a private key that signs and a public key that verifies.",
-                "4. Signature: the Cosign signature of the hash record.",
-                "5. Loader: a Python script that verifies the signature on the record and then checks the hash of the model file before it loads anything.",
+                "Model file: a stand-in for real model weights.",
+                "Hash record: a file that lists the model file name and its hash.",
+                "Key pair: a private key that signs and a public key that verifies.",
+                "Signature: the Cosign signature of the hash record.",
+                "Loader: a Python script that verifies the signature on the record and then checks the hash of the model file before it loads anything.",
             ],
         },
     ],
@@ -100,7 +100,7 @@ MODULE = {
     "requirement_bullets": [
         "Purpose: show that a model file is software from outside, that its origin and contents are recorded, and that the system checks both before it uses the file.",
         "You make the record, sign it and run a loader. You say in plain words what the loader must check, read two AI versions of the hash check that the first loader is missing, and pick the one that matches.",
-        "You test one load that must succeed and two that must be refused.",
+        "You test one load that must succeed and three that must be refused.",
     ],
     "mapping": [
         {
@@ -612,7 +612,7 @@ MODULE = {
             "alternatives": "Loading the last good file when a check fails is the alternative. Advantage: the service keeps running. Drawback: the failure is hidden, and a repeated attack goes unnoticed unless something else raises it.",
         },
     ],
-    "next": "Next module: Watch the Gateway and Respond: you read the gateway log for abuse, write a detection in Loki and a short runbook.",
+    "next": "Next module in this dimension: Watch the Gateway and Respond: you read the gateway log for abuse, write a detection in Loki and a short runbook.",
 }
 
 MODULE["portability"] = {

@@ -71,12 +71,12 @@ How the lab is set up, and why:
 
 ![Detections kept in Gitea, tested and deployed by a pipeline](img/SDR-5-diagram-1.png)
 
-- **1. Detections repository (on Gitea):** holds the rule files, recorded samples and scripts. You push changes from your working copy in lab shell.
+- **1. Detections repository:** on Gitea, it holds the rule files, recorded samples and scripts. You push changes from your working copy in lab shell.
 - **2. Your working copy and scripts:** the clone of the repository in lab shell, where you edit, test and run the proof script.
 - **3. Loki (the log store):** where the recorded samples are replayed to test a rule, and where the proof script pushes its event.
-- **4. Tekton pipeline (detections):** clones the repository from Gitea, replays the samples in Loki, and only then sends the rules to Grafana alerting.
+- **4. Tekton pipeline:** clones the repository from Gitea, replays the samples in Loki, and only then sends the rules to Grafana alerting.
 - **5. Grafana alerting (the rules):** holds the deployed rules, runs them on a schedule, and posts an alert when one matches.
-- **6. Incident channel (Mattermost):** where alerts arrive and the proof script looks for the alert.
+- **6. Incident channel:** the Mattermost channel siem-alerts, where alerts arrive and the proof script looks for the alert.
 
 Where each part runs, and why:
 
@@ -88,6 +88,20 @@ Where each part runs, and why:
 | Secrets detections-ci and detections-ci-ca | The project build | The pipeline gets addresses and credentials from the cluster, so nobody types them and nothing secret is committed. |
 | Grafana alerting | The project siem | Rules are deployed here through the Grafana API, and only after the tests pass. |
 | Incident channel | Mattermost | People already read chat, so the alert lands where the team works. |
+
+#### From lab shell you replay samples, then prove an alert arrives
+
+- Two checks start in lab shell and need no pipeline.
+- The test runner replays recorded samples in Loki, and the proof script pushes one event to Loki and then looks in the incident channel for the alert that Grafana should post.
+- This diagram shows the lab (test) setup.
+- In production the same proof would run from a scheduled job.
+
+![From lab shell you replay samples, then prove an alert arrives](img/SDR-5-diagram-2.png)
+
+- **1. Your scripts:** the test runner and the proof script in lab shell.
+- **2. Loki:** receives the recorded samples during a test, and the one event the proof script pushes.
+- **3. Grafana alerting:** runs the deployed rule on a schedule and raises the alert when the event matches.
+- **4. Incident channel:** the Mattermost channel siem-alerts, where the alert arrives and where the proof script looks for it.
 
 ### 2.1 The file is the truth, Grafana is a copy (CM-3 Configuration Change Control)
 
@@ -408,7 +422,7 @@ What this step adds (thick lines and outlines are new):
 
 ![Detections kept in Gitea, tested and deployed by a pipeline, after step 2](img/SDR-5-step-2.png)
 
-- You write the test runner in lab shell, which replays the recorded samples in Loki.
+- You write the test runner in lab shell, which replays the recorded samples in Loki, the log store drawn here. The second picture in Section 2 shows this check and the proof event.
 
 #### 2a. Write the test runner as ci/run_tests.py
 
@@ -740,6 +754,8 @@ Example only. Hashes and times differ.
 | git commit -m ... \|\| echo ... | Records the commit with the name you set in Step 1 and a message. On a rerun with nothing new, the message is printed and the block goes on. | The pipeline clones the repository, so a change that is not committed cannot reach it. The message is the record of why. |
 | git push origin main | Sends the commit to Gitea. | The pipeline clones from Gitea and not from your laptop, so the change has to be there before the pipeline can use it. |
 | tkn pipeline start detections -n build --param branch=main --showlog | Starts a run of the pipeline and shows its log until it ends. | This is the one allowed path to Grafana: tests first, then deploy, with the log in front of you. |
+
+![Output from a real lab run: Commit, push and run the pipeline on main](img/SDR-5-shot-4a.png)
 
 #### 4b. List the deployed rules
 
@@ -1168,7 +1184,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Threshold | The limit at which something is counted or an alert fires. |
 | tkn | The command-line tool for Tekton. tkn pipeline start runs a pipeline and shows its log. |
 | Token | A long secret string that proves who you are to a service, used here instead of a password. |
-| UID | The number that identifies the user a process runs as. |
+| UID | A unique ID. On Linux it is the number of the user a process runs as; in Grafana it is the fixed name a rule is stored under. |
 | URL | A web address, such as https://example.com/page. |
 | Webhook | An address that another program calls to send it a message when something happens. |
 | YAML | A plain-text format for settings: lines of name: value, with indentation to show what belongs to what. |

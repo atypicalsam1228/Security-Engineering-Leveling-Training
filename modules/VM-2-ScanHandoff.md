@@ -394,8 +394,6 @@ Example only. Your counts will differ.
 | trivy sbom --scanners vuln ... image-sbom.json | Scans the list for known package flaws and saves a JSON report in the same shape as the other scans. | This is the fourth scan: it finds flaws from the inventory alone, which is how you re-check a stored release. |
 | printf 'sbom\t...' >> scans.tsv | Adds the fourth line to the list with the exit code of the scan. | The hand-off script treats this scan like the others, so a failed one cannot read as clean. |
 
-![Output from a real lab run: Write the SBOM and scan it](img/VM-2-shot-4a.png)
-
 > **NOTE:** An SBOM written by Trivy carries extra properties that Trivy reads back, so a list from another tool can give less accurate results.
 
 > **YOUR TURN:** Run the commands and read the component count.
@@ -696,7 +694,7 @@ The table shows what changes on each platform:
 | SBOM scan | trivy image with the CycloneDX format, then trivy sbom | The same | Nothing. |
 | Hand-off record | ConfigMap vm-handoff in security-tools, read with oc and jq | kubectl, or a JSON file in shared storage | The tool name, the namespace and where the lead reads it. |
 
-> **TIP:** Next module: VM-3 Triage and Track Fixes: write a short script that ranks the findings by severity score and fix availability, opens one tracking item per finding in Gitea, and re-scans to confirm each fix.
+> **TIP:** Next module in this dimension: VM-3 Triage and Track Fixes: write a short script that ranks the findings by severity score and fix availability, opens one tracking item per finding in Gitea, and re-scans to confirm each fix.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

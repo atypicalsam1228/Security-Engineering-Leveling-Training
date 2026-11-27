@@ -71,7 +71,7 @@ MODULE = {
                 {"a": "api", "b": "db", "label": "Allowed", "kind": "ok", "flat": True},
                 {"a": "web", "b": "db", "label": "Blocked", "kind": "bad", "s": 4},
                 {"a": "script", "b": "map", "label": "Writes", "kind": "ok", "s": 2},
-                {"a": "tp1", "b": "refuse", "label": "Refused", "kind": "bad", "beside": True, "s": 5},
+                {"a": "tp1", "b": "refuse", "label": "Refused", "kind": "bad", "s": 5},
                 {"a": "tp2", "b": "record", "label": "Allowed, recorded", "kind": "warn", "s": 5},
             ],
             "why_built": (
@@ -557,7 +557,7 @@ MODULE = {
             "alternatives": "Trusting the policy objects is the alternative. Advantage: no test traffic or test pods are needed. Drawback: it cannot tell an enforcing rule from a recording one or show a policy that has no effect.",
         },
     ],
-    "next": "Next module: ARC-3 Choose an Admission Mode: choose between two Kyverno modes, Audit and Enforce, by reading back what each one refused and recorded.",
+    "next": "Next module in this dimension: ARC-3 Choose an Admission Mode: choose between two Kyverno modes, Audit and Enforce, by reading back what each one refused and recorded.",
 }
 
 MODULE["portability"] = {

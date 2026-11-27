@@ -7,7 +7,7 @@
 | Standalone start | `lab start ai-3` |
 | Combined start | Continue from the end state of the previous module |
 | Tools | Python (python3), Loki (free, open source), oc, curl, awk, openssl |
-| Prerequisites | Put the Model Behind a Gateway (the gateway, its token and the probe pod), AID-3 AI-Assisted Automation and Queries Under Review (the ailog.py file and the Loki variables), SDR-3 Detect with Queries and Alerts (what a detection is and how Loki is searched) |
+| Prerequisites | Put the Model Behind a Gateway (the gateway, its token and the probe pod), AID-3 AI-Assisted Automation Under Review (the ailog.py file and the Loki variables), SDR-3 Detect with Queries and Alerts (what a detection is and how Loki is searched) |
 
 ## Section 1. Module Overview
 
@@ -43,13 +43,13 @@ Each tool name links to its official overview. The table columns say how each to
 
 ![From gateway log to alert to a new token](img/AI-3-diagram-1.png)
 
-- **1. Model gateway:** writes one log line for every request.
-- **2. Token secret:** holds the token the gateway accepts and is replaced in step 4.
-- **3. Log shipper:** ship.py sends the gateway log to Loki.
-- **4. Loki:** stores the gateway log.
-- **5. Counts:** counts.py counts the requests by result.
-- **6. Alert rule:** detect.py raises an alert when more than five requests are refused.
-- **7. Runbook:** says what to do when the alert fires, including replacing the token.
+- **Model gateway:** writes one log line for every request.
+- **Token secret:** holds the token the gateway accepts and is replaced in step 4.
+- **Log shipper:** ship.py sends the gateway log to Loki.
+- **Loki:** stores the gateway log.
+- **Counts:** counts.py counts the requests by result.
+- **Alert rule:** detect.py raises an alert when more than five requests are refused.
+- **Runbook:** says what to do when the alert fires, including replacing the token.
 
 ### 2.1 The gateway already knows who was refused (AU-6 Audit Record Review, Analysis, and Reporting)
 
@@ -805,7 +805,7 @@ The table shows what changes on each platform:
 | Detection (`detect.py`) | LogQL count with a limit of 5 | A rule in your alerting product | The query language and the limit. |
 | Response (`runbook.md`) | Replace the token in a Secret and restart | Rotate the key in your secret manager | The command; the phases stay. |
 
-> **TIP:** Next module: Build a Constrained Triage Agent: you give an AI agent a view-only identity and an allowed list, and audit what it does.
+> **TIP:** Next module in this dimension: Build a Constrained Triage Agent: you give an AI agent a view-only identity and an allowed list, and audit what it does.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

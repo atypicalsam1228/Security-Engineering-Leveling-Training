@@ -371,6 +371,8 @@ project.config.openshift.io/cluster patched
 | oc apply -n openshift-config | Saves the template. OpenShift reads templates for projects from this namespace. | The cluster looks for the project template in this namespace, so it has to be saved here. |
 | oc patch project.config.openshift.io cluster | Tells the cluster to use your template for every new project. It also starts the API server restart that picks up the change. Carry on with Step 3 while it runs. | Saving the template does nothing alone. This setting makes new projects use it. |
 
+![Output from a real lab run: Build the template and switch it on](img/CPS-5-shot-2b.png)
+
 > **SECURITY:** This setting is cluster-wide. Every new project, in the lab or not, gets the quota until you reset this module with the lab reset command.
 
 > **YOUR TURN:** Paste the first block to make quota.yaml, then run the second block.
@@ -811,7 +813,7 @@ tail -n 8 validate-images.yaml
 **Expected output:**
 
 ```
-Example only. The last eight lines of validate-images.yaml print: the message line and the pattern.
+Example only. The last eight lines of validate-images.yaml print: the failureAction line, the message line and the six lines of the pattern.
 ```
 
 | Part | What it does | Why you run it |
@@ -1176,7 +1178,7 @@ The table shows what changes on each platform:
 | Kyverno validate (host-access, images) | ClusterPolicy, failureAction: Enforce | Same | Nothing. |
 | Score script | python3 score.py (uses oc) | Port to kubectl | Replace oc with kubectl. |
 
-> **TIP:** Next module: AID-5 Safe Adoption Pattern for Agents: CPS-5 is the last module of the cloud and platform security dimension, so move to level 5 of the AI development dimension and apply the same guardrail idea to an agent.
+> **TIP:** Next module in this dimension: AID-5 Safe Adoption Pattern for Agents: CPS-5 is the last module of the cloud and platform security dimension, so move to level 5 of the AI development dimension and apply the same guardrail idea to an agent.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>
@@ -1225,7 +1227,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Namespace | A named section of the cluster that keeps workloads apart. OpenShift also calls it a project. |
 | NetworkPolicy | A rule about which traffic pods may send and receive. |
 | NIST | The US National Institute of Standards and Technology. It publishes the security control catalog these modules cite. |
-| Node | One server in the cluster. Your lab cluster has a single node. |
+| Node | One server in the cluster. Your lab cluster has one or more of them. |
 | Non-root | Running as an ordinary user instead of the all-powerful root user, so a flaw in the program gives an attacker less. |
 | oc | The OpenShift command-line tool. You type oc, then a verb such as get, then what it acts on. |
 | OpenShift | The Red Hat platform your lab cluster runs on. It is Kubernetes with extra security and tools built in. |

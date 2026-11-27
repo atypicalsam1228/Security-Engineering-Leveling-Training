@@ -134,7 +134,7 @@ MODULE = {
                 {"a": "harness", "b": "intruder", "label": "Runs cases", "s": 3},
                 {"a": "attacker", "b": "database", "label": "Gets in", "kind": "warn", "s": 3},
                 {"a": "intruder", "b": "vault", "label": "Blocked", "kind": "bad", "s": 3},
-                {"a": "control", "b": "vault", "label": "Certificate"},
+                {"a": "control", "b": "vault", "label": "Certificate", "beside": True},
             ],
             "why_built": (
                 "You work in lab shell on your laptop, and both designs run on your own cluster. "
@@ -756,7 +756,7 @@ MODULE = {
             "alternatives": "A fail-open design that allows traffic when the mesh is down is the alternative. Advantage: availability is kept. Drawback: anyone who can knock out the control plane removes the protection.",
         },
     ],
-    "next": "Next module: ARC-5 Verify a Reference Architecture: state the allowed flows as data, generate the rules from it, and fail a test when the cluster drifts from it.",
+    "next": "Next module in this dimension: ARC-5 Verify a Reference Architecture: state the allowed flows as data, generate the rules from it, and fail a test when the cluster drifts from it.",
 }
 
 MODULE["portability"] = {

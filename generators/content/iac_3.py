@@ -226,7 +226,7 @@ MODULE = {
         {
             "id": "baseline",
             "title": "One baseline, two tools, one gate",
-            "caption": "In the lab (test) setup, a lab shell on your computer runs the tools against your own cluster. Terraform code and an Ansible playbook each hold the five baseline objects. You change the five objects by hand to test the tools, then add a check for what neither tool sees. In production a pipeline runs the same checks against the real cluster and nobody changes the objects by hand. New parts are drawn with thick lines.",
+            "caption": "In the lab (test) setup, a lab shell on your computer runs the tools against your own cluster. Terraform code and an Ansible playbook each hold the five baseline objects. You change the namespace by hand to test the tools, then add a check for what neither tool sees. In production a pipeline runs the same checks against the real cluster and nobody changes the objects by hand. New parts are drawn with thick lines.",
             "per_step": True,
             "rankdir": "LR",
             "columns": [["drift"], ["tf", "pb", "conf"], ["extra", "guard"]],
@@ -258,8 +258,8 @@ MODULE = {
             ],
             "edges": [
                 {"a": "tf", "b": "guard", "flat": True, "label": "Created"},
-                {"a": "pb", "b": "guard", "label": "Applies", "kind": "ok", "s": 2},
-                {"a": "conf", "b": "guard", "label": "Lists live", "kind": "ok", "s": 3},
+                {"a": "pb", "b": "guard", "minlen": 2, "label": "Applies", "kind": "ok", "s": 2},
+                {"a": "conf", "b": "guard", "minlen": 2, "label": "Lists live", "kind": "ok", "s": 3},
                 {"a": "conf", "b": "extra", "flat": True, "label": "Finds", "kind": "ok", "s": 3},
                 {"a": "conf", "b": "pb", "flat": True, "label": "Reads names", "s": 3},
                 {"a": "drift", "b": "conf", "label": "Runs", "s": 4},
@@ -271,7 +271,7 @@ MODULE = {
                 "The baseline objects live in one namespace, iac-lab, so every change and every hand change you make stays inside it. "
                 "The Terraform code, the playbook and your scripts sit together in one folder in your lab shell, because both tools run from there and read the cluster from the same kubeconfig file. "
                 "The picture mentions a state file only on the Terraform side because only Terraform keeps one; you see this in Step 3. "
-                "Only you edit the namespace by hand, in the two negative tests at the end, and each test puts the namespace back."
+                "Only you edit the namespace by hand, once in Step 2 and once in Test 2, and each time the namespace is put back."
             ),
             "setup": [
                 ("Baseline objects", "The namespace iac-lab", "Terraform created them before you start, so you compare a second tool against a baseline that already exists."),
@@ -317,7 +317,7 @@ MODULE = {
     "objectives": [
         {"label": "Skill", "text": "Write an Ansible playbook for a baseline that Terraform already holds, see which objects each tool can and cannot see, and close the gap with a conformance check you write. Then join all checks into one gate and prove it with one passing test and two negative tests."},
         {"label": "Tools", "text": "`terraform plan -detailed-exitcode` compares the Terraform code and its state file with the live namespace. `ansible-playbook --check` tests the playbook against the namespace without changing it, and `ansible-lint` checks its style. `oc` makes the hand changes in the tests and reads the live objects. `python3` runs `conformance.py`, which compares live objects with the playbook. `drift_check.sh` runs every check and ends with one exit code."},
-        {"label": "Security Function", "text": "Detects a quota edited by hand, a deleted network policy and a role binding that no code lists, and blocks a wildcard role before it is applied. The combined gate exits non-zero on each of them."},
+        {"label": "Security Function", "text": "Detects a role binding that no code lists, and blocks a wildcard role before it is applied. The combined gate exits non-zero on each of them."},
         {"label": "NIST CM-2 Baseline Configuration", "text": "Terraform code and an Ansible playbook hold the same five baseline objects, and each tool's check compares the live namespace with them."},
         {"label": "NIST CM-3 Configuration Change Control", "text": "The code mode of `conformance.py` reviews a proposed playbook and refuses a wildcard role before apply, and `drift_check.sh` gives a pipeline one exit code to stop on."},
         {"label": "NIST CM-6 Configuration Settings", "text": "The Terraform plan, the Ansible check and the live conformance check monitor the quota, the default-deny policy and the roles, and the combined check catches the role binding that neither tool lists."},
@@ -666,7 +666,7 @@ MODULE = {
             "learn": "Reading the state list shows why neither tool can see an extra binding added by hand, and the conformance check closes that gap by starting from what is live.",
             "takeaway": "A tool only checks what its code lists, so finding the rest needs a check that starts from the live objects.",
             "controls": [
-                {"id": "CM-6 Configuration Settings", "how": "The conformance check finds the role bindings and network policies that no code lists, which neither code base lists."},
+                {"id": "CM-6 Configuration Settings", "how": "The conformance check finds the role bindings and network policies that neither code base lists."},
                 {"id": "CM-3 Configuration Change Control", "how": "The code mode of the same script refuses a wildcard role before apply, which makes an automated review gate for the playbook."},
             ],
             "why": "Terraform and Ansible look only at the objects their code lists, so a role binding added by hand is invisible to both; Test 2 proves it. Only a check that does not rely on the code's list adds coverage. First you see where each tool's list comes from, then you write that check.",
@@ -918,7 +918,7 @@ MODULE = {
             "alternatives": "Using the first non-zero exit of any tool is the alternative. Its advantage is a shorter script. Its drawback is that Terraform exit 2 and Ansible exit 0 with changes would read differently to one gate, and a broken tool would look like drift.",
         },
     ],
-    "next": "Next module: CPS-5 Guardrails Developers Inherit: IAC-3 is the last module in the infrastructure as code dimension, and CPS-5 turns checks like these into defaults every new project receives.",
+    "next": "Next module in this dimension: CPS-5 Guardrails Developers Inherit: IAC-3 is the last module in the infrastructure as code dimension, and CPS-5 turns checks like these into defaults every new project receives.",
 }
 
 MODULE["portability"] = {

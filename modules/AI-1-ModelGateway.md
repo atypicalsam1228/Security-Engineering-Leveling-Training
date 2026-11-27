@@ -44,12 +44,12 @@ Each tool name links to its official overview. The table columns say how each to
 
 ![Only the gateway reaches the model](img/AI-1-diagram-1.png)
 
-- **1. Test pod:** sends the requests you try.
-- **2. Model gateway:** an nginx deployment that every allowed request passes through on its way to the model.
-- **3. Stub model:** a stand-in for a real model that only the gateway may reach.
-- **4. Network policy:** blocks any path to the stub model that does not start at the gateway.
-- **5. Token secret:** holds the token the gateway accepts.
-- **6. Limit rules:** a config map that sets the request rate and the largest request body the gateway lets through.
+- **Test pod:** sends the requests you try.
+- **Model gateway:** an nginx deployment that every allowed request passes through on its way to the model.
+- **Stub model:** a stand-in for a real model that only the gateway may reach.
+- **Network policy:** blocks any path to the stub model that does not start at the gateway.
+- **Token secret:** holds the token the gateway accepts.
+- **Limit rules:** a config map that sets the request rate and the largest request body the gateway lets through.
 
 ### 2.1 One front door and no side door (SC-7 Boundary Protection)
 
@@ -827,7 +827,7 @@ The table shows what changes on each platform:
 | Token check | A map block in a Secret | The platform's own identity and key service | Give each caller its own identity, not one shared token. |
 | Rate and size limits | limit_req and client_max_body_size | The gateway product's quota settings | Set the numbers from real traffic. |
 
-> **TIP:** Next module: Check a Model File Before You Use It: you verify the integrity and signature of a model file and refuse a tampered one.
+> **TIP:** Next module in this dimension: Check a Model File Before You Use It: you verify the integrity and signature of a model file and refuse a tampered one.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

@@ -607,7 +607,7 @@ The table shows what changes on each platform:
 | Test pods (Step 5) | oc run with ubi9 images from registry.access.redhat.com | kubectl run with images your cluster can pull | The tool name and the image names. |
 | Policy report | The policy report resource in arc-lab (`oc get policyreport -n arc-lab`) | The same, if Kyverno policy reports are installed | The tool name and the namespace. |
 
-> **TIP:** Next module: ARC-3 Choose an Admission Mode: choose between two Kyverno modes, Audit and Enforce, by reading back what each one refused and recorded.
+> **TIP:** Next module in this dimension: ARC-3 Choose an Admission Mode: choose between two Kyverno modes, Audit and Enforce, by reading back what each one refused and recorded.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

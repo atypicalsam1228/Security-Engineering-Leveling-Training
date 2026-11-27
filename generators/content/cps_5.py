@@ -128,7 +128,7 @@ MODULE = {
                 {"id": "bad", "icon": "k8s/deploy", "title": "Refused workload", "sub": "Kubernetes deployments: the four unsafe ones, never created", "zone": "nsz", "kind": "bad", "s": 4},
             ],
             "edges": [
-                {"a": "score", "b": "wl", "label": "Applies", "beside": True},
+                {"a": "score", "b": "wl", "label": "Applies", "beside": True, "minlen": 2},
                 {"a": "template", "b": "quota", "label": "Creates", "kind": "ok", "s": 2},
                 {"a": "gen", "b": "deny", "label": "Generates", "kind": "ok", "s": 3},
                 {"a": "gen", "b": "quota", "label": "Fallback quota", "kind": "ok", "s": 3},
@@ -296,7 +296,7 @@ MODULE = {
         ("Quota", "A cap on what a whole namespace may use."),
         ("Workload", "A program the cluster runs. Running workloads is what the cluster is for."),
         ("Cluster", "A group of servers that work together as one system. Here it is your own OpenShift cluster in AWS."),
-        ("Node", "One server in the cluster. Your lab cluster has a single node."),
+        ("Node", "One server in the cluster. Your lab cluster has one or more of them."),
         ("Namespace", "A named section of the cluster that keeps workloads apart. OpenShift also calls it a project."),
         ("Project", "OpenShift's name for a namespace. A project request is the request OpenShift uses to create one, for example the oc new-project command."),
         ("Pod", "The smallest running unit on the cluster: one or more containers together."),
@@ -804,7 +804,7 @@ MODULE = {
                     ),
                     "label": 'Pick the version that matches your request',
                     "intro": 'You will now add the version you picked to validate-images.yaml. Do not run this block as it stands: set VERSION to the letter of the version you chose, a or b. The command adds that version to the end of validate-images.yaml and shows the last lines. If you want to change your pick, run the block that saved the first part of the image policy to start the file over, then run this one again.',
-                    "expect": 'Example only. The last eight lines of validate-images.yaml print: the message line and the pattern.',
+                    "expect": 'Example only. The last eight lines of validate-images.yaml print: the failureAction line, the message line and the six lines of the pattern.',
                     "lines": [
                         ("VERSION=a", "Sets which version to take. You change the letter.", "Choosing is the step: the check that follows tells you whether your choice matched your request."),
                         ("cat .../version-$VERSION.txt >> validate-images.yaml", "Adds the chosen version to the end of validate-images.yaml. >> adds to a file and > replaces it.", "The chosen version completes the rule that the earlier block started."),
@@ -1017,7 +1017,7 @@ MODULE = {
             "alternatives": "Audit-mode policies that count what they would refuse on real workloads are the alternative. Advantage: the data comes from real traffic instead of a supplied test set. Drawback: results depend on what teams happen to submit, and with no baseline the improvement cannot be shown.",
         },
     ],
-    "next": "Next module: AID-5 Safe Adoption Pattern for Agents: CPS-5 is the last module of the cloud and platform security dimension, so move to level 5 of the AI development dimension and apply the same guardrail idea to an agent.",
+    "next": "Next module in this dimension: AID-5 Safe Adoption Pattern for Agents: CPS-5 is the last module of the cloud and platform security dimension, so move to level 5 of the AI development dimension and apply the same guardrail idea to an agent.",
 }
 
 MODULE["portability"] = {

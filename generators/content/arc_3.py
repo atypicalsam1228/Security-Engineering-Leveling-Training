@@ -436,7 +436,7 @@ MODULE = {
                     "intro": 'You will now run the gate on the careless script from the kit while the loop works. The gate only reads the file.',
                     "expect": 'Example only. The wording of each line will differ.\nSix FAIL lines, one for each rule the careless script breaks.\nreview gate: FAILED\nexit code 1',
                     "lines": [
-                        ("review_gate.py bad_measure.py", "Runs the same gate on the careless script from the kit. The kit's bad script times with a wall clock, takes one sample and does not discard it, creates a real pod and reports no median, which together break the six rules. The gate only reads the file, so it does not disturb the loop.", "Shows that the gate really fails a careless script, which you cannot know from seeing it pass."),
+                        ("review_gate.py bad_measure.py", "Runs the same gate on the careless script from the kit. The kit's bad script times with a wall clock (which breaks two rules), takes one sample (too few) and does not discard the first, creates a real pod instead of a dry run and reports no median, which together break the six rules. The gate only reads the file, so it does not disturb the loop.", "Shows that the gate really fails a careless script, which you cannot know from seeing it pass."),
                         ("echo \"exit code $?\"", "Prints the exit code (the number a command leaves behind when it ends) of the gate. A rejected script returns 1.", "A pipeline reads this number and not the words, so you check that it is 1 for a rejected script."),
                     ],
                 },
@@ -574,7 +574,7 @@ MODULE = {
             "alternatives": "Peer review alone is the alternative. Advantage: a reviewer can catch unusual flaws that a fixed rule list would not. Drawback: it depends on the reviewer's attention every time.",
         },
     ],
-    "next": "Next module: ARC-4 Test Two Designs: run the same attack cases against two ways of isolating workloads and compare what each blocks.",
+    "next": "Next module in this dimension: ARC-4 Test Two Designs: run the same attack cases against two ways of isolating workloads and compare what each blocks.",
 }
 
 MODULE["portability"] = {

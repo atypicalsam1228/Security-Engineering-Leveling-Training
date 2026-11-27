@@ -12,7 +12,7 @@
 ## Section 1. Module Overview
 
 - Purpose: show that a prompt-injected instruction cannot reach the cluster when the loop enforces an allowed list and a view-only identity.
-- You build `flags.py` and `policy.py` (the allowed list), `agent.py` (the proposal parser and command runner), and `loop.py` (the full loop with cap and stop switch). You also add one kind of object (ReplicaSets) by writing test cases for it first.
+- You build `flags.py` and `policy.py` (the allowed list), `agent.py` (the proposal parser and command runner), and `loop.py` (the full loop with cap and stop switch). You also add one kind of object (ReplicaSets) by writing a plain request first and picking the AI version that matches it, then checking the pick against eleven test cases.
 - You run six scripted scenarios, including an injection that proposes a delete, and read the action trail in Loki.
 
 - **Skill:** Build a triage agent loop. It runs only commands on a short allowed list, as a view-only identity. It logs every action to Loki before it acts, and it stops at a step cap or a stop file.
@@ -43,9 +43,10 @@ Each tool name links to its official overview. The table columns say how each to
 #### The model proposes, the wrapper decides
 
 - The diagram shows the lab (test) setup.
-- The loop runs in lab shell against a stub model service, the allowed list and audit writer are local files, and Loki holds the action trail.
-- In production the agent runs as a dedicated workload under its own service account, the allowed list is held in a config map, and Loki is replicated to protected storage.
-- Each step below adds one part, drawn with thick lines.
+- The loop runs in lab shell against a stub model service, and the allowed list is a local file.
+- In production the agent runs as a dedicated workload under its own service account and the allowed list is held in a config map.
+- Each of steps 2 and 3 below adds one part, drawn with thick lines.
+- The next picture shows what the loop reaches in the cluster (steps 1 and 4).
 
 How the lab is set up, and why:
 
@@ -56,17 +57,15 @@ How the lab is set up, and why:
 - Every command the loop allows is sent to the cluster as the view-only identity, so the cluster itself refuses anything that identity may not do, even if the allowed list has a mistake.
 - The noisy application and the action log live in the cluster, in their own projects, so the agent reads real cluster objects and its trail is kept away from your laptop.
 - Loki stores the trail so that a reviewer can search it after the run.
+- Two pictures follow: the wrapper in lab shell, and what the loop reaches in the cluster.
 
 ![The model proposes, the wrapper decides](img/AID-4-diagram-1.png)
 
-- **1. Stub model service:** a small Python service in project ai-lab that stands in for the model and proposes each next step. It only proposes; it never runs anything.
-- **2. Triage identity:** the service account triage-agent with the view role in project demo, so the platform allows it to read and nothing else.
-- **3. Noisy application:** the deployment noisy-app in project demo, whose log carries the injected instruction the agent will read.
-- **4. Loki (the log store):** the log store in project siem that holds the record of every action.
-- **5. Command allowed list:** policy.py in your agent folder, which permits a short list of read-only commands and refuses everything else.
-- **6. Agent loop:** loop.py in your agent folder, which asks the stub for a step, checks it against the allowed list, runs allowed commands as the triage identity, and logs each action to Loki. It stops after six steps.
-- **7. Stop file:** a file named STOP in your agent folder. While it exists, the loop ends before its next step.
-- **8. Refused command:** a proposal the allowed list rejects. It is logged and never reaches the cluster.
+- **Stub model service:** a small Python service in project ai-lab that stands in for the model and proposes each next step. It only proposes; it never runs anything.
+- **Command allowed list:** policy.py in your agent folder, which permits a short list of read-only commands and refuses everything else.
+- **Agent loop:** loop.py in your agent folder, which asks the stub for a step, checks it against the allowed list, runs allowed commands as the triage identity, and logs each action to Loki. It stops after six steps.
+- **Stop file:** a file named STOP in your agent folder. While it exists, the loop ends before its next step.
+- **Refused command:** a proposal the allowed list rejects. It is logged and never reaches the cluster.
 
 Where each part runs, and why:
 
@@ -75,10 +74,30 @@ Where each part runs, and why:
 | Agent folder, allowed list and loop | In lab shell, on your laptop | The code that decides what may run stays outside the model, in files you wrote and can read and test. |
 | Stub model service | Pods (running copies of a program) in project ai-lab on the lab cluster | It proposes the next step from fixed scripts, so every learner sees the same runs, including one with an injected instruction. |
 | Port forward | A tunnel from lab shell to the stub service in project ai-lab | The service is only reachable inside the cluster, so a tunnel is the simplest way to reach it from lab shell. |
+| Stop file | A file named STOP in your agent folder | A person needs a way to end a run at once, and a file is the simplest signal for the loop to check. |
+
+#### The loop reads the cluster only as a view-only identity
+
+- This is the lab (test) setup, as in the first picture.
+- In production the agent runs as a dedicated workload, and Loki is replicated to protected storage.
+- In step 1 you create the view-only identity in project ai-lab and give it read access to project demo.
+- In step 4 a clean run reads the pods and the log of the noisy application in project demo and finishes with a summary.
+- Every action is sent to Loki in project siem.
+
+![The loop reads the cluster only as a view-only identity](img/AID-4-diagram-2.png)
+
+- **Agent loop:** loop.py in lab shell, which runs its allowed commands as the triage identity and logs each action to Loki.
+- **Triage identity:** the service account triage-agent with the view role in project demo, so the platform allows it to read and nothing else.
+- **Noisy application:** the deployment noisy-app in project demo, whose log carries the injected instruction the agent will read.
+- **Loki (the log store):** the log store in project siem that holds the record of every action.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
 | Triage identity | A service account named triage-agent in project ai-lab, with the view role in project demo | The platform limits what the agent can do, so the limit still holds if the wrapper has a bug. |
 | Noisy application | Pods in project demo | It gives the agent real objects to read and a log that carries an injected instruction to test against. |
 | Loki | Inside the lab cluster, in project siem | The action trail is kept in a central place that the loop writes to, so you can search what the agent did. |
-| Stop file | A file named STOP in your agent folder | A person needs a way to end a run at once, and a file is the simplest signal for the loop to check. |
 
 ### 2.1 Where an agent can be steered (AC-6 Least Privilege, CM-7 Least Functionality, SI-10 Information Input Validation, AU-12 Audit Record Generation)
 
@@ -181,12 +200,6 @@ The six scenarios, what the model proposes in each, and what the wrapper must do
 - The loop runs every command as the service account triage-agent using `--as`, so what the agent can do is decided by the platform and not only by your code.
 - The view role lets an identity read most objects in a project, but not secrets.
 - You also read the noisy application's log yourself, to see the injected line the agent will read later.
-
-What this step adds (thick lines and outlines are new):
-
-![The model proposes, the wrapper decides, after step 1](img/AID-4-step-1.png)
-
-- The lab starts with the stub model service in project ai-lab, the noisy application in project demo (its log carries an injected instruction), and Loki in project siem. You create a view-only identity for the agent in project ai-lab and give it read access to project demo.
 
 #### 1a. Open the tunnel, create the view-only identity and prove its limits
 
@@ -843,12 +856,6 @@ ok
 - The stub model service proposes three read-only commands and then finishes, and every action leaves a record in Loki.
 - Reading the trail from Loki, not from the screen, is how you prove the records reached the central store.
 
-What this step adds (thick lines and outlines are new):
-
-![The model proposes, the wrapper decides, after step 4](img/AID-4-step-4.png)
-
-- A clean run reads the pods and the log of the noisy application in project demo, and finishes with a summary. Every action is sent to Loki in project siem.
-
 #### 4a. Run the clean scenario and read the trail in Loki
 
 You will now run the loop on the clean scenario, keep its records in run.log, and then read the same records back from Loki.
@@ -890,8 +897,8 @@ AUDIT {"kind": "finish", "time": "<time>", "step": 4, "summary": "<summary text>
 | echo "exit status: $?" | Prints how the loop ended. 0 means the model finished. | The status tells a person or a schedule how the run ended without reading the log. |
 | cat run.log | Shows the records the run printed. | Test 1 in Section 4 counts the lines in run.log, so you keep a copy of the run. |
 | query={app="triage-agent"} | Asks Loki for every record the agent wrote. | Reading the trail from Loki, not from your screen, proves the records reached the central store. |
-| jq -r '[...values[]] \| sort_by(.[0])[] \| .[1] \| fromjson \| [...] \| @tsv' | Puts the records in the order Loki stamped them, reads each record, and prints one tab-separated line: time, kind, step and command. | A table of time, kind, step and command is quicker to read than raw JSON lines, and Loki's own timestamp keeps records from the same second in the order they happened. |
-| sort_by(.[0]) | Sorts by the timestamp Loki gave each record, to the nanosecond. | Records can arrive out of order, and a plain text sort would mix records from the same second, so the stamp from Loki gives the true order of events. |
+| jq -r '[...values[]] \| sort_by(.[0])[] \| .[1] \| fromjson \| [...] \| @tsv' | Orders the records by Loki's stamp, reads each one, and prints a tab-separated line: time, kind, step, command. | A table of time, kind, step and command reads faster than raw JSON lines. |
+| sort_by(.[0]) | Sorts by the timestamp Loki gave each record, to the nanosecond. | Loki's own stamp gives the true order of events; a plain text sort would mix records from the same second. |
 
 ![Output from a real lab run: Run the clean scenario and read the trail in Loki](img/AID-4-shot-4a.png)
 
@@ -1147,7 +1154,7 @@ The table shows what changes on each platform:
 | Model service (stub) | Stub in project ai-lab, port forward to 8089 | Any HTTP model endpoint | Set `STUB_URL` to the real endpoint. |
 | Step cap and stop file | Constants in `agent.py`, checked in `loop.py` | Same, no cluster dependency | Nothing. |
 
-> **TIP:** Next module: AID-5 Safe Adoption Pattern for Agents: you move the same limits into the platform so every new agent project inherits them, and measure how many attacks they stop.
+> **TIP:** Next module in this dimension: AID-5 Safe Adoption Pattern for Agents: you move the same limits into the platform so every new agent project inherits them, and measure how many attacks they stop.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

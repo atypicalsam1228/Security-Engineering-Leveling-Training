@@ -51,8 +51,8 @@ MODULE = {
             "fixed_layout": True,
             "font_scale": 1.9,
             "ranksep": 0.25,
-            "nodesep": 0.1,
-            "max_height_in": 6.6,
+            "nodesep": 0.45,
+            "max_height_in": 4.2,
             "step_notes": {
                 1: "You copy the supplied hand-off script from the cluster into your folder in lab shell. Trivy in lab shell scans an old public web server image and you record the result as the first line of scans.tsv.",
                 2: "Trivy scans a checkout of the vm-app repository, copied from Gitea into your folder, and adds a second line to scans.tsv.",
@@ -664,7 +664,7 @@ MODULE = {
             "alternatives": "Advantage of passing on each raw Trivy report: nothing is lost in summarizing. Drawback: every scan kind has its own shape that each reader must interpret, and a ConfigMap has a size limit that suits a summary better than full reports.",
         },
     ],
-    "next": "Next module: VM-3 Triage and Track Fixes: write a short script that ranks the findings by severity score and fix availability, opens one tracking item per finding in Gitea, and re-scans to confirm each fix.",
+    "next": "Next module in this dimension: VM-3 Triage and Track Fixes: write a short script that ranks the findings by severity score and fix availability, opens one tracking item per finding in Gitea, and re-scans to confirm each fix.",
 }
 
 MODULE["portability"] = {

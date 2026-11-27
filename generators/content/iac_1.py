@@ -215,8 +215,8 @@ MODULE = {
             "caption": "This is the lab (test) setup: the supplied files sit in a config map, and you run Terraform and Ansible by hand from the lab shell against your own cluster. In production the files live in a version-controlled repository. A pipeline runs the tools after a second person approves the change, and the Terraform state is kept in protected storage. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "rankdir": "TB",
-            "columns": [["tf", "state", "plan", "pb"], ["sum", "hand"], ["guard", "files", "account"]],
-            "font_scale": 2.7,
+            "columns": [["tf", "plan", "state"], ["sp", "pb", "sum", "hand"], ["files", "account", "guard"]],
+            "font_scale": 2.0,
             "ranksep": 0.6,
             "nodesep": 0.3,
             "max_height_in": 4.8,
@@ -236,6 +236,7 @@ MODULE = {
             ],
             "key": {"k8s/cm": "Kubernetes config map", "brands/terraform": "Terraform file", "brands/ansible": "Ansible playbook", "brands/gnubash": "Shell script", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
+                {"id": "sp", "title": "Spacer", "zone": "shell", "until": 0},
                 {"id": "state", "icon": "brands/terraform", "title": "Terraform state", "sub": "Terraform state file of what it built", "zone": "shell", "s": 2},
                 {"id": "tf", "icon": "brands/terraform", "title": "Terraform folder", "sub": "Terraform files you fetched", "zone": "shell", "s": 1},
                 {"id": "guard", "title": "Guardrails", "sub": "Namespace, quota, deny policy, role and binding", "zone": "ns", "kind": "ok", "s": 2},
@@ -247,10 +248,16 @@ MODULE = {
                 {"id": "account", "title": "Account and record", "sub": "Service account and config map added by Ansible", "zone": "ns", "kind": "ok", "s": 4},
             ],
             "edges": [
+                {"a": "plan", "b": "state", "until": 0},
+                {"a": "sp", "b": "pb", "until": 0},
+                {"a": "pb", "b": "sum", "until": 0},
+                {"a": "sum", "b": "hand", "until": 0},
+                {"a": "files", "b": "account", "until": 0},
+                {"a": "account", "b": "guard", "until": 0},
                 {"a": "tf", "b": "files", "label": "Fetches from", "s": 1},
-                {"a": "tf", "b": "plan", "flat": True, "label": "Plans", "s": 2},
+                {"a": "tf", "b": "plan", "label": "Plans", "s": 2},
                 {"a": "plan", "b": "guard", "label": "Applies", "s": 2},
-                {"a": "tf", "b": "state", "flat": True, "label": "Keeps", "s": 2},
+                {"a": "tf", "b": "state", "label": "Keeps", "s": 2},
                 {"a": "hand", "b": "guard", "label": "Edits", "kind": "bad", "s": 3},
                 {"a": "pb", "b": "files", "label": "Fetches from", "s": 4},
                 {"a": "pb", "b": "account", "label": "Applies", "s": 4},
@@ -809,7 +816,7 @@ MODULE = {
                     ),
                     "label": "Run the summary, change something by hand, run it again",
                     "intro": "You will now run the summary, change the settings record by hand, and run the summary again. The summary script is a file you saved in Step 1, and the table explains its main lines.",
-                    "expect": "Example only. The layout of the diff may differ.\nterraform: the cluster matches the files (exit code 0)\nansible: 0 change(s) the playbook would make\nconfigmap/settings-record patched\nterraform: the cluster matches the files (exit code 0)\nansible: 1 change(s) the playbook would make\n(then the diff, which includes the lines with \"baseline\" in them: one showing changed-by-hand and one showing iac-1)",
+                    "expect": "Example only. The layout of the diff may differ.\nterraform: the cluster matches the files (exit code 0)\nansible: 0 change(s) the playbook would make\nconfigmap/settings-record patched\nterraform: the cluster matches the files (exit code 0)\nansible: 1 change(s) the playbook would make\n(then the diff, which includes the lines with \"baseline\" in them: one showing changed-by-hand and one showing iac-1)\nlocalhost : ok=2 changed=1 unreachable=0 failed=0 skipped=0 rescued=0 ignored=0",
                     "lines": [
                         ("bash summary.sh", "Runs the supplied script you saved in Step 1. It prints one line per tool. The next five rows are lines inside it.", "The two lines are the answer, side by side. The script only asks questions and changes nothing."),
                         ("terraform plan -detailed-exitcode > /dev/null 2>&1", "Runs a plan, throws its text away, and keeps only the exit code.", "The exit code is the answer. The text is not needed here."),
@@ -971,7 +978,7 @@ MODULE = {
             "alternatives": "The advantage of one tool for everything is one place to look and no gaps between tools. The drawback is that it hides the difference between a tool that remembers state and a tool that asks each time.",
         },
     ],
-    "next": "Next module: IAC-2 Deliver a Baseline as Code with Terraform: you write the baseline as Terraform files yourself, pass the change through an automated review gate, apply it, and check for drift.",
+    "next": "Next module in this dimension: IAC-2 Deliver a Baseline as Code with Terraform: you write the baseline as Terraform files yourself, pass the change through an automated review gate, apply it, and check for drift.",
 }
 
 MODULE["portability"] = {

@@ -32,11 +32,11 @@ MODULE = {
             "title": "What you touch in this module",
             "caption": "This is the lab (test) setup: you type everything in lab shell, and one learner cluster holds the git server and the platform tools. In production, the git server and the platform tools are shared services that people reach with their own sign-in, not a cluster built for one learner. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
-            "rankdir": "LR",
-            "columns": [["folder"], ["script", "oc", "git"], ["repo", "pod"], ["tools"]],
-            "font_scale": 2.0,
-            "ranksep": 0.35,
-            "nodesep": 0.2,
+            "rankdir": "TB",
+            "columns": [["folder", "oc", "script", "git"], ["tools", "pod", "repo"]],
+            "font_scale": 1.6,
+            "ranksep": 1.6,
+            "nodesep": 0.7,
             "max_height_in": 4.8,
             "fixed_layout": True,
             "step_notes": {
@@ -47,10 +47,10 @@ MODULE = {
             },
             "zones": [
                 {"id": "shellz", "label": "Lab shell (a container on your\ncomputer)", "kind": "boundary"},
-                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster,\nin AWS)", "kind": "boundary"},
-                {"id": "gitz", "icon": "brands/gitea", "label": "Gitea (the git server)", "parent": "cluster", "kind": "group", "labeljust": "r"},
-                {"id": "demoz", "icon": "k8s/ns", "label": "Demo namespace", "parent": "cluster", "kind": "group"},
-                {"id": "platz", "icon": "k8s/ns", "label": "Platform tool namespaces", "parent": "cluster", "kind": "group"},
+                {"id": "cluster", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster,\nin AWS)", "kind": "boundary", "labelloc": "b"},
+                {"id": "gitz", "icon": "brands/gitea", "label": "Gitea (the git server)", "parent": "cluster", "kind": "group", "labeljust": "r", "labelloc": "b"},
+                {"id": "demoz", "icon": "k8s/ns", "label": "Demo namespace", "parent": "cluster", "kind": "group", "labelloc": "b"},
+                {"id": "platz", "icon": "k8s/ns", "label": "Platform tool namespaces", "parent": "cluster", "kind": "group", "labelloc": "b"},
             ],
             "key": {"aws/group-AWS-Cloud": "AWS Cloud", "brands/gitea": "Gitea git server", "k8s/ns": "Kubernetes namespace (OpenShift project)", "brands/git": "Git", "brands/openshift": "OpenShift command line tool", "brands/gnubash": "Shell script", "k8s/pod": "Kubernetes pod"},
             "nodes": [
@@ -377,7 +377,7 @@ MODULE = {
                          '$env:PULL_SECRET_FILE = "$HOME\\lab-workspace\\pull-secret.json"\n'
                          '$env:TF_VAR_lab_id = "eng-yourname"\n'
                          '$env:TF_VAR_region = "us-east-1"\n'
-                         '$env:TF_VAR_destroy_after = "2026-11-20"\n'
+                         '$env:TF_VAR_destroy_after = "2026-12-15"\n'
                          '$env:TF_VAR_alert_email = "you@example.com"\n'
                          '$env:TF_VAR_guard_bucket = "paste-the-guard-bucket-name"\n'
                          '$env:TF_VAR_guard_budget_topic_arn = "paste-the-budget-topic-arn"\n'
@@ -429,7 +429,7 @@ MODULE = {
                          'export PULL_SECRET_FILE="$HOME/lab-workspace/pull-secret.json"\n'
                          'export TF_VAR_lab_id="eng-yourname"\n'
                          'export TF_VAR_region="us-east-1"\n'
-                         'export TF_VAR_destroy_after="2026-11-20"\n'
+                         'export TF_VAR_destroy_after="2026-12-15"\n'
                          'export TF_VAR_alert_email="you@example.com"\n'
                          'export TF_VAR_guard_bucket="paste-the-guard-bucket-name"\n'
                          'export TF_VAR_guard_budget_topic_arn="paste-the-budget-topic-arn"\n'
@@ -878,7 +878,7 @@ MODULE = {
             "alternatives": "Advantage of putting the token in the clone address or in a stored credentials file: it is the simplest thing to type and needs no helper. Drawback: the token then lands in shell history or on disk, and git keeps it in the repository settings.",
         },
     ],
-    "next": "Next module: ENG-1, the second foundation module. After it you can start at level 2 in any dimension: GRC, vulnerability management, security data and incident response, cloud and platform security, AI development, or architecture and design. Each one starts with its own lab start command.",
+    "next": "Next module in this dimension: ENG-1, the second foundation module. After it you can start at level 2 in any dimension: GRC, vulnerability management, security data and incident response, cloud and platform security, AI development, or architecture and design. Each one starts with its own lab start command.",
 }
 
 

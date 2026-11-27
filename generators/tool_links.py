@@ -131,7 +131,7 @@ _USE = {
         "curl": "Calls the Gitea API for branch protection and merge status.",
         "jq": "Reads fields from Gitea replies and the evidence text.",
         "OpenSSL": "Hashes the evidence text so you can compare it with the hash in the log.",
-        "Python 3": "You write collect_evidence.py, with a check per control, a UTC time stamp and a hash.",
+        "Python 3": "Runs collect_evidence.py, which has a check per control, a UTC time stamp and a hash.",
     },
     "VM-3": {
         OCP: "The cluster that holds the supplied gate and fixtures.",
@@ -141,7 +141,7 @@ _USE = {
         OC: "Fetches the supplied files from their ConfigMap.",
         "Git": "Clones the repository and the fixed branch.",
         "curl": "Checks Gitea directly, with a token, against what the script created.",
-        "jq": "Counts findings in the scan reports to check the ranking.",
+        "jq": "Prints one finding's fields from the scan report and reads the tracking items back from the Gitea API.",
     },
     "SDR-3": {
         "LogQL": "The query language you use to count failed sign-ins by source in Loki.",

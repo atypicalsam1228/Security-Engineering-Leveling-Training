@@ -45,7 +45,7 @@ Each tool name links to its official overview. The table columns say how each to
 #### From findings and cluster facts to decisions
 
 - Lab (test) setup: you read facts about three workloads from the cluster and join them with Trivy scans of their images and with public evidence of exploitation, which gives every finding a priority and an action.
-- The numbers on the arrows show the order, 1 to 8.
+- The numbers on the arrows show the order, 1 to 6.
 - Each step below adds one part, drawn with thick lines.
 - In production the scans run in the delivery pipeline, the exception goes to the organization's system of record, and the fix goes through the team's own git host and build.
 
@@ -61,18 +61,13 @@ How the lab is set up, and why:
 
 ![From findings and cluster facts to decisions](img/VM-4-diagram-1.png)
 
-- **1. Workload legacy-web:** a running web server in project vm-lab. A route exposes it and its project is marked critical.
-- **2. Workload report-svc:** a running service in project vm-internal. It has no route, so nothing outside the cluster reaches it.
-- **3. Workload batch-old:** a workload in project vm-batch that is scaled to zero, so nothing runs.
-- **4. Facts file:** facts.json, written from the three workloads (arrow 1). For each workload it says which images it runs and whether it is running, exposed and critical.
-- **5. KEV catalog:** a public list of flaws that attackers are known to use, each with a due date (arrow 2).
-- **6. EPSS service:** a public service that gives each CVE ID a score from 0 to 1 for how likely it is to be exploited (arrow 3).
-- **7. Evidence file:** evidence.json, built from the catalog and the scores (arrow 4). For each CVE ID it says whether the catalog lists it, the due date, and the score.
-- **8. Trivy scanner:** the trivy command in lab shell. It scans the two images (arrow 5) and later scans the new base image (arrow 8).
-- **9. Plan file:** plan.json, which joins the findings, the facts and the evidence and gives each finding on each workload a tier and an action.
-- **10. Ignore file:** a YAML file that hides one finding on batch-old from Trivy, with a written reason and an expiry date (arrow 6).
-- **11. Exception record:** a Gitea issue with a due date for a flaw that has no fix on the exposed workload.
-- **12. Fix branch and pull request:** a branch in the repository vm-app on Gitea that moves the base image, and the pull request that asks for a review (arrow 7).
+- **1. Facts file:** facts.json, written from the three workloads (the second picture). For each workload it says which images it runs and whether it is running, exposed and critical (arrow 1).
+- **2. Evidence file:** evidence.json, built from the public catalog and scores (the third picture). For each CVE ID it says whether the catalog lists it, the due date, and the score (arrow 2).
+- **3. Trivy scanner:** the trivy command in lab shell. It scans the two images (arrow 3) and later scans the new base image (arrow 6).
+- **4. Plan file:** plan.json, which joins the findings, the facts and the evidence and gives each finding on each workload a tier and an action.
+- **5. Ignore file:** a YAML file that hides one finding on batch-old from Trivy, with a written reason and an expiry date (arrow 4).
+- **6. Exception record:** a Gitea issue with a due date for a flaw that has no fix on the exposed workload.
+- **7. Fix branch and pull request:** a branch in the repository vm-app on Gitea that moves the base image, and the pull request that asks for a review (arrow 5).
 
 Where each part runs, and why:
 
@@ -84,6 +79,31 @@ Where each part runs, and why:
 | Workloads legacy-web, report-svc and batch-old | Three projects in your cluster | They differ in how they run, so one finding gets different priorities. |
 | Ignore file | A file in your folder in lab shell | A suppression is a local file with a reason and an expiry, so it can be read and ends by itself. |
 | Exception record, branch and pull request | On Gitea, inside your cluster | A decision that must last is stored on the server, where others can see and review it. |
+
+#### The facts file is read from three workloads that run differently
+
+- The facts script in lab shell reads each of three workloads in your cluster and records whether it is running, whether a route exposes it, and whether its project is marked critical.
+- This diagram shows the lab (test) setup.
+- In production the same facts would come from the organization's inventory and the cluster.
+
+![The facts file is read from three workloads that run differently](img/VM-4-diagram-2.png)
+
+- **1. Facts file:** facts.json in your folder. For each workload it says which images it runs and whether it is running, exposed and critical.
+- **2. Workload legacy-web:** a running web server in project vm-lab. A route exposes it and its project is marked critical.
+- **3. Workload report-svc:** a running service in project vm-internal. It has no route, so nothing outside the cluster reaches it.
+- **4. Workload batch-old:** a workload in project vm-batch that is scaled to zero, so nothing runs.
+
+#### The evidence file is built from two public sources
+
+- A script in lab shell reads the KEV catalog and asks the EPSS service about every CVE ID, and writes the answers to evidence.json.
+- This diagram shows the lab (test) setup.
+- In production the same two sources would be read on a schedule.
+
+![The evidence file is built from two public sources](img/VM-4-diagram-3.png)
+
+- **1. KEV catalog:** a public list of flaws that attackers are known to use, each with a due date.
+- **2. EPSS service:** a public service that gives each CVE ID a score from 0 to 1 for how likely it is to be exploited.
+- **3. Evidence file:** evidence.json, built from the catalog and the scores. For each CVE ID it says whether the catalog lists it, the due date, and the score.
 
 ### 2.1 Context changes the order (RA-5 Vulnerability Monitoring and Scanning)
 
@@ -232,8 +252,6 @@ rank.py
 | mkdir -p ... && cd ... | Makes a folder for this module and moves into it, so files from other modules cannot collide with yours. The folder persists between lab sessions. | Gives the files of this module one folder, so the scripts and their outputs sit together. |
 | oc extract ... --confirm | Fetches the supplied rank.py and deadlines.py, which are the files you wrote in the previous module, and facts_lib.py, the helper shown in the next block. This module uses rank.py in Step 2 and does not use deadlines.py. | The supplied helper files are kept in the cluster, so you copy them into your folder before the scripts import them. |
 
-![Output from a real lab run: Fetch the supplied files](img/VM-4-shot-1a.png)
-
 #### 1b. Read the supplied facts_lib.py
 
 You will now read the supplied file facts_lib.py, copied in the previous block; you do not type it, and it prints nothing.
@@ -371,6 +389,8 @@ wrote facts.json with 3 workloads
 | python3 collect_facts.py | Reads the cluster and writes facts.json. | Turns what you looked at by hand into a file that the plan can use. |
 | jq -c '.[]' facts.json | Prints one line per workload. | Lets you check each fact against what you saw with oc. |
 
+![Output from a real lab run: Run the facts script and read the result](img/VM-4-shot-1d.png)
+
 > **YOUR TURN:** Run 1a, read facts_lib.py in 1b, save collect_facts.py in 1c, then run 1d.
 
 > **CHECKPOINT:** Three workloads are listed: legacy-web is running, exposed and critical; report-svc is running only; batch-old is none of them.
@@ -422,6 +442,8 @@ Example only. Your counts will differ as the database changes.
 | OLD_IMAGE, BATCH_IMAGE | The exact image names the Deployments use. The script matches on this text. | The plan joins a report to a workload by the image name, so the names must be the same. |
 | trivy image ... --output nginx.json | Scans each image and keeps every severity. | A known-exploited flaw can have a medium severity, so a filter on severity would hide it. |
 | jq ... length | Prints the number of findings in each report. | Checks that both scans found something, so an empty report is caught before it is joined. |
+
+![Output from a real lab run: Scan the two images](img/VM-4-shot-2a.png)
 
 #### 2b. Create evidence.py, part 1
 
@@ -568,8 +590,6 @@ wrote evidence.json: <n> CVEs, <n> in the KEV catalog, <n> with an EPSS score
 | curl -fsS -o catalog.json | Downloads the catalog. -f makes curl fail on an HTTP error, -s hides the progress bar, -S still shows an error. | A failed download must stop the step, not leave an error page in the file. |
 | jq '{catalogVersion, dateReleased, count, entries: ...}' | Prints the catalog version, its release date, the count it states and the entries it holds. | Lets you see that the catalog is current and that the count equals the entries. |
 | python3 evidence.py catalog.json evidence.json ... | Looks up every CVE ID of both reports in the catalog and in the EPSS service, and writes evidence.json. | This is the exploit evidence the plan joins to each finding. |
-
-![Output from a real lab run: Download the catalog and build the evidence](img/VM-4-shot-2d.png)
 
 > **NOTE:** Few matches, or even zero, in the KEV catalog can be a valid answer, but only because the catalog loaded and its count matched. On the lab images a handful of CVEs (about eight) are in the catalog. Test 4 breaks the catalog on purpose.
 
@@ -810,8 +830,6 @@ P1	fix	vm-lab/legacy-web	<SEVERITY>	CVE-<id>	<package>	<score>
 | prioritize.py facts.json evidence.json plan.json ... | Writes plan.json. | Builds the plan from the facts, the evidence and the two reports. |
 | jq -r ... @tsv \| head -12 | Prints the first twelve rows: tier, action, workload, severity, ID, package, EPSS score. | Shows the top of the plan, where the urgent rows should be. |
 
-![Output from a real lab run: Build the plan and read it](img/VM-4-shot-3f.png)
-
 > **NOTE:** The table in section 2.2 is the standard: a known-exploited finding is P1 on a running workload and P3 on a stopped one, tested first, and only a serious finding in a critical project is P2. If your sentences left one of these out, the version you picked is checked against the table anyway.
 
 > **YOUR TURN:** Write your request, read the two versions, pick one, run the check, save prioritize.py, then build and read the plan.
@@ -925,7 +943,7 @@ Example only.
 
 > **YOUR TURN:** Run both blocks and read the counts and the issue.
 
-> **CHECKPOINT:** The count is 1 or more without the ignore file (more than 1 when the same CVE ID is reported for more than one package) and 0 with it, and the new issue is printed with a due date 30 days after today (the printed issue is the record that the exception is tracked).
+> **CHECKPOINT:** The count is 1 or more without the ignore file (more than 1 when the same CVE ID is reported for more than one package) and 0 with it, and the new issue is printed with a due date 30 days after today (the printed issue is the record that tracks the exception).
 
 > **TAKEAWAY:** A decision not to fix is accepted only with a reason and an end date.
 
@@ -1305,7 +1323,7 @@ The table shows each part of this lab, what it becomes on other platforms, and w
 | Coordinate the fix | Gitea branch, push and pull request, with a credential helper | Your git host's branch and pull request, with its token method | The URL, the token method and the API calls. |
 | Re-scan after the fix | trivy image on the new base image | The same | The image references. |
 
-> **TIP:** Next module: VM-5 Risk-Based Gate in Delivery: turn these rules into a team-level gate in a Tekton pipeline, with exceptions as code that the gate enforces, and measure whether it works.
+> **TIP:** Next module in this dimension: VM-5 Risk-Based Gate in Delivery: turn these rules into a team-level gate in a Tekton pipeline, with exceptions as code that the gate enforces, and measure whether it works.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

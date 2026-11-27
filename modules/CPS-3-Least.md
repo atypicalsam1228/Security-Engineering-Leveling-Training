@@ -965,7 +965,7 @@ The table shows what changes on each platform:
 | Security context | oc patch deployment | kubectl patch deployment | The tool name. |
 | Cloud policy | aws iam simulate-custom-policy (AWS CLI) | Replace the check | Use your provider's policy simulator in place of the AWS CLI call. |
 
-> **TIP:** Next module: CPS-4 Secure a Workload End to End: you secure one workload on your own, including its secrets and a Falco rule.
+> **TIP:** Next module in this dimension: CPS-4 Secure a Workload End to End: you secure one workload on your own, including its secrets and a Falco rule.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

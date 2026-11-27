@@ -20,16 +20,21 @@ FONT_SIZE, PAD, MAX_COLS, MAX_LINES = 15, 16, 110, 60
 
 ANSI = re.compile(r"\[[0-9;?]*[A-Za-z]")  # colour codes in a captured terminal would draw as boxes
 
+# The made-up password the CPS-4 exercise types on purpose; it is the lesson, not a secret.
+DEMO_VALUE = "plain-text-oops"
+
 # A long lowercase path such as workspace/grc-5/reference/compare-reference is not a secret.
 PATH_LIKE = re.compile(r"^[a-z0-9._-]+(/[a-z0-9._-]+)+$")
+# A hash or a lowercase resource name (a git SHA, a sha256, rendered-master-<hash>) is not a secret either.
+NAME_LIKE = re.compile(r"^(?:[0-9a-f]+|[a-z0-9._-]+)$")
 
 REDACTIONS = [
     (re.compile(r"[a-z0-9.-]+\.lab\.[a-z0-9-]+\.[a-z]{2,}"), "<lab-domain>"),
     (re.compile(r"[\w.+-]+@(?!example\.invalid)[\w-]+\.[\w.]+"), "<email>"),
     (re.compile(r"(?i)" + re.escape(getpass.getuser()) + r"[\w.-]*"), "<user>"),
     (re.compile(r"\b\d{12}\b"), "<account-id>"),
-    (re.compile(r"(?i)(token|password|secret|authorization)([\"' =:]+)(?!\$)[^\s\"',}]{6,}"), r"\1\2<redacted>"),
-    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}\b"), lambda m: m.group(0) if PATH_LIKE.match(m.group(0)) else "<redacted>"),
+    (re.compile(r"(?i)(token|password|secret|authorization)([\"']?\s*[=:]\s*[\"']?(?:Bearer )?)(?!\$|r[\"']|" + DEMO_VALUE + r")[^\s\"',}]{6,}"), r"\1\2<redacted>"),
+    (re.compile(r"\b[A-Za-z0-9+/_-]{40,}\b"), lambda m: m.group(0) if PATH_LIKE.match(m.group(0)) or NAME_LIKE.match(m.group(0)) else "<redacted>"),
 ]
 
 
@@ -49,7 +54,14 @@ def load_font():
 
 
 def clip(lines):
-    wrapped = [line[:MAX_COLS] + (" ..." if len(line) > MAX_COLS else "") for line in lines]
+    """Wrap a line longer than the picture onto continuation lines (never cut it), and cap the line count."""
+    wrapped = []
+    for line in lines:
+        wrapped.append(line[:MAX_COLS])
+        rest = line[MAX_COLS:]
+        while rest:
+            wrapped.append("    " + rest[: MAX_COLS - 4])
+            rest = rest[MAX_COLS - 4:]
     if len(wrapped) > MAX_LINES:
         wrapped = wrapped[: MAX_LINES - 1] + [f"... ({len(wrapped) - MAX_LINES + 1} more lines)"]
     return wrapped

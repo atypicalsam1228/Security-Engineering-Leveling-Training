@@ -104,18 +104,18 @@ MODULE = {
         {
             "id": "flow",
             "title": "A collector reaches the schedule only through the gate",
-            "caption": "This is the lab (test) setup. You write the collector in the lab shell, test it locally, push it through the review gate on Gitea, and deploy a CronJob that runs only what main holds. In production the git server is replaced by a hosted service, the evidence volume is write-once storage, and missed runs raise alerts. Each step below adds one part, drawn with thick lines.",
+            "caption": "This is the lab (test) setup. You build the collector in the lab shell, test it locally, push it through the review gate on Gitea, and deploy a CronJob that runs only what main holds. In production the git server is replaced by a hosted service, the evidence volume is write-once storage, and missed runs raise alerts. Each step below adds one part, drawn with thick lines.",
             "per_step": True,
             "skip_steps": (1,),
             "rankdir": "LR",
             "columns": [["script", "local"], ["pr", "prot", "main"], ["gate", "cron", "volume"]],
-            "font_scale": 1.25,
-            "ranksep": 0.9,
+            "font_scale": 1.45,
+            "ranksep": 1.1,
             "nodesep": 0.3,
             "max_height_in": 6.6,
             "step_notes": {
                 2: "You read and run the three control checks, which are functions in a collector script in your lab shell.",
-                3: "You add the time stamp, the hash and the safe write to the collector, then run the script and the gate in your lab shell.",
+                3: "You paste in the time stamp, the hash and the safe write, then run the script and the gate in your lab shell.",
                 4: "Gitea now requires the gate's pass before main accepts a change. Your push sends the branch to Gitea, the push starts the gate in the build project, the gate posts its result back to Gitea, and a pass lets the pull request merge into main.",
                 5: "A scheduled job in the build project fetches the collector from main on Gitea and writes evidence to the evidence volume every 15 minutes.",
             },
@@ -139,15 +139,15 @@ MODULE = {
             ],
             "edges": [
                 {"a": "script", "b": "local", "label": "Tested by", "flat": True, "s": 3},
-                {"a": "script", "b": "pr", "n": 1, "label": "Pushed", "s": 4, "beside": True},
+                {"a": "script", "b": "pr", "n": 1, "label": "Pushed", "s": 4},
                 {"a": "pr", "b": "gate", "n": 2, "label": "Webhook starts", "s": 4},
-                {"a": "gate", "b": "prot", "n": 3, "label": "Posts result", "kind": "ok", "s": 4, "beside": True},
+                {"a": "gate", "b": "prot", "n": 3, "label": "Result", "kind": "ok", "s": 4},
                 {"a": "prot", "b": "main", "label": "Guards", "flat": True, "s": 4},
-                {"a": "main", "b": "cron", "label": "Fetched by", "s": 5, "beside": True},
+                {"a": "main", "b": "cron", "label": "Fetched by", "s": 5},
                 {"a": "cron", "b": "volume", "label": "Writes", "kind": "ok", "s": 5, "flat": True},
             ],
             "why_built": (
-                "You write and test the collector in the lab shell on your laptop, the same workspace you used in ENG-0, and nothing leaves it until the gate script passes there. "
+                "You build and test the collector in the lab shell on your laptop, the same workspace you used in ENG-0, and nothing leaves it until the gate script passes there. "
                 "This module adds Gitea, the git server inside the lab, as the place where the collector is stored and reviewed, because the schedule must run only code that someone approved. "
                 "The module also adds the review gate as a pipeline in the build project on the cluster, outside the repository, so an author cannot edit the gate in the same pull request that it judges. "
                 "Gitea tells the gate about each push with a webhook, and the gate sends its pass or fail back to Gitea as a status on the commit, which is what branch protection reads. "
@@ -155,7 +155,7 @@ MODULE = {
                 "The job writes to its own volume, so a flaw in the collector cannot reach anything else."
             ),
             "setup": [
-                ("Lab shell", "A container on your laptop", "You write and test the collector here, so a mistake costs nothing and nothing reaches Gitea until the gate script passes."),
+                ("Lab shell", "A container on your laptop", "You build and test the collector here, so a mistake costs nothing and nothing reaches Gitea until the gate script passes."),
                 ("Repository evidence-scripts", "On Gitea, the git server inside the lab", "The collector lives in a repository so every change is a pull request that can be reviewed."),
                 ("Branch protection", "A rule on the repository on Gitea", "It turns the review gate into a requirement instead of advice, even for an administrator."),
                 ("Review gate", "A pipeline in the build project, started by a webhook from Gitea", "It runs outside the repository, so an author cannot edit it in the pull request it judges."),
@@ -182,7 +182,7 @@ MODULE = {
         "env": ["GITEA_URL", "GITEA_USER", "GITEA_TOKEN"],
     },
     "objectives": [
-        {"label": "Skill", "text": "Write a collector for three controls, pass it through a review gate, merge it to a protected branch, and deploy it as a scheduled job."},
+        {"label": "Skill", "text": "Assemble a collector for three controls, pass it through a review gate, merge it to a protected branch, and ask an AI for the scheduled job that runs it."},
         {"label": "Tools", "text": "`git` and Gitea track and review the collector; a Tekton pipeline runs the review gate; a Kubernetes CronJob runs the collector on a schedule."},
         {"label": "Security Function", "text": "Prevents unreviewed collection code from reaching the schedule. The gate blocks a change that lacks a time stamp, a hash, or a safe write path, and branch protection ensures only gate-approved code runs."},
         {"label": "NIST CA-7 Continuous Monitoring", "text": "The CronJob runs the collector every 15 minutes without a person. Each run writes a time-stamped evidence file, so monitoring is ongoing and every file can be traced to its run."},
@@ -199,7 +199,7 @@ MODULE = {
     ),
     "requirement_bullets": [
         "Purpose: show that evidence is collected automatically, can be checked for changes, and only reaches the schedule through a review gate (CA-7, CM-3, CM-6).",
-        "You write a collector for three controls, stamp it with a UTC time and a SHA-256 hash, and limit where it may write.",
+        "You assemble a collector for three controls from supplied parts, stamp it with a UTC time and a SHA-256 hash, and limit where it may write.",
         "An automated gate reads the script as text and blocks any change that lacks a time stamp, a hash or a safe write path.",
         "A CronJob fetches the collector from main on every run, so only gate-approved code collects evidence.",
     ],
@@ -401,9 +401,9 @@ MODULE = {
     "steps": [
         {
             "title": "Get the gate and a working copy, and read what the gate checks",
-            "learn": "Fetching the gate and reading its failure messages gives you the requirements before you write any code.",
+            "learn": "Fetching the gate and reading its failure messages gives you the requirements before you assemble the collector.",
             "takeaway": "The failure messages are the requirements in plain words.",
-            "why": "Fetch the review gate from the build project before you write code. Clone the repository from Gitea, because the collector must land there.",
+            "why": "Fetch the review gate from the build project before you build the collector. Clone the repository from Gitea, because the collector must land there.",
             "blocks": [
                 {
                     "code": (
@@ -423,7 +423,7 @@ MODULE = {
                     "expect": "Example only. Your output will differ.\nCloning into 'evidence-scripts'...\n<n>:  ... FAIL timestamp ...\n<n>:  ... FAIL hash ...\n(one failure line for each rule in section 2.1: time stamp, hash, directory and write location, plus one for a file that cannot be read)",
                     "lines": [
                         ("mkdir -p ... and cd ...", "Makes a working folder for this module with an empty evidence folder inside it, and moves into it. Files from other modules cannot collide with yours.", "The gate script, the repository copy and your test evidence all live in this one folder, so you can find them again later."),
-                        ("oc get configmap review-gate ... > review-gate.py", "Copies the gate script out of the cluster into your folder. It stays outside the repository, so it is never pushed.", "You write the collector against the gate's rules, so you need the gate in your lab shell to test with before anything is pushed."),
+                        ("oc get configmap review-gate ... > review-gate.py", "Copies the gate script out of the cluster into your folder. It stays outside the repository, so it is never pushed.", "You build the collector against the gate's rules, so you need the gate in your lab shell to test with before anything is pushed."),
                         ("git -c '...' clone", "Copies the evidence-scripts repository from Gitea into the folder evidence-scripts, unless the folder is already there. The -c part gives git a helper for this one command that prints your Gitea user name and token when git asks for them.", "The collector must end up in this repository on Gitea, so you start from a working copy of it in your lab shell."),
                         ("git config credential.helper ...", "Saves the same helper in this repository so push works. The file stores the variable names, not the token value.", "Lets git push sign in without you typing the token, so the token never lands in a file or on screen."),
                         ("git config user.name / user.email", "Tells git who you are, so each commit carries a name. The address is a placeholder that stays inside this repository.", "Every commit records who made it, and git refuses to commit without a name."),
@@ -431,7 +431,7 @@ MODULE = {
                     ],
                 }
             ],
-            "action": "Run the block and read the failure messages. They are the requirements you write against.",
+            "action": "Run the block and read the failure messages. They are the requirements the collector must meet.",
             "checkpoint": "grep prints failure messages for the time stamp, the hash, the directory and the write location.",
         },
         {
@@ -637,7 +637,7 @@ MODULE = {
                         ("env PATH", "Puts the oc-bin folder first in PATH, the list of folders the shell searches for programs, so the shell finds the oc that get-oc left there.", "Without it the collector cannot find oc, because oc is not in the Python image."),
                         ("args (the line that differs)", "One line for the shell to run. It uses curl to fetch collect_evidence.py from the main branch and save it as /tmp/collect_evidence.py, then joins python3 /tmp/collect_evidence.py to it with &&. The address is built from $GITEA_URL and $GITEA_USER, which the pod fills in. In one version curl has -sf (-s is quiet, -f fails on a web error); in the other curl has -s only.", "Fetching from main on every run is what makes the schedule inherit the review. && runs the collector only if curl succeeded, and curl succeeds on a web error unless it has -f, so the two versions behave differently when the download fails."),
                         ("volumeMounts evidence", "The mountPath is the same folder as EVIDENCE_DIR, /evidence.", "A path that differs from EVIDENCE_DIR would send the evidence to the pod's own disk, which is lost when the pod ends."),
-                        ("serviceAccountName", "Runs the job as evidence-runner, the read-only identity the lab made. It sits at the same indent as containers: above, after the container entry.", "The job holds read access only, so a flaw in the collector cannot change the cluster."),
+                        ("serviceAccountName", "Runs the job as evidence-runner, the read-only identity the lab made. It sits at the same indent as containers:, after the container entry.", "The job holds read access only, so a flaw in the collector cannot change the cluster."),
                         ("cat .../version-b.txt", "Prints the second version.", "Both versions are valid YAML and the cluster accepts both, so a formatting check will not tell them apart."),
                     ],
                 },
@@ -669,7 +669,7 @@ MODULE = {
                         "oc auth can-i list namespaces --as=system:serviceaccount:build:default"
                     ),
                     "label": 'Check your file against the spec, then check the check',
-                    "intro": "You will now join your two parts, run the lab's check on the result, run the same check on a copy with the wrong identity, and ask the cluster what each identity may read. The last line of the check prints true when every property holds and false when one does not. The wider version passes the file checks in this module and the cluster accepts it, because it is valid: only the check of the fetch line, and your request, tell you it is wider than asked. If a line starts with FAIL, read the message, which names the property that is wrong. You took the wider version: run the pick block again with the other letter, then run this block again. An error right after the join usually means cronjob-tail.yaml or cronjob-head.yaml is missing: run the earlier block again.",
+                    "intro": "You will now join your two parts, run the lab's check on the result, run the same check on a copy with the wrong identity, and ask the cluster what each identity may read. The last line of the check prints true when every property holds and false when one does not. The wider version passes the file checks in this module and the cluster accepts it, because it is valid: only your request tells you it is wider than asked. If a line starts with FAIL, read the message, which names the property that is wrong. You took the wider version: run the pick block again with the other letter, then run this block again. An error right after the join usually means cronjob-tail.yaml or cronjob-head.yaml is missing: run the earlier block again.",
                     "expect": "Example only. A file that follows the spec prints PASS for every property.\nPASS service account\nPASS evidence folder\nPASS path holds oc\nPASS volume mount\nPASS fetch from main\nPASS address from variables\nPASS stop on bad download\nPASS runs the collector\ntrue\nFAIL service account: serviceAccountName must be evidence-runner\nfalse\nyes\n(a warning that namespaces is not namespace scoped may print before each answer; it is harmless)\nno",
                     "lines": [
                         ("cat cronjob-head.yaml cronjob-tail.yaml > evidence-cronjob.yaml", "Joins the two parts, the lab's first and yours second, into the file you will apply. It replaces the file each time, so repeating it is safe.", "oc reads one complete file."),
@@ -736,9 +736,9 @@ MODULE = {
                 "Example only. Names, sizes and hashes differ. The pod can take about a minute to become ready.\n"
                 "NAME               SCHEDULE       TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE\nevidence-collect   */15 * * * *   <none>     False     0        <none>          <age>\n(LAST SCHEDULE is <none> until the first scheduled run; only the manual job has run so far)\n"
                 "pod/evidence-view created\npod/evidence-view condition met\n"
-                "-rw-r--r--. 1 1000840000 1000840000 1204 Nov  6 14:15 evidence-20261106T141500Z.json\n"
-                "-rw-r--r--. 1 1000840000 1000840000   65 Nov  6 14:15 evidence-20261106T141500Z.json.sha256\ndrwx------. 2 root root 16384 Nov  6 14:00 lost+found\n"
-                "2026-11-06T14:15:00Z\n<64-character hash>  /evidence/evidence-20261106T141500Z.json\npod \"evidence-view\" deleted from build namespace"
+                "-rw-r--r--. 1 1000840000 1000840000 1204 Nov  6 14:15 evidence-2026-11-06T141500Z.json\n"
+                "-rw-r--r--. 1 1000840000 1000840000   65 Nov  6 14:15 evidence-2026-11-06T141500Z.json.sha256\ndrwx------. 2 root root 16384 Nov  6 14:00 lost+found\n"
+                "2026-11-06T14:15:00Z\n<64-character hash>  /evidence/evidence-2026-11-06T141500Z.json\npod \"evidence-view\" deleted from build namespace"
             ),
             "lines": [
                 ("oc get cronjob evidence-collect", "Shows the schedule and when it last ran.", "A schedule that stopped is a gap in the evidence."),
@@ -877,7 +877,7 @@ MODULE = {
             "alternatives": "Advantage of building the script into the job image or a config map: the job does not depend on Gitea being reachable at run time. Drawback: updating it becomes a separate manual step outside the reviewed path, and the running copy can drift from main.",
         },
     ],
-    "next": "Next module: GRC-4 Evidence in the Delivery Pipeline: build a pipeline that scans, checks policy, and signs one evidence bundle per run, so a changed bundle can be detected.",
+    "next": "Next module in this dimension: GRC-4 Evidence in the Delivery Pipeline: build a pipeline that scans, checks policy, and signs one evidence bundle per run, so a changed bundle can be detected.",
 }
 
 MODULE["portability"] = {

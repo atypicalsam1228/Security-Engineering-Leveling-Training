@@ -19,7 +19,7 @@
 - **Tools:** `oc` reads the cluster, `jq` picks values out of the evidence, a Python collector script asks the questions, OpenShift Pipelines (Tekton) runs it without a person, and a config map holds the script on the cluster.
 - **Security Function:** Detects configuration drift. Dated evidence shows whether the FIPS setting, the Kyverno policies and the API audit profile still match the documents. A run that could not read everything is marked incomplete instead of passing.
 - **NIST CA-7 Continuous Monitoring:** OpenShift Pipelines runs the collector without a person. Each run is one pass of monitoring, and its time and complete flag show how recent and how complete it was.
-- **NIST CM-6 Configuration Settings:** The collector records the settings in force, the Kyverno policies and the API audit profile. Your own check counts pods that do not require a non-root user, a setting a secure configuration baseline can require.
+- **NIST CM-6 Configuration Settings:** The collector records the settings in force, the Kyverno policies and the API audit profile. Your own check counts deployments whose pods do not require a non-root user, a setting a secure configuration baseline can require.
 - **NIST SC-13 Cryptographic Protection:** The collector records whether the cluster is set to use FIPS-validated cryptography, and Step 4 compares that setting with what the node reports.
 
 ## Section 2. The Tools
@@ -262,7 +262,7 @@ print(json.dumps({"schema": "evidence-v1", "collected_at": stamp, "complete": no
 | --- | --- | --- |
 | REQUIRED_NAMESPACES | The namespaces (named workspaces in the cluster) the check expects to find. | Shows which part of the cluster the check treats as required, so you know what missing means. |
 | oc_json() | Runs one oc get command and returns its JSON answer. A failed command raises an error with the first part of the message. | Every check goes through this one function, so reading it once explains how all four ask their questions. |
-| fips_configured() | Finds the newest rendered-master MachineConfig and reads its fips field. This is the configured flag. | Step 4 compares it with the node, so know where it comes from. |
+| fips_configured() | Finds the newest rendered-master MachineConfig and reads its fips field. This is the configured flag. | Step 4 compares it with the node, so you know where it comes from. |
 | required_namespaces() | Lists all namespaces and reports which required ones are missing. | Shows how a check can fail with a list of what is missing, not a bare yes or no. |
 | kyverno_policies() | Counts the Kyverno policies and how many have a Ready condition set to True. | Shows exactly what ready means in the count, which tells you what the number does and does not prove. |
 | audit_profile() | Reads the API server audit profile. If none is set, the default is Default. | Shows the fallback when no setting exists, so you can tell a default from a chosen value. |
@@ -377,6 +377,8 @@ tkn lists the pipeline name, its parameters (inputs), its workspaces (shared fol
 | oc get clusterrole evidence-reader | Shows what the service account may read. Every rule lists get and list only. | Confirms the account can only read; that limit is why automation can be trusted to run unattended. |
 | jsonpath range | Prints one line per rule: the resources and the verbs. | Prints a short list you can read in seconds instead of the whole role object. |
 
+![Output from a real lab run: Look at the pipeline and the account before you start it](img/GRC-2-shot-3a.png)
+
 #### 3b. Start the pipeline, read its evidence and compare it with Step 2
 
 You will now start one run as the service account, save its evidence in pipeline-evidence.json and compare it with facts.json from Step 2.
@@ -420,8 +422,6 @@ same
 | tee pipeline-evidence.json | Saves that line in a file as well as passing it on to jq. | A saved copy lets you read the result again without running the pipeline a second time. |
 | diff <(...) <(...) && echo same | Compares the evidence from Step 2 with this evidence, leaving out collected_at, which always differs. It prints same when everything else matches and the differing lines when it does not. | It answers the Step 2 versus Step 3 question with one word instead of reading two files by eye. |
 
-![Output from a real lab run: Start the pipeline, read its evidence and compare it with Step 2](img/GRC-2-shot-3b.png)
-
 > **CHECKPOINT:** The pipeline run succeeds, its evidence has complete true, and the last command prints same. If it prints lines instead, the pipeline and your run disagree: read them before you go on.
 
 > **TAKEAWAY:** Least privilege applies to the collector too: it can read the system and cannot change it.
@@ -453,7 +453,7 @@ You will now ask the node for its own FIPS state and print the setting the colle
 ```bash
 cd /workspace/grc-2
 NODE=$(oc get nodes -o jsonpath='{.items[0].metadata.name}')
-oc debug node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled
+oc debug -n default node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled
 jq -c '.checks[] | select(.id=="fips-configured") | .value.fips' facts.json
 ```
 
@@ -469,7 +469,7 @@ true
 | --- | --- | --- |
 | cd (the module folder) | Moves into the module folder, where facts.json is. | The jq line at the end reads facts.json from here. |
 | NODE=$(oc get nodes ...) | Names the first node. On a single-node cluster this is the only one. | You need the node's name to ask it a question. |
-| oc debug node/$NODE -- chroot /host | Opens a short-lived shell on the node, then runs one command in the node's own file system. | The configured flag is a claim; the node itself is the only place to check what it is doing. |
+| oc debug -n default node/$NODE -- chroot /host | Opens a short-lived shell on the node, then runs one command in the node's own file system. -n default puts the short-lived debug pod in the default project, so the command works even when your current project is gone. | The configured flag is a claim; the node itself is the only place to check what it is doing. |
 | cat /proc/sys/crypto/fips_enabled | The kernel's own answer: 1 means FIPS mode is on. | The kernel reports its own FIPS state, which is the fact the configured flag is only evidence for. |
 | jq ... .value.fips | The configured flag the collector recorded. | Prints the configured flag so you can compare the two side by side. |
 
@@ -677,7 +677,7 @@ Example only.
 {"total":2,"without_non_root":1,"names":["legacy-batch"]}
 legacy-batch	unset
 payments-api	true
-(the deployment shown as unset in the last two lines must be the one listed in names)
+(the deployment shown as unset in the last lines must be the one listed in names)
 ```
 
 | Part | What it does | Why you run it |
@@ -836,7 +836,7 @@ audit-profile: Error from server (Forbidden): apiservers.config.openshift.io "cl
 
 | Control | What it requires, in plain words | Tool or service | Where this module covers it |
 | --- | --- | --- | --- |
-| CA-7 Continuous Monitoring | Keep monitoring the metrics the system team chose, on a schedule, and report what the monitoring finds. | The collector script, run by hand and by the OpenShift Pipelines (Tekton) pipeline collect-evidence. Explained in Section 2.1. | Section 3, Steps 2 and 3: run the collector from the lab shell, then in the pipeline. Step 3 also checks that the pipeline evidence is complete and recent. |
+| CA-7 Continuous Monitoring | Keep monitoring the metrics the system team chose, on a schedule, and report what the monitoring finds. | The collector script, run by hand and by the OpenShift Pipelines (Tekton) pipeline collect-evidence. Explained in Section 2.1. | Section 3, Steps 2 and 3: run the collector from the lab shell, then in the pipeline. Step 3 also checks that the pipeline evidence is complete. |
 | CM-6 Configuration Settings | Settings reflect the most restrictive mode consistent with operational requirements, deviations are approved, and changes to them are monitored and controlled. | Kyverno policies and the OpenShift API server audit profile, read by the collector with oc. Explained in Section 2.2. | Section 3, Step 2: the kyverno-policies and audit-profile checks record settings that are in force, and you read them. |
 | SC-13 Cryptographic Protection | Cryptography in the system is of the type the requirement names. | OpenShift FIPS mode, read from the machine configuration by the collector with oc. Explained in Section 2.2. | Section 3, Step 2: the fips-configured check records whether the cluster is set to use validated cryptography. Section 3, Step 4: you compare it with the node. |
 
@@ -851,7 +851,7 @@ Each table below says what the control is trying to prevent and how this module'
 | Control Intent | The system drifts from its approved state and nobody notices until the next review. |
 | The operational question | If a monitored setting changed an hour ago, is there evidence from after the change, or only from before it? |
 | What evidence proves it | Evidence files with a time on each that say which checks ran, which succeeded, and what each one found. |
-| How much is enough | Monitoring runs at a set frequency, covers the chosen metrics, and says when it could not collect something. NIST leaves the frequencies organization-defined. The lab treats evidence older than 24 hours as stale. |
+| How much is enough | Monitoring runs at a set frequency, covers the chosen metrics, and says when it could not collect something. NIST leaves the frequencies organization-defined. |
 | How the tool in this module satisfies it | The collector records a time, a complete flag and an error list (Steps 2 and 3). |
 
 #### CM-6 Configuration Settings
@@ -894,7 +894,7 @@ The table shows what changes on each platform:
 | audit-profile | The APIServer object in config.openshift.io | The provider's audit-log setting, or the API server audit flags | Replace the check. |
 | Pipeline | OpenShift Pipelines (Tekton) | Tekton, or any scheduled job that runs the same script | Swap the runner. The script stays the same. |
 
-> **TIP:** Next module: GRC-3 Automate Evidence Collection: write your own collector for three controls, add a time stamp and a hash, and pass it through an automated review before it runs on a schedule.
+> **TIP:** Next module in this dimension: GRC-3 Automate Evidence Collection: read a collector for three controls with a time stamp and a hash, pass it through an automated review, and ask an AI for the job that runs it on a schedule.
 
 <details>
 <summary><strong>Section 7. Command List (optional)</strong></summary>
@@ -950,7 +950,7 @@ diff <(jq -S 'del(.collected_at)' facts.json) <(jq -S 'del(.collected_at)' pipel
 ```bash
 cd /workspace/grc-2
 NODE=$(oc get nodes -o jsonpath='{.items[0].metadata.name}')
-oc debug node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled
+oc debug -n default node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled
 jq -c '.checks[] | select(.id=="fips-configured") | .value.fips' facts.json
 ```
 
@@ -1092,7 +1092,6 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | sed | A command that edits text as it passes through, often to replace one string with another. |
 | Service account | An identity for a program instead of a person. |
 | Signature | A value made with a private key that shows who made something and that it was not changed. |
-| Stale evidence | Evidence older than the limit the team set, so it no longer proves anything about now. |
 | Tekton | The pipeline engine inside OpenShift Pipelines. It runs each task of a pipeline in its own pod. |
 | Template | A file with blanks that are filled in when it is used. |
 | tkn | The command-line tool for Tekton. You type tkn to start and read pipeline runs. |

@@ -338,6 +338,8 @@ edge
 | echo "$host" | Prints it. | Confirms you have a name to connect to. |
 | oc get route web ... \| jq -r '.spec.tls.termination' | Prints how the Route ends TLS. It should say edge. | Reads the setting back from the cluster instead of trusting the command you typed. |
 
+![Output from a real lab run: Create a Route and read how it ends TLS](img/ENG-1-shot-3a.png)
+
 #### 3b. Read the certificate and test trust
 
 You will now read the certificate the router presents and call the Route over HTTPS, first with the certificate check and then without it.
@@ -345,7 +347,7 @@ You will now read the certificate the router presents and call the Route over HT
 ```bash
 host=$(oc get route web -n net-lab -o jsonpath='{.spec.host}')
 openssl s_client -connect "$host:443" -servername "$host" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates
-env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -s -o /dev/null "https://$host/"
+env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -o /dev/null -s "https://$host/"
 echo "curl exit: $?"
 curl -sk -o /dev/null -w '%{http_code}\n' "https://$host/"
 ```
@@ -367,11 +369,9 @@ curl exit: 60
 | host=$(oc get route web ...) | Reads the Route host name again, so this block works on its own. | A block that needs a value must set it, in case you opened a new lab shell. |
 | openssl s_client -connect "$host:443" -servername "$host" </dev/null | Opens a TLS connection to the router the way a browser would, tells it which host name you want (-servername), and closes at once because the input is empty. | Gets the certificate the router presents, without a browser. |
 | 2>/dev/null \| openssl x509 -noout -subject -issuer -dates | Hides error messages, then prints four facts from the certificate: who it names (subject), who issued it (issuer), and the dates it is valid from and to. | Subject, issuer and dates are what you check on any certificate. |
-| env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -s -o /dev/null "https://$host/" | Calls the Route over HTTPS and checks the certificate the way a browser does. env -u removes the two settings that point curl at the lab's trusted issuers, because the lab shell normally trusts the lab router certificate and the call would succeed. | Shows what a machine does when it does not trust the issuer. |
+| env -u CURL_CA_BUNDLE -u SSL_CERT_FILE curl -o /dev/null -s "https://$host/" | Calls the Route over HTTPS and checks the certificate the way a browser does. env -u removes the two settings that point curl at the lab's trusted issuers, because the lab shell normally trusts the lab router certificate and the call would succeed. | Shows what a machine does when it does not trust the issuer. |
 | echo "curl exit: $?" | Prints the exit code of that call. 60 means the certificate is not trusted by the default list curl now uses, which does not include the lab issuer. | Tells you whether the check passed without reading the page. |
 | curl -sk ... -w '%{http_code}\n' | The same call with -k, which skips the certificate check, and prints the status code. | Proves the Route works even though the check failed. Use -k to look, never to decide that something is safe. |
-
-![Output from a real lab run: Read the certificate and test trust](img/ENG-1-shot-3b.png)
 
 > **NOTE:** With an edge Route, the connection is encrypted from the caller to the router. After the router the call to the pod is plain HTTP. Passthrough and re-encrypt Routes work differently, as section 2.3 says.
 
@@ -409,7 +409,8 @@ echo "exit: $?"
 
 ```
 Example only. (oc lists the policies and the Service it created or changed)
-000command terminated with exit code 28
+000
+command terminated with exit code 28
 exit: 28
 ```
 
@@ -702,7 +703,7 @@ The table shows what changes on each platform:
 | Blocked hop | NetworkPolicy allow-client, applied with oc | The same object, if the network plugin enforces policies | The tool name. Also confirm your network plugin enforces policies. |
 | hop_check.py | Runs curl in the client pod with oc exec | The same with kubectl exec | Replace oc with kubectl in the script. |
 
-> **TIP:** Next module: GRC-2 Run Evidence Collection: collect and check evidence for a control with commands you run yourself.
+> **TIP:** Next module in this dimension: GRC-2 Run Evidence Collection: collect and check evidence for a control with commands you run yourself.
 
 <details>
 <summary><strong>Section 6. Terms</strong></summary>

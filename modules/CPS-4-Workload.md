@@ -510,8 +510,6 @@ default-deny               <none>            <age>
 | -f default-deny.yaml -f allow-rules.yaml | Applies the two files in one command. | One command saves the closed baseline and the openings together, so there is no gap between them. |
 | oc get networkpolicy | Lists the three policies. | Lists what is now in force, so you can count the three policies before you test. |
 
-![Output from a real lab run: Extract the default-deny file, apply the network policies and list them](img/CPS-4-shot-3b.png)
-
 > **NOTE:** A real workload also needs a rule that allows name lookup (DNS). This module calls the workload by its cluster address so the test needs no lookup.
 
 > **YOUR TURN:** Paste the allow-rules block, then run the last block, which extracts and reads default-deny.yaml before it applies the policies.
@@ -820,6 +818,8 @@ daemonset.apps/falco restarted
 | oc get configmap falco-custom-rules ... jsonpath=... | Prints the secret-read rule as the cluster stores it, last two lines only. | Proves the rule you picked is the one now loaded, not just a file in your folder. |
 | oc rollout restart daemonset/falco | Restarts Falco (a DaemonSet, which runs one copy on every node) so it loads the new rules. You do not wait for it here. It restarts while you write the check in the next step, and Test 5 waits for it. | Falco reads its rules only when it starts, so a restart is what makes the new rule active. |
 
+![Output from a real lab run: Apply the runtime patch and load the Falco rule](img/CPS-4-shot-4h.png)
+
 > **YOUR TURN:** Paste the first two blocks to make runtime-patch.yaml and secure-lab-rules.yaml. Paste the start of the rule, write your request, read the two versions, pick one, run the check until it prints true, then run the apply block.
 
 > **CHECKPOINT:** The workload rollout finishes with the new pod Running. The Falco restart has been issued and is not waited on. The check printed true for your pick.
@@ -972,7 +972,7 @@ Example only.
 NAME            TYPE     DATA   AGE
 sample-api-db   Opaque   1      4m
 total 0
-lrwxrwxrwx. 1 root 1001 15 Oct 29 14:02 password -> ..data/password
+lrwxrwxrwx. 1 root 1001 15 <date> password -> ..data/password
 ```
 
 | Part | What it does | Why you run it |
@@ -1299,7 +1299,7 @@ The table shows what changes on each platform:
 | Falco rule | oc set data configmap/falco-custom-rules | Any cluster with a Falco DaemonSet and a rules config map | The config map name and namespace. |
 | Check script | python3 check_workload.py (uses oc) | Port the oc get calls to kubectl get | Replace oc with kubectl in the script. |
 
-> **TIP:** Next module: CPS-5 Guardrails Developers Inherit: you build a template and policies so every new project starts with these protections.
+> **TIP:** Next module in this dimension: CPS-5 Guardrails Developers Inherit: you build a template and policies so every new project starts with these protections.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

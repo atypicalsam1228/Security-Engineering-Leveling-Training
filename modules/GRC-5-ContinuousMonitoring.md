@@ -40,9 +40,10 @@ Each tool name links to its official overview. The table columns say how each to
 
 #### Cluster state in, three numbers out
 
-- Lab (test) setup: a scheduled job reads the policy reports and cluster state of one team namespace.
+- Lab (test) setup, part 1 of 2: scripts in your lab shell read the policy reports and cluster state of one team namespace and save an approved baseline in the build project.
 - In production the baseline changes through a reviewed pull request, results go to storage that cannot be edited after writing, and a GitOps tool shows drift as a built-in feature.
 - Each step below adds one part, drawn with thick lines.
+- Step 5 is drawn in the second picture.
 
 How the lab is set up, and why:
 
@@ -62,6 +63,24 @@ How the lab is set up, and why:
 - **Drift check script:** takes a snapshot of the live objects and compares them with the approved baseline.
 - **Baseline:** a saved snapshot of the approved state, kept as a config map in the build project.
 - **Measure script:** reads the converter's results file and prints coverage, freshness and age numbers.
+
+Where each part runs, and why:
+
+| Part | Where it runs | Why it is built this way |
+| --- | --- | --- |
+| Converter, drift check and measure scripts | Config map monitor-scripts in the build namespace, run by the scheduled job | The job needs the scripts inside the cluster, and one config map lets a second team copy the whole monitor. |
+| Scope file | In the same config map as the scripts | It is the one team-specific part, so changing it is all another team has to do. |
+| Baseline | Config map monitor-baseline in the build namespace | The approved state is a visible object that a reviewer can read and approve. |
+
+#### From scripts to a scheduled job
+
+- Lab (test) setup, part 2 of 2 (step 5): you pack the scripts and the scope file into a config map in the build project.
+- A scheduled job mounts it, runs all three scripts every 15 minutes as a read-only service account, and writes the results to the results volume.
+- Other teams reuse it by changing the scope file and the namespace name.
+
+![From scripts to a scheduled job](img/GRC-5-diagram-2.png)
+
+- **The three scripts:** the converter, drift check and measure scripts from your lab shell, packed together with the scope file.
 - **Script kit:** a config map in the build project that holds the three scripts and the scope file.
 - **Service account:** the read-only identity monitor-reader that the scheduled job runs as.
 - **Scheduled job:** a CronJob that mounts the script kit and runs all three scripts every 15 minutes.
@@ -71,9 +90,6 @@ Where each part runs, and why:
 
 | Part | Where it runs | Why it is built this way |
 | --- | --- | --- |
-| Converter, drift check and measure scripts | Config map monitor-scripts in the build namespace, run by the scheduled job | The job needs the scripts inside the cluster, and one config map lets a second team copy the whole monitor. |
-| Scope file | In the same config map as the scripts | It is the one team-specific part, so changing it is all another team has to do. |
-| Baseline | Config map monitor-baseline in the build namespace | The approved state is a visible object that a reviewer can read and approve. |
 | Scheduled job | A CronJob in the build namespace | A monitor you run by hand is only a report, so the cluster starts it on a timetable. |
 | Service account monitor-reader | The build namespace, with read access to the demo namespace only | The monitor can see the team's objects but cannot change them. |
 | Results volume | Volume claim monitor-pvc in the build namespace | Each run leaves its own files that outlive the pod. |
@@ -443,7 +459,7 @@ What this step adds (thick lines and outlines are new):
 
 ![Cluster state in, three numbers out, after step 3](img/GRC-5-step-3.png)
 
-- A snapshot of approved state is saved as the baseline in a config map in the build project. A drift check script compares that baseline with the live objects in the demo namespace. You write its compare function yourself.
+- A snapshot of approved state is saved as the baseline in a config map in the build project. A drift check script compares that baseline with the live objects in the demo namespace. You ask an AI for its compare function and pick the version that does the job.
 
 #### 3a. Save the supplied parts of the drift check
 
@@ -667,6 +683,8 @@ configmap/monitor-baseline created (or configured when you repeat the step)
 | oc create configmap monitor-baseline ... \| oc apply -f - | Stores the baseline in the cluster so the scheduled job can read it. Going through apply means a repeat run replaces the baseline instead of failing. | The scheduled job runs inside the cluster and cannot see files in your lab shell, so the baseline is stored as a config map. |
 | drift.py compare demo baseline.json | Compares live state with the baseline you just took, using the function you picked. | Nothing has changed yet, so a false answer here shows the comparison works before you test it with a change. |
 
+![Output from a real lab run: Join the parts, take the baseline and compare with it](img/GRC-5-shot-3f.png)
+
 > **YOUR TURN:** Paste the first block. Then write your request, read the two versions of compare.py, pick one and run the check until it prints true. Then run the last block.
 
 > **CHECKPOINT:** The pick check prints true. The compare against the live cluster then prints drift false with empty added, removed and changed lists.
@@ -758,12 +776,6 @@ Example only. Your time and ages will differ.
 - The CronJob runs convert, then measure, then drift, in that order, because the measure script reads the file the converter wrote.
 - The scripts and the baseline are mounted read-only, so the job cannot change them.
 - A second team gets the same monitor by changing the scope file and the namespace name in the job file.
-
-What this step adds (thick lines and outlines are new):
-
-![Cluster state in, three numbers out, after step 5](img/GRC-5-step-5.png)
-
-- You pack the scripts and scope file into a config map in the build project. A scheduled job mounts it, runs all three scripts every 15 minutes as a read-only service account, and writes the results to the results volume. Other teams reuse it by changing the scope file and the namespace name.
 
 #### 5a. Store the scripts, apply the supplied job and run it once
 

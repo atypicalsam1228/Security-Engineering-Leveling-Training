@@ -296,16 +296,15 @@ def _append_key(diagram: dict, k: int | None, png: Path) -> None:
         return
     from PIL import Image, ImageDraw, ImageFont
 
-    icon_px, gap, pad = 60, 22, 40
     with Image.open(png) as base:
         base = base.convert("RGB")
     probe = ImageDraw.Draw(base)
+    # Size the key from the picture width so it prints at about 8 pt when the picture is fitted to the page.
+    size = max(28, int(base.width * 0.019))
+    icon_px, gap, pad = int(size * 1.6), int(size * 0.6), int(size * 1.1)
     row_h = icon_px + 20
-    for size in range(38, 27, -2):
-        font = ImageFont.truetype(KEY_FONT, size)
-        cell_w = [icon_px + gap + int(probe.textlength(text, font=font)) + 50 for _, text in entries]
-        if pad + sum(cell_w) <= base.width - pad:
-            break
+    font = ImageFont.truetype(KEY_FONT, size)
+    cell_w = [icon_px + gap + int(probe.textlength(text, font=font)) + 50 for _, text in entries]
     rows: list[list[int]] = [[]]
     used = pad
     for i, w in enumerate(cell_w):
@@ -314,13 +313,13 @@ def _append_key(diagram: dict, k: int | None, png: Path) -> None:
             used = pad
         rows[-1].append(i)
         used += w
-    header_h = 64
+    header_h = int(size * 1.7)
     height = base.height + header_h + row_h * len(rows) + pad
     out = Image.new("RGB", (base.width, height), "white")
     out.paste(base, (0, 0))
     draw = ImageDraw.Draw(out)
     y = base.height
-    draw.text((pad, y + 6), "Key to the icons", font=ImageFont.truetype(KEY_FONT_BOLD, 38), fill="#37474F")
+    draw.text((pad, y + 6), "Key to the icons", font=ImageFont.truetype(KEY_FONT_BOLD, size), fill="#37474F")
     y += header_h
     for row in rows:
         x = pad

@@ -130,7 +130,7 @@ The table shows which commands change the cluster:
 
 *The control asks the organization to review proposed configuration-controlled changes and approve or disapprove them with explicit consideration of security and privacy impact, document the decisions, and implement only the approved changes. This is done using:*
 
-- The plan gate, gate.py reads the saved plan as data and fails on a wildcard, a cluster-admin binding, a missing default-deny policy or quota, or an empty input.
+- gate.py, the plan gate, reads the saved plan as data and fails on a wildcard, a cluster-admin binding, a missing default-deny policy or quota, or an empty input.
 - The Tekton gate task runs the gate in the cluster on the pull request and posts a pass or fail on the commit, which is the recorded decision.
 - Gitea branch protection makes a passing gate status a condition for merging, even for an administrator.
 - A saved Terraform plan is applied only after the merge, so only the approved change is implemented.
@@ -759,7 +759,7 @@ pull request 1: Add the iac-lab baseline
 | curl -X POST .../pulls | Opens a pull request, a proposed change that others review. The output is thrown away. | Gitea merges only through a pull request, so you open one. |
 | curl .../pulls?state=open \| jq ... | Lists the open pull requests with their numbers. | Shows that the pull request exists. The next block looks its number up again. |
 
-![The Gitea pull request with the required check iac-plan-gate passed, before the merge](img/IAC-2-gitea-pr.png)
+![The Gitea pull request opened from the add-baseline branch](img/IAC-2-gitea-pr.png)
 
 #### 4c. Run the gate task and merge on a pass
 
@@ -957,13 +957,13 @@ exit code: 0
 | oc auth can-i delete pods ... --as=$SA | Asks whether the account may delete pods. no is expected. | Proves the role grants nothing more. |
 | bash drift-check.sh; echo "exit code: $?" | Runs the drift check and prints its exit code. 0 means the cluster matches the files. | Closes the loop: the files, the cluster and the check agree. |
 
-![Output from a real lab run: The baseline is applied and matches the files](img/IAC-2-shot-test1.png)
+![Output from a real lab run: the baseline is applied and matches the files](img/IAC-2-shot-test1-rerun.png)
 
 > **CHECKPOINT:** The quota, the policy, the role and the bindings are listed, reading pods is yes, deleting pods is no, and the drift check exits 0.
 
 **How this meets the controls**
 
-- **CM-2:** Reading the five objects from the cluster and running the drift check shows the cluster holds the baseline in the files. The evidence is the object list and an exit code of 0.
+- **CM-2:** Reading the quota, policy, role and binding from the cluster and running the drift check shows the cluster holds the baseline in the files. The evidence is the object list and an exit code of 0.
 - **CM-6:** Asking what the default service account may do and running the drift check shows the settings are in force and unchanged. The evidence is one yes, one no and an exit code of 0.
 
 ### Test 2 (negative). A wildcard role is blocked and nothing is applied (CM-3 Configuration Change Control)
@@ -1069,7 +1069,7 @@ exit code: 0
 | oc patch resourcequota lab-quota ... pods 10 | Puts the limit back to the value in the files. | Returns the cluster to the baseline. |
 | bash drift-check.sh (second run) | Runs the check again. drift: none and exit code 0 are expected. | Proves the cluster matches the files again. |
 
-![Output from a real lab run: A hand edit is caught by the drift check](img/IAC-2-shot-test3.png)
+![Output from a real lab run: a hand edit is caught by the drift check](img/IAC-2-shot-test3-rerun.png)
 
 > **CHECKPOINT:** The first check exits 2 and names kubernetes_resource_quota_v1.lab. After the revert it exits 0. In a real system you would not revert by hand: you would either set the files to the new value through a pull request, or let a reviewed apply restore the old one.
 
@@ -1141,7 +1141,7 @@ The table shows what changes on each platform:
 | Drift check | terraform plan -detailed-exitcode with the lab kubeconfig | Same | Kubeconfig path and lock strategy. |
 | oc commands | oc get, oc auth can-i, oc patch | kubectl equivalents | Replace oc with kubectl. |
 
-> **TIP:** Next module: IAC-3 Terraform or Ansible: Choose by Evidence: you meet the same baseline written with Ansible, compare it with Terraform through the same tests, and choose from what you measured.
+> **TIP:** Next module in this dimension: IAC-3 Terraform or Ansible: Choose by Evidence: you write a similar baseline as an Ansible playbook, compare it with Terraform, and close the gap neither tool sees with a live check.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>
@@ -1197,6 +1197,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Payload | The data carried inside a message or request. |
 | Pipeline | An automated sequence of tasks that runs without a person at the keyboard. |
 | Plan | The list of changes Terraform would make to bring the system in line with the files. Making a plan changes nothing. |
+| Playbook | An Ansible file that lists the tasks to run. |
 | Pod | The smallest running unit on the cluster: one or more containers together. |
 | Policy | A set of rules written down so that a tool can enforce them. |
 | Provider | A plugin that teaches Terraform how to talk to one kind of system. Here the Kubernetes provider talks to your cluster. |

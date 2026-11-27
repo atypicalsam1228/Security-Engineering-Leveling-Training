@@ -61,13 +61,12 @@ How the lab is set up, and why:
 
 ![The path a log takes, and where the triage commands look](img/SDR-2-diagram-1.png)
 
-- **1. Log sources:** where logs are first written on a node. Audit, infrastructure and application logs start here.
-- **2. Log collector:** pods in the project openshift-logging that read the logs and forward them to Loki.
-- **3. Loki (the log store):** keeps every record so it can be searched. Triage searches here.
-- **4. Grafana (alert rules):** queries Loki on a schedule and raises an alert when a rule matches.
-- **5. Runbook (ConfigMap):** the ConfigMap sdr-runbook, which you copy into your lab shell with oc.
-- **6. Alert channel (Mattermost):** the channel siem-alerts, where Grafana posts alerts and you post each decision.
-- **7. Triage script:** triage.py in your lab shell. It searches Loki, and its path check also reads the pods of the log collector, so a gap can be located one hop (one stop on the path) at a time.
+- **1. Log collector:** pods in the project openshift-logging that read the logs and forward them to Loki.
+- **2. Loki (the log store):** keeps every record so it can be searched. Triage searches here.
+- **3. Grafana (alert rules):** queries Loki on a schedule and raises an alert when a rule matches.
+- **4. Runbook (ConfigMap):** the ConfigMap sdr-runbook, which you copy into your lab shell with oc.
+- **5. Alert channel (Mattermost):** the channel siem-alerts, where Grafana posts alerts and you post each decision.
+- **6. Triage script:** triage.py in your lab shell. It searches Loki, and its path check also reads the pods of the log collector, so a gap can be located one hop (one stop on the path) at a time.
 
 Where each part runs, and why:
 
@@ -79,6 +78,21 @@ Where each part runs, and why:
 | Alert channel | Mattermost in the project chat | People already read chat, so alerts and your decisions sit together in one place. |
 | Runbook | A ConfigMap in the project siem | Every learner gets the same copy, and you copy it into lab shell with oc. |
 | Triage script | Your lab shell | It reaches Loki over the network with the lab variables (named values the lab sets for you), so no password is typed. |
+
+#### The path check walks the hops in order
+
+- In Verify, the path check in the triage script walks the path from the log collector to the alert channel, one hop at a time, so a gap can be pinned to the stop that failed.
+- Hop 1 reads the pods of the log collector, hop 2 asks whether Loki is ready, hop 3 reads how old the newest record of each log type is, and hop 4 asks whether Grafana and Mattermost answer.
+- This diagram shows the lab (test) setup.
+- In production the same checks would run on a schedule and alert the people on call.
+
+![The path check walks the hops in order](img/SDR-2-diagram-2.png)
+
+- **1. Path check:** the command triage.py path in your lab shell. It walks the hops from left to right.
+- **2. Hop 1:** it reads whether the pods of the log collector are running.
+- **3. Hops 2 and 3:** it asks whether Loki is ready, then reads how old the newest record of each log type is, so a late log type shows up.
+- **4. Hop 4, Grafana:** it asks whether Grafana answers.
+- **5. Hop 4, Mattermost:** it asks whether Mattermost answers.
 
 ### 2.1 What triage decides (AU-6 Audit Record Review, Analysis, and Reporting, IR-4 Incident Handling)
 
@@ -263,6 +277,8 @@ CHECK   role is admin-level (admin or cluster-admin)   <yes or no>
 
 You will now write your decision as one line in the alert channel.
 
+- The picture under the output was taken after all four decisions were posted: at this point your channel shows only the A-101 line, and the other three appear as you post them in Steps 3 and 4 and in Test 2.
+
 ```bash
 jq -n --arg t "A-101 CLOSE: matches the approved list; role is view, not admin-level" '{text:$t}' | curl -s -o /dev/null -w 'posted, HTTP %{http_code}\n' -H 'Content-Type: application/json' -d @- "$MM_WEBHOOK_URL"
 ```
@@ -279,7 +295,7 @@ posted, HTTP 200
 | jq -n --arg t ... '{text:$t}' | Builds the small message body that Mattermost expects, with your decision as the text. | Your decision has to be a short sentence in the shape the chat tool accepts. jq builds it safely, so a quote in your words cannot break the message. |
 | curl -s -o /dev/null -w ... -d @- | Posts it and prints only the status code Mattermost answers with. 200 means the message was accepted into the channel. The address comes from the variable MM_WEBHOOK_URL (a webhook is an address that accepts messages), so no secret is typed. | Posting the decision is the record of your triage. Without it the alert has no outcome that anyone can check later. |
 
-![The Mattermost SIEM alerts channel showing the posted decision](img/SDR-2-shot-4b-mattermost.png)
+![The Mattermost SIEM alerts channel after all four decisions were posted (at this step only the A-101 line is posted)](img/SDR-2-shot-4b-mattermost.png)
 
 > **NOTE:** If you decide on a different outcome, change the words after the identifier.
 
@@ -598,7 +614,7 @@ The table shows what changes on each platform:
 | Falco shell record | Falco lines in Loki from the security-tools namespace | The same, if Falco ships to your log store | The namespace. |
 | Alert channel | Mattermost webhook in MM_WEBHOOK_URL | Any chat tool with an incoming webhook | The URL variable and the JSON field the tool expects. |
 
-> **TIP:** Next module: SDR-3 Investigate and Tune: investigate an alert in Loki yourself and tune the alert rule so it fires on real problems, not noise.
+> **TIP:** Next module in this dimension: SDR-3 Investigate and Tune: investigate an alert in Loki yourself and tune the alert rule so it fires on real problems, not noise.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

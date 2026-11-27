@@ -63,14 +63,14 @@ How the lab is set up, and why:
 
 ![One run, three checks, one signed bundle](img/GRC-4-diagram-1.png)
 
-- **1. Evidence signing key:** a Cosign key pair stored as a secret in the build project; the bundle task signs with it.
-- **2. Scan task:** runs Trivy on the image and stops the run on any HIGH or CRITICAL finding.
-- **3. Policy check task:** sends the candidate change to the cluster as a server-side dry run and creates nothing.
-- **4. Bundle task:** runs only after both checks pass, builds one evidence bundle and signs it with the evidence key.
-- **5. Pipeline result:** the bundle and its signature, kept on the pipeline run record in the build project.
-- **6. Kyverno policy:** the rule that refuses the latest tag; it answers the dry run from the policy check task.
-- **7. Target namespace demo:** the namespace the candidate change is judged for; nothing is created in it.
-- **8. Your verification:** your lab shell copies the bundle and signature and checks them with the public key alone.
+- **Evidence signing key:** a Cosign key pair stored as a secret in the build project; the bundle task signs with it.
+- **Scan task:** runs Trivy on the image and stops the run on any HIGH or CRITICAL finding.
+- **Policy check task:** sends the candidate change to the cluster as a server-side dry run and creates nothing.
+- **Bundle task:** runs only after both checks pass, builds one evidence bundle and signs it with the evidence key.
+- **Pipeline result:** the bundle and its signature, kept on the pipeline run record in the build project.
+- **Kyverno policy:** the rule that refuses the latest tag; it answers the dry run from the policy check task.
+- **Target namespace demo:** the namespace the candidate change is judged for; nothing is created in it.
+- **Your verification:** your lab shell copies the bundle and signature and checks them with the public key alone.
 
 Where each part runs, and why:
 
@@ -1095,7 +1095,7 @@ The table shows what changes on each platform:
 | Bundle storage | Tekton pipeline result (compact JSON) | Any artifact store: OCI registry, S3, or a git-managed file | The publish step in the bundle task. |
 | Verification | cosign verify-blob --key cosign.pub in the lab shell | Same command in a separate system outside the pipeline | Nothing if Cosign 3.x is available; the key path. |
 
-> **TIP:** Next module: GRC-5 Continuous Control Monitoring Design: turn policy reports and cluster state into machine-readable results, detect drift against a baseline, and measure how much of a team's control set has fresh, automated evidence.
+> **TIP:** Next module in this dimension: GRC-5 Continuous Control Monitoring Design: turn policy reports and cluster state into machine-readable results, detect drift against a baseline, and measure how much of a team's control set has fresh, automated evidence.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

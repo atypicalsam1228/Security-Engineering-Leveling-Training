@@ -27,43 +27,34 @@ MODULE = {
     "diagrams": [
         {
             "id": "flow",
-            "title": "A model answer is checked before it is used",
-            "caption": "The diagram shows the lab (test) setup. The script runs from lab shell against a stub model service, with Loki for logs and Gitea for the merge gate. In production the pipeline posts the commit status itself, the branch protection rule is one that administrators cannot override, and Loki is replicated to protected storage. Each step below adds one part, drawn with thick lines.",
+            "title": "A model answer is checked and logged",
+            "caption": "The diagram shows the lab (test) setup. The script runs from lab shell against a stub model service, with Loki for logs. In production Loki is replicated to protected storage. Each of the first two steps below adds one part, drawn with thick lines. The next two pictures show the review gate (step 3) and the drafted queries (step 4).",
             "per_step": True,
+            "skip_steps": (3, 4),
             "rankdir": "TB",
             "fixed_layout": True,
-            "columns": [["shape", "script", "findings", "draft", "checker"], ["fixture", "loki", "stub"], ["main", "pr", "gate"]],
-            "font_scale": 1.6,
-            "ranksep": 0.45,
-            "nodesep": 0.2,
-            "max_height_in": 6.6,
+            "columns": [["shape", "script", "findings"], ["loki", "stub"]],
+            "font_scale": 1.3,
+            "ranksep": 0.6,
+            "nodesep": 0.3,
+            "max_height_in": 4.0,
             "step_notes": {
                 1: "The lab starts with the stub model service in project ai-lab, Loki in project siem, and a repository on Gitea (project gitea) whose main branch needs a passing check. You clone that repository into your working copy and fetch the scan findings from the stub. A shape check is added in your working copy. It accepts one exact reply shape and refuses everything else.",
                 2: "The summary script in your working copy sends the findings to the stub model service, applies the shape check to the reply, and sends a log record of every prompt, reply and rejection to Loki in project siem.",
-                3: "You push the branch add-summarizer to the repository on Gitea. You start the review gate, a pipeline in project build, on that branch. You then record its pass or fail result in Gitea against the commit from lab shell, and the pull request merges into the main branch only because the gate passed.",
-                4: "The stub model service drafts three LogQL queries. A query checker in your working copy refuses a draft with the wrong scope, runs the others against eight known sign-in events in Loki, and compares the result with the answer it already knows.",
             },
             "zones": [
-                {"id": "shell", "labelloc": "b", "label": "Lab shell, your working copy (a container on your computer)", "kind": "boundary"},
-                {"id": "aws", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
-                {"id": "ailab", "icon": "brands/openshift", "labelloc": "b", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
+                {"id": "shell", "label": "Lab shell, your working copy (a container on your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "labelloc": "b", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
                 {"id": "siem", "icon": "brands/openshift", "labelloc": "b", "label": "Project siem", "parent": "aws", "kind": "group"},
-                {"id": "build", "icon": "brands/openshift", "label": "Project build", "parent": "aws", "kind": "group"},
-                {"id": "gitea", "icon": "brands/openshift", "labelloc": "b", "label": "Project gitea", "parent": "aws", "kind": "group"},
+                {"id": "ailab", "icon": "brands/openshift", "labelloc": "b", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
             ],
-            "key": {"brands/python": "Python program", "brands/loki": "Loki log store", "brands/json": "JSON file", "brands/tekton": "Tekton pipeline", "brands/gitea": "Gitea (git server)", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "key": {"brands/python": "Python program", "brands/loki": "Loki log store", "brands/json": "JSON file", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
                 {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Python service in\nproject ai-lab, fixed\nanswers", "zone": "ailab"},
                 {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Holds the prompt and\nreply records", "zone": "siem"},
                 {"id": "findings", "icon": "brands/json", "title": "Scan findings file", "sub": "JSON file findings.json", "zone": "shell", "s": 1},
-                {"id": "draft", "title": "Drafted queries", "sub": "Three LogQL query files", "zone": "shell", "s": 4},
-                {"id": "checker", "icon": "brands/python", "title": "Query checker", "sub": "Python script\ncheck_query.py", "zone": "shell", "kind": "warn", "s": 4},
-                {"id": "fixture", "icon": "brands/loki", "title": "Known sign-in events", "sub": "Eight events in Loki,\napp ai-fixture", "zone": "siem", "s": 4},
                 {"id": "shape", "icon": "brands/python", "title": "Shape check", "sub": "Python module shape.py,\none accepted shape", "zone": "shell", "kind": "warn", "s": 1},
                 {"id": "script", "icon": "brands/python", "title": "Summary script", "sub": "Python script\nsummarize.py, calls the\nmodel", "zone": "shell", "s": 2},
-                {"id": "gate", "icon": "brands/tekton", "title": "Review gate", "sub": "Tekton pipeline\nai-script-review", "zone": "build", "kind": "warn", "s": 3},
-                {"id": "pr", "icon": "brands/gitea", "title": "Pull request", "sub": "Gitea pull request,\nbranch add-summarizer", "zone": "gitea", "s": 3},
-                {"id": "main", "icon": "brands/gitea", "title": "Main branch (protected)", "sub": "Gitea branch that needs\na passing status", "zone": "gitea", "kind": "ok"},
             ],
             "edges": [
                 {"a": "stub", "b": "findings", "label": "Supplies, through a port forward", "s": 1},
@@ -71,12 +62,6 @@ MODULE = {
                 {"a": "script", "b": "stub", "label": "Asks", "s": 2},
                 {"a": "script", "b": "shape", "label": "Checked by", "kind": "warn", "s": 2},
                 {"a": "script", "b": "loki", "label": "Logs to", "s": 2},
-                {"a": "script", "b": "pr", "label": "Pushed as", "s": 3},
-                {"a": "gate", "b": "pr", "label": "Checks the branch; you post the result", "kind": "warn", "s": 3},
-                {"a": "pr", "b": "main", "label": "Merges into", "kind": "ok", "s": 3},
-                {"a": "stub", "b": "draft", "label": "Drafts", "s": 4},
-                {"a": "draft", "b": "checker", "label": "Checked by", "kind": "warn", "s": 4},
-                {"a": "checker", "b": "fixture", "label": "Compares with", "kind": "warn", "s": 4},
             ],
             "why_built": (
                 "You work in lab shell on your laptop, in a working copy of a repository, as in ENG-0. "
@@ -85,29 +70,100 @@ MODULE = {
                 "Loki and Gitea already run in the lab cluster, so the logs and the merge rule live where a real team would keep them, outside your laptop. "
                 "The review gate runs in its own project (a named section of the cluster) and is stored there, not in your repository, so the person who writes a script cannot weaken the check that judges it. "
                 "Your script reaches the model and Loki over the network from lab shell, and Gitea decides about the merge using the status the gate left. "
-                "In the last step the same stand-in model drafts search queries, and a checker you paste tests them against eight sign-in events whose answer is known before the query runs."
+                "In the last step the same stand-in model drafts search queries, and a checker you paste tests them against eight sign-in events whose answer is known before the query runs. "
+                "Three pictures follow: the script and its log, the review gate, and the drafted queries."
             ),
             "setup": [
                 ("Working copy and tests", "In lab shell, on your laptop", "You say what the shape check must refuse, pick the AI-written version that does, test it, and run the script where you also run git, so a failure shows up before anything is shared."),
                 ("Stub model service", "Pods in project ai-lab on the lab cluster", "It returns fixed answers by request id, so the bad replies are the same for every learner and no account or key is needed."),
                 ("Port forward", "A tunnel from lab shell to the stub service in project ai-lab", "The service is only reachable inside the cluster, so a tunnel is the simplest way to reach it from lab shell."),
                 ("Loki", "Inside the lab cluster, in project siem", "The records live in one shared place that the script only writes to, so you can search them later by request id."),
+            ],
+            "reading": [
+                "Stub model service: a Python service in project ai-lab that gives fixed answers by request id.",
+                "Loki: the log store in project siem that receives every prompt, reply and rejection.",
+                "Scan findings file: findings.json in your working copy, fetched from the stub through a port forward.",
+                "Shape check: shape.py, which accepts one exact reply shape and refuses everything else.",
+                "Summary script: summarize.py, which sends the findings to the stub, passes the reply through the shape check and logs every exchange.",
+            ],
+        },
+        {
+            "id": "gate",
+            "title": "A script merges only after the review gate passes",
+            "caption": "This is the lab (test) setup, as in the first picture. In production the pipeline posts the commit status itself, and the branch protection rule is one that administrators cannot override. In this lab you record the gate result in Gitea yourself, from lab shell. This picture shows step 3.",
+            "rankdir": "TB",
+            "fixed_layout": True,
+            "columns": [["script"], ["gate", "pr", "main"]],
+            "font_scale": 1.3,
+            "ranksep": 0.7,
+            "nodesep": 0.4,
+            "max_height_in": 4.0,
+            "zones": [
+                {"id": "shell", "label": "Lab shell, your working copy (a container on your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "labelloc": "b", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "build", "icon": "brands/openshift", "labelloc": "b", "label": "Project build", "parent": "aws", "kind": "group"},
+                {"id": "gitea", "icon": "brands/openshift", "labelloc": "b", "label": "Project gitea", "parent": "aws", "kind": "group"},
+            ],
+            "key": {"brands/python": "Python program", "brands/tekton": "Tekton pipeline", "brands/gitea": "Gitea (git server)", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "nodes": [
+                {"id": "script", "icon": "brands/python", "title": "Summary script", "sub": "Python script summarize.py,\non branch add-summarizer", "zone": "shell"},
+                {"id": "gate", "icon": "brands/tekton", "title": "Review gate", "sub": "Tekton pipeline\nai-script-review", "zone": "build", "kind": "warn"},
+                {"id": "pr", "icon": "brands/gitea", "title": "Pull request", "sub": "Gitea pull request,\nbranch add-summarizer", "zone": "gitea"},
+                {"id": "main", "icon": "brands/gitea", "title": "Main branch (protected)", "sub": "Gitea branch that needs\na passing status", "zone": "gitea", "kind": "ok"},
+            ],
+            "edges": [
+                {"a": "script", "b": "pr", "label": "Pushed as"},
+                {"a": "gate", "b": "pr", "label": "Checks the branch", "kind": "warn"},
+                {"a": "pr", "b": "main", "label": "Merges into", "kind": "ok"},
+            ],
+            "setup": [
                 ("Repository ai-tools on Gitea", "Inside the lab cluster, in project gitea", "Your branch and the pull request live on the server, so the merge rule is enforced there and not on your laptop."),
                 ("Review gate", "A pipeline in project build, with its script stored in a config map there", "The check is held outside the repository it judges, so the author of a script cannot weaken it in the same change."),
+            ],
+            "reading": [
+                "Summary script: summarize.py on the branch add-summarizer in your working copy, pushed to Gitea.",
+                "Review gate: the Tekton pipeline ai-script-review in project build, which checks your pushed branch.",
+                "Pull request: the Gitea request to merge the branch add-summarizer into main.",
+                "Main branch (protected): merges only when the commit status from the gate is success.",
+            ],
+        },
+        {
+            "id": "queries",
+            "title": "A drafted query is tested against events with a known answer",
+            "caption": "The stub model service drafts three LogQL queries. A query checker in your working copy refuses a draft with the wrong scope, runs the others against eight known sign-in events in Loki, and compares the result with the answer it already knows. This is the lab (test) setup, as in the first picture, and the picture shows step 4.",
+            "rankdir": "TB",
+            "fixed_layout": True,
+            "columns": [["draft", "checker"], ["stub", "fixture"]],
+            "font_scale": 1.3,
+            "ranksep": 0.7,
+            "nodesep": 0.4,
+            "max_height_in": 4.0,
+            "zones": [
+                {"id": "shell", "label": "Lab shell, your working copy (a container on your computer)", "kind": "boundary"},
+                {"id": "aws", "icon": "aws/group-AWS-Cloud", "labelloc": "b", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "ailab", "icon": "brands/openshift", "labelloc": "b", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
+                {"id": "siem", "icon": "brands/openshift", "labelloc": "b", "label": "Project siem", "parent": "aws", "kind": "group"},
+            ],
+            "key": {"brands/python": "Python program", "brands/loki": "Loki log store", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "nodes": [
+                {"id": "draft", "title": "Drafted queries", "sub": "Three LogQL query files", "zone": "shell"},
+                {"id": "checker", "icon": "brands/python", "title": "Query checker", "sub": "Python script\ncheck_query.py", "zone": "shell", "kind": "warn"},
+                {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Fixed answers", "zone": "ailab"},
+                {"id": "fixture", "icon": "brands/loki", "title": "Known sign-in events", "sub": "Eight events in Loki,\napp ai-fixture", "zone": "siem"},
+            ],
+            "edges": [
+                {"a": "stub", "b": "draft", "label": "Drafts"},
+                {"a": "draft", "b": "checker", "label": "Checked by", "kind": "warn"},
+                {"a": "checker", "b": "fixture", "label": "Compares with", "kind": "warn"},
+            ],
+            "setup": [
                 ("Known sign-in events and query checker", "Eight events in Loki with the label app=ai-fixture, and a checker in your working copy", "A drafted query is believed only when it finds events whose count you knew before it ran."),
             ],
             "reading": [
-                "1. Stub model service: a Python service in project ai-lab that gives fixed answers by request id.",
-                "2. Scan findings file: findings.json in your working copy, fetched from the stub through a port forward.",
-                "3. Shape check: shape.py, which accepts one exact reply shape and refuses everything else.",
-                "4. Summary script: summarize.py, which sends the findings to the stub, passes the reply through the shape check and logs every exchange.",
-                "5. Loki: the log store in project siem that receives every prompt, reply and rejection.",
-                "6. Review gate: the Tekton pipeline ai-script-review in project build, which checks your pushed branch.",
-                "7. Pull request: the Gitea request to merge the branch add-summarizer into main.",
-                "8. Main branch (protected): merges only when the commit status from the gate is success.",
-                "9. Drafted queries: three LogQL query files that the stub drafts.",
-                "10. Query checker: check_query.py, which refuses a draft with the wrong scope and compares the others with the known events.",
-                "11. Known sign-in events: eight events in Loki with the label app=ai-fixture, whose right counts you know before any query runs.",
+                "Drafted queries: three LogQL query files that the stub drafts.",
+                "Query checker: check_query.py, which refuses a draft with the wrong scope and compares the others with the known events.",
+                "Stub model service: the Python service in project ai-lab that drafts the queries.",
+                "Known sign-in events: eight events in Loki with the label app=ai-fixture, whose right counts you know before any query runs.",
             ],
         },
     ],
@@ -694,6 +750,7 @@ MODULE = {
                         "oc get configmap ai-review-gate -n build -o jsonpath='{.data.review_gate\\.py}' | head -n 30"
                     ),
                     "label": 'Commit, push the branch and read the start of the review gate',
+                    "screenshot": {"file": "AID-3-shot-cap4a.png", "alt": "Output from a real lab run: commit, push and read the start of the review gate", "width": 6.3},
                     "intro": 'You will now save your five files in one commit, send the branch to Gitea, and print the first lines of the gate script held on the cluster.',
                     "expect": "Example only. The commit id will differ.\n[add-summarizer <hash>] Add reviewed summary script\n 5 files changed, <n> insertions(+)\n<git lists the five new files>\nbranch 'add-summarizer' set up to track 'origin/add-summarizer'.\n<the first 30 lines of review_gate.py>",
                     "lines": [
@@ -784,6 +841,7 @@ MODULE = {
                         "sleep 5"
                     ),
                     "label": 'Read the seed script and push the eight known events',
+                    "screenshot": {"file": "AID-3-shot-cap5a.png", "alt": "Output from a real lab run: read the seed script and push the eight known events", "width": 6.3},
                     "intro": 'You will now read the supplied seed script and run it. The script pushes eight sign-in events to Loki with the label app=ai-fixture and saves them in fixture.json.',
                     "expect": 'Example only. On a second run the script prints that fixture.json exists and pushes nothing.\n<the text of seed_fixture.py>\npushed 8 events to app=ai-fixture',
                     "lines": [
@@ -804,6 +862,7 @@ MODULE = {
                         "head -n 3 draft-*.logql"
                     ),
                     "label": 'Ask the stub for three drafted queries',
+                    "screenshot": {"file": "AID-3-shot-cap5b.png", "alt": "Output from a real lab run: ask the stub for three drafted queries", "width": 6.3},
                     "intro": 'You will now ask the stub model service for three LogQL queries and save each as a file.',
                     "expect": 'Example only. The stub gives fixed drafts, and the wording of the first query depends on its answer.\n==> draft-good.logql <==\nsum by (user) (count_over_time({app="ai-fixture"} | json | event="login_failed" [1h]))\n\n==> draft-wide.logql <==\n<a query that searches every app over a long range>\n\n==> draft-wrongfield.logql <==\n<a query that looks right but names a different event value>',
                     "lines": [
@@ -1096,7 +1155,7 @@ MODULE = {
             "alternatives": "Reading the query and trusting a non-empty result is the alternative. Advantage: it is quick and needs no test data. Drawback: a wrong field value returns nothing and reads as all clear, and a wide query returns plausible numbers.",
         },
     ],
-    "next": "Next module: AID-4 Build a Constrained Triage Agent: you build a loop where a model proposes steps and your code decides which may run, then attack it with a planted instruction.",
+    "next": "Next module in this dimension: AID-4 Build a Constrained Triage Agent: you build a loop where a model proposes steps and your code decides which may run, then attack it with a planted instruction.",
 }
 
 MODULE["portability"] = {

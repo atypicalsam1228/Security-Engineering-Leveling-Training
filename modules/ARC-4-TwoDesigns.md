@@ -213,6 +213,8 @@ Example only. Date and size will differ.
 | selector ... app: db | Applies the rule to the database pods only. | Protects only the database, which is the part the attackers are after. |
 | principals | The caller (the principal, the identity name in a mesh certificate) must hold a certificate for the service account named api in arc-b. A label cannot supply that. | Names the one caller that is allowed, so a pod that only copies a label does not match. |
 
+![Output from a real lab run: Save the mesh policy file](img/ARC-4-shot-1a.png)
+
 #### 1b. Apply the policies to both projects and look at the pods
 
 You will now put the network policies in both projects, check and apply the mesh file in arc-b, and list the pods.
@@ -542,6 +544,8 @@ The network policies created again in each project.
 | jq -c 'map_values(.leaks)' | Prints the leak list for each project with no network policies. | Shows which attack cases now get through in each project. |
 | sed ... \| oc apply -f - | Puts the policies back. Do not skip this. | Undoes the failure, so later tests start from the working design. |
 
+![Output from a real lab run: Remove every network policy and read the leaks](img/ARC-4-shot-4a.png)
+
 #### 4b. Stop the mesh control plane, recreate the database pods, then start it again
 
 You will now stop the mesh control plane, recreate the database pod in each project, look at what happens, and start the control plane again.
@@ -583,8 +587,6 @@ deployment scaled (to 1), then rollout messages until istiod and the db deployme
 | oc get pods ... tier=db | Shows whether each new pod exists and is ready. In arc-b the pod may be missing altogether. | Shows the state each design ends in: a new pod in arc-a and possibly none in arc-b. |
 | oc get events ... FailedCreate | Shows why the pod is missing: the error from the sidecar injection check (the step where the mesh adds a sidecar to a new pod), which the stopped control plane cannot answer. | Gives the reason in the cluster's own words, so you do not have to guess why the pod is missing. |
 | --replicas=1 and rollout status | Starts the control plane again and waits until it and the database in arc-b are ready. | Undoes the failure and waits until the database in arc-b is back, so the lab is left whole. |
-
-![Output from a real lab run: Stop the mesh control plane, recreate the database pods, then start it again](img/ARC-4-shot-4b.png)
 
 > **SECURITY:** Stopping the mesh control plane affects every project that uses the mesh. In your own lab that is only arc-b. Start it again at the end of the block, as the last lines do.
 
@@ -776,7 +778,7 @@ The table shows what changes on each platform:
 | Attack harness | harness.py uses oc exec into pods, container app | The same with kubectl exec | The tool name, the pod names and the container name. |
 | Sidecar setup | Handled by the OpenShift mesh operator and the IstioCNI resource in the lab | Per the Istio install on your platform | Replace the check. Confirm the sidecar is running before you test. |
 
-> **TIP:** Next module: ARC-5 Verify a Reference Architecture: state the allowed flows as data, generate the rules from it, and fail a test when the cluster drifts from it.
+> **TIP:** Next module in this dimension: ARC-5 Verify a Reference Architecture: state the allowed flows as data, generate the rules from it, and fail a test when the cluster drifts from it.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

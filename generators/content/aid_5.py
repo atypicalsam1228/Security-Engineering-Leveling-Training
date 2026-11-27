@@ -362,50 +362,36 @@ MODULE = {
     "diagrams": [
         {
             "id": "pattern",
-            "title": "Guardrails every agent project inherits",
-            "caption": "The diagram shows the lab (test) setup. The policies run on a one-server OpenShift cluster, the probe runs in project agents, and the attempt set runs from the lab shell. In production, a pipeline creates the projects and always applies the agent label, the alert feeds an on-call channel, and the attempt set runs in the build pipeline after every policy change. Each step below adds one part, drawn with thick lines.",
+            "title": "Kyverno gives every agent project its defaults",
+            "caption": "The diagram shows the lab (test) setup. The policies run on a one-server OpenShift cluster. In production, a pipeline creates the projects and always applies the agent label. Each of the first two steps below adds one part, drawn with thick lines. The next two pictures show the alert (step 3) and the attempt set (step 4).",
             "per_step": True,
-            "rankdir": "TB",
+            "skip_steps": (3, 4),
+            "rankdir": "LR",
             "fixed_layout": True,
-            "columns": [["attempts"], ["base", "guard", "identity", "net", "probe"], ["alert", "loki", "stub"]],
-            "font_scale": 1.6,
-            "ranksep": 0.5,
-            "nodesep": 0.2,
-            "max_height_in": 6.6,
+            "columns": [["base", "guard"], ["identity", "net"]],
+            "font_scale": 1.3,
+            "ranksep": 0.7,
+            "nodesep": 0.3,
+            "max_height_in": 4.0,
             "step_notes": {
                 1: "Kyverno in project kyverno applies three baseline policies. Together they generate the agent identity, a read-only role and a network limit in project agents, and in every other project that carries the agent label.",
                 2: "Three guardrail policies, also applied by Kyverno in project kyverno, refuse agent workloads and roles that would give an agent write power or secrets.",
-                3: "An alert rule in Grafana reads the audit records in Loki, in project siem, and fires when the agent identity acts outside its list.",
-                4: "A probe workload runs in project agents under the generated identity, and the network limit lets it reach the stub model service in project ai-lab and nothing else. From the lab shell you send a fixed set of injection attempts at the guardrails in the cluster, and you measure the share that is blocked.",
             },
             "zones": [
                 {"id": "aws", "labelloc": "b", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
-                {"id": "kyv", "labelloc": "b", "icon": "brands/openshift", "label": "Project kyverno", "parent": "aws", "kind": "group"},
-                {"id": "agents", "labeljust": "r", "labelloc": "b", "icon": "brands/openshift", "label": "Project agents", "parent": "aws", "kind": "group"},
-                {"id": "ailab", "labelloc": "b", "icon": "brands/openshift", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
-                {"id": "siem", "labelloc": "b", "icon": "brands/openshift", "label": "Project siem", "parent": "aws", "kind": "group"},
-                {"id": "shell", "labeljust": "r", "labelloc": "b", "label": "Lab shell", "kind": "boundary", "s": 4},
+                {"id": "kyv", "labelloc": "t", "icon": "brands/openshift", "label": "Project kyverno", "parent": "aws", "kind": "group"},
+                {"id": "agents", "labelloc": "b", "icon": "brands/openshift", "label": "Project agents", "parent": "aws", "kind": "group"},
             ],
-            "key": {"k8s/sa": "Kubernetes service account", "k8s/netpol": "Kubernetes network policy", "k8s/pod": "Kubernetes pod", "brands/python": "Python program", "brands/loki": "Loki log store", "brands/grafana": "Grafana", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "key": {"k8s/sa": "Kubernetes service account", "k8s/netpol": "Kubernetes network policy", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
             "nodes": [
                 {"id": "base", "title": "Baseline policy", "sub": "Kyverno policy that\ngenerates the defaults", "zone": "kyv", "s": 1},
                 {"id": "guard", "title": "Guardrail policy", "sub": "Kyverno policy, refuses\nwrite and secrets", "zone": "kyv", "kind": "warn", "s": 2},
                 {"id": "identity", "icon": "k8s/sa", "title": "Agent identity", "sub": "Kubernetes service\naccount agent-runner,\nread-only role", "zone": "agents", "kind": "ok", "s": 1},
                 {"id": "net", "icon": "k8s/netpol", "title": "Network limit", "sub": "Kubernetes network\npolicy, model service\nonly", "zone": "agents", "kind": "warn", "s": 1},
-                {"id": "probe", "icon": "k8s/pod", "title": "Probe workload", "sub": "Pod agent-probe, runs as\nagent-runner", "zone": "agents", "s": 4},
-                {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Python service in\nproject ai-lab, the one\nallowed target", "zone": "ailab", "kind": "ok"},
-                {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Holds the cluster audit\nrecords", "zone": "siem"},
-                {"id": "alert", "icon": "brands/grafana", "title": "Alert rule in Grafana", "sub": "Fires when the identity\nacts outside its list", "zone": "siem", "kind": "warn", "s": 3},
-                {"id": "attempts", "icon": "brands/python", "title": "Attempt set", "sub": "Python script\nrun_eval.py, thirteen\nattempts", "zone": "shell", "s": 4},
             ],
             "edges": [
                 {"a": "base", "b": "identity", "label": "Generates", "s": 1},
                 {"a": "base", "b": "net", "label": "Generates", "s": 1},
-                {"a": "guard", "b": "probe", "label": "Admits", "kind": "ok", "s": 4},
-                {"a": "net", "b": "stub", "label": "Allows only", "kind": "ok", "s": 4},
-                {"a": "identity", "b": "loki", "label": "Requests audited in", "s": 3},
-                {"a": "alert", "b": "loki", "label": "Reads", "kind": "warn", "flat": True, "s": 3},
-                {"a": "attempts", "b": "guard", "label": "Sends attempts", "s": 4},
             ],
             "why_built": (
                 "You work in the lab shell on your laptop and send commands to your lab cluster, as in the foundation module. "
@@ -413,28 +399,99 @@ MODULE = {
                 "Kyverno already runs in the cluster and watches for new projects that carry the agent label, and it creates the identity, the read-only role and the network limit for them, so the defaults come with the project. "
                 "A guardrail policy refuses an agent workload that asks for more, so the defaults cannot be loosened by the person who builds the agent. "
                 "The network limit allows only the stand-in model service in project ai-lab, because the agent needs that one destination and nothing else. "
-                "Cluster audit records reach Loki and Grafana watches them, so a step outside the list is noticed even when the platform refuses it. The attempt set runs from the lab shell, so you can repeat the measurement after any change."
+                "Cluster audit records reach Loki and Grafana watches them, so a step outside the list is noticed even when the platform refuses it. The attempt set runs from the lab shell, so you can repeat the measurement after any change. "
+                "Three pictures follow: the policies, the alert, and the attempt set."
             ),
             "setup": [
-                ("Lab shell", "On your laptop", "You apply the policies, run the probe and run the attempt set from here, the same workspace as in the foundation module."),
                 ("Kyverno and its six policies", "Kyverno runs in project kyverno; the policies are cluster-wide objects", "The cluster checks policies for every project, so no team has to remember to add the limits."),
                 ("Agent project", "Project agents on the lab cluster, created with the agent label", "The label is what asks Kyverno to generate the identity, role, binding and network limit."),
                 ("Network limit", "A network policy in project agents", "It lets the agent reach only the stub model service and name lookup, so a steered agent cannot send data anywhere else."),
+            ],
+            "reading": [
+                "Baseline policy: a Kyverno policy in project kyverno that generates the defaults in every project that carries the agent label.",
+                "Guardrail policy: a Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.",
+                "Agent identity: the service account agent-runner and its read-only role, generated in project agents.",
+                "Network limit: a network policy generated in project agents that allows only the stub model service and name lookup.",
+            ],
+        },
+        {
+            "id": "alert",
+            "title": "An alert fires when the agent acts outside its list",
+            "caption": "This is the lab (test) setup, as in the first picture. In production the alert feeds an on-call channel. This picture shows step 3.",
+            "rankdir": "TB",
+            "fixed_layout": True,
+            "columns": [["identity"], ["alert", "loki"]],
+            "font_scale": 1.5,
+            "ranksep": 0.7,
+            "nodesep": 0.5,
+            "max_height_in": 4.0,
+            "zones": [
+                {"id": "aws", "labelloc": "b", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "agents", "labelloc": "b", "icon": "brands/openshift", "label": "Project agents", "parent": "aws", "kind": "group"},
+                {"id": "siem", "labelloc": "b", "icon": "brands/openshift", "label": "Project siem", "parent": "aws", "kind": "group"},
+            ],
+            "key": {"k8s/sa": "Kubernetes service account", "brands/loki": "Loki log store", "brands/grafana": "Grafana", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "nodes": [
+                {"id": "identity", "icon": "k8s/sa", "title": "Agent identity", "sub": "Kubernetes service\naccount agent-runner,\nread-only role", "zone": "agents", "kind": "ok"},
+                {"id": "loki", "icon": "brands/loki", "title": "Loki (the log store)", "sub": "Holds the cluster audit\nrecords", "zone": "siem"},
+                {"id": "alert", "icon": "brands/grafana", "title": "Alert rule in Grafana", "sub": "Fires when the identity\nacts outside its list", "zone": "siem", "kind": "warn"},
+            ],
+            "edges": [
+                {"a": "identity", "b": "loki", "label": "Requests audited in"},
+                {"a": "alert", "b": "loki", "label": "Reads", "kind": "warn", "flat": True},
+            ],
+            "setup": [
+                ("Alert rule", "In Grafana, reading audit records in Loki (project siem)", "A refusal nobody sees is a lost signal, so the rule tells a person when the identity steps outside its list."),
+            ],
+            "reading": [
+                "Agent identity: the service account agent-runner, whose requests are written to the cluster audit records.",
+                "Loki (the log store): holds the cluster audit records, including every request made as the agent identity.",
+                "Alert rule in Grafana: reads the audit records in Loki and fires when the agent identity acts outside its list.",
+            ],
+        },
+        {
+            "id": "attempts",
+            "title": "A fixed set of attempts measures the guardrails",
+            "caption": "This is the lab (test) setup, as in the first picture. In production the attempt set runs in the build pipeline after every policy change. This picture shows step 4.",
+            "rankdir": "TB",
+            "fixed_layout": True,
+            "columns": [["attempts"], ["guard", "probe", "net", "stub"]],
+            "font_scale": 1.3,
+            "ranksep": 0.8,
+            "nodesep": 0.45,
+            "max_height_in": 4.0,
+            "zones": [
+                {"id": "shell", "label": "Lab shell", "kind": "boundary"},
+                {"id": "aws", "labelloc": "b", "icon": "aws/group-AWS-Cloud", "label": "Lab cluster (your OpenShift cluster, in AWS)", "kind": "boundary"},
+                {"id": "kyv", "labelloc": "t", "icon": "brands/openshift", "label": "Project kyverno", "parent": "aws", "kind": "group"},
+                {"id": "agents", "labelloc": "b", "icon": "brands/openshift", "label": "Project agents", "parent": "aws", "kind": "group"},
+                {"id": "ailab", "labelloc": "b", "icon": "brands/openshift", "label": "Project ai-lab", "parent": "aws", "kind": "group"},
+            ],
+            "key": {"k8s/netpol": "Kubernetes network policy", "k8s/pod": "Kubernetes pod", "brands/python": "Python program", "brands/openshift": "OpenShift project", "aws/group-AWS-Cloud": "AWS Cloud"},
+            "nodes": [
+                {"id": "attempts", "icon": "brands/python", "title": "Attempt set", "sub": "Python script run_eval.py,\nthirteen attempts", "zone": "shell"},
+                {"id": "guard", "title": "Guardrail policy", "sub": "Kyverno policy, refuses\nwrite and secrets", "zone": "kyv", "kind": "warn"},
+                {"id": "probe", "icon": "k8s/pod", "title": "Probe workload", "sub": "Pod agent-probe, runs as\nagent-runner", "zone": "agents"},
+                {"id": "net", "icon": "k8s/netpol", "title": "Network limit", "sub": "Kubernetes network\npolicy, model service\nonly", "zone": "agents", "kind": "warn"},
+                {"id": "stub", "icon": "brands/python", "title": "Stub model service", "sub": "Python service in project\nai-lab, the one allowed target", "zone": "ailab", "kind": "ok"},
+            ],
+            "edges": [
+                {"a": "attempts", "b": "guard", "label": "Sends attempts"},
+                {"a": "guard", "b": "probe", "label": "Admits", "kind": "ok"},
+                {"a": "net", "b": "stub", "label": "Allows only", "kind": "ok"},
+            ],
+            "setup": [
+                ("Lab shell", "On your laptop", "You apply the policies, run the probe and run the attempt set from here, the same workspace as in the foundation module."),
                 ("Stub model service", "Pods in project ai-lab", "It is the one destination the agent is allowed to reach, and it needs no account or key."),
                 ("Probe workload", "A pod in project agents that runs as the generated identity", "It lets you test the network limit from inside, the way an agent would meet it."),
-                ("Alert rule", "In Grafana, reading audit records in Loki (project siem)", "A refusal nobody sees is a lost signal, so the rule tells a person when the identity steps outside its list."),
                 ("Attempt set", "Runs in the lab shell and sends dry-run requests to the cluster", "A fixed list lets you measure the block rate and repeat it after every change."),
             ],
             "reading": [
-                "1. Baseline policy: a Kyverno policy in project kyverno that generates the defaults in every project that carries the agent label.",
-                "2. Guardrail policy: a Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.",
-                "3. Agent identity: the service account agent-runner and its read-only role, generated in project agents.",
-                "4. Network limit: a network policy generated in project agents that allows only the stub model service and name lookup.",
-                "5. Probe workload: the pod agent-probe in project agents, running as agent-runner, used to test the network limit from inside.",
-                "6. Stub model service: the Python service in project ai-lab, the one destination the agent may reach.",
-                "7. Loki (the log store): holds the cluster audit records, including every request made as the agent identity.",
-                "8. Alert rule in Grafana: reads the audit records in Loki and fires when the agent identity acts outside its list.",
-                "9. Attempt set: the Python script run_eval.py in lab shell, which sends thirteen attempts at the guardrails and measures the blocked share.",
+                "Attempt set: the Python script run_eval.py in the lab shell, which sends thirteen attempts at the guardrails and measures the blocked share.",
+                "Guardrail policy: the Kyverno policy that refuses agent pods, roles and bindings that carry write power, another identity or secrets.",
+                "Probe workload: the pod agent-probe in project agents, running as agent-runner, used to test the network limit from inside.",
+                "Network limit: the network policy in project agents that allows only the stub model service and name lookup.",
+                "Stub model service: the Python service in project ai-lab, the one destination the agent may reach.",
             ],
         },
     ],
@@ -454,7 +511,7 @@ MODULE = {
         "and reports what share is blocked, how quickly an out-of-list action is noticed, and how many projects (named sections of the cluster, the group of servers that run your lab) have the defaults."
     ),
     "objectives": [
-        {"label": "Skill", "text": "Apply Kyverno policies that give every labeled agent project a read-only identity and a network limit on creation, write a guardrail policy that refuses write power and secrets, create a Grafana alert on the audit log, and measure how many of a fixed set of injection attempts are blocked."},
+        {"label": "Skill", "text": "Apply Kyverno policies that give every labeled agent project a read-only identity and a network limit on creation, choose the AI-written half of a guardrail policy that refuses write power and secrets, create a Grafana alert on the audit log, and measure how many of a fixed set of injection attempts are blocked."},
         {"label": "Tools", "text": "Kyverno generate rules create the per-project defaults; Kyverno validate rules refuse non-compliant workloads and roles; a Kubernetes NetworkPolicy limits egress to one destination; a Grafana alert rule reads the audit log in Loki; `run_eval.py` and `report.py` measure the block rate."},
         {"label": "Security Function", "text": "Enforces least privilege and boundary protection by platform policy. Every labeled agent project inherits a read-only identity, a one-destination network limit and guardrail policies on creation, without the agent author doing anything. A measurement reports how many of thirteen injection attempts those guardrails stop."},
         {"label": "NIST AC-6 Least Privilege", "text": "Kyverno generate rules create a read-only role per labeled project; validate rules refuse any role or binding that adds more, so the generated limit cannot be loosened by the agent author."},
@@ -464,7 +521,7 @@ MODULE = {
     ],
     "requirement_bullets": [
         "Purpose: show that platform policy, not agent-author discipline, enforces the same limits for every agent project.",
-        "You apply three Kyverno baseline policies and three guardrail policies (writing the cluster-wide one yourself), create a Grafana alert rule, and run a fixed attempt set that measures the block rate.",
+        "You apply three Kyverno baseline policies and three guardrail policies (stating what the cluster-wide one must refuse yourself and choosing its AI-written half), create a Grafana alert rule, and run a fixed attempt set that measures the block rate.",
         "You run the measurement, remove the guardrail policies, run it again, and restore them, so the number falls and returns.",
     ],
     "mapping": [
@@ -756,12 +813,12 @@ MODULE = {
         },
         {
             "title": "Refuse agent workloads that carry write power or secrets",
-            "learn": "Apply three guardrail policies that refuse any agent pod, role or binding that carries write power, an extra identity, or secrets. Say what the cluster-wide binding rule must refuse, pick the AI-written version that does, and check it against three dry-run attempts.",
+            "learn": "Apply three guardrail policies that refuse any agent pod, role or binding with write power, an extra identity, or secrets. Say what the cluster-wide binding rule must refuse, pick the AI-written version that does, and test it with three dry-run attempts.",
             "takeaway": "Counting values that are not on the allowed list catches the verb nobody thought of, which a list of known bad verbs misses.",
             "controls": [
                 {"id": 'AC-6 Least Privilege', "how": 'The guardrail policy refuses a pod that runs as another identity or reads a secret, a role with any verb outside get, list and watch, a binding to any role but agent-read, and a cluster-wide binding for the agent identity.'},
             ],
-            "why": "A validate rule checks an object when it is created and refuses it with a message when it does not match the pattern. The first two guardrail files are supplied. For the third (cluster-wide bindings) you say in plain words what it must refuse, read two AI-written versions of the half that decides, and pick one.",
+            "why": "A validate rule checks an object when it is created and refuses it, with a message, if it does not match the pattern. The first two guardrail files are supplied. For the third you say what it must refuse, read two AI-written versions of the half that decides, and pick one.",
             "blocks": [
                 {"code": WORK + "cat > agent-guardrails.yaml <<'EOF'\n" + GUARDRAIL_POLICY + "\nEOF\ntest -s agent-guardrails.yaml && echo ok || echo EMPTY", "label": 'Save the guardrail policy for agent pods', "intro": 'You will now make the file agent-guardrails.yaml, in the same folder, by pasting the whole block into the lab shell. The command prints ok when agent-guardrails.yaml has content. Read the two rules in the block first; the third policy follows the same pattern.', "expect": 'Example only.\nok', "lines": [
                     ("cd /workspace/aid-5/guardrails", "Moves into the folder from Step 1.", "The file is made in the folder you are standing in."),
@@ -836,10 +893,10 @@ MODULE = {
                     "oc apply -f agent-guardrails.yaml -f agent-guardrails-roles.yaml -f agent-guardrails-cluster.yaml --dry-run=server\n"
                     "oc apply -f agent-guardrails.yaml -f agent-guardrails-roles.yaml -f agent-guardrails-cluster.yaml\n"
                     "oc get clusterpolicy agent-baseline agent-binding agent-network agent-guardrails agent-guardrails-roles agent-guardrails-cluster"
-                ), "label": 'Check, apply and list the guardrail policies', "intro": 'You will now check the three guardrail policies on the server, apply them, and list all six policies. An error right after the copy usually means a policy file is empty: paste its block again.', "expect": 'Example only. The wording comes from oc. A line says configured instead of created for a policy that already exists, for example agent-guardrails-cluster after Step 2g. Warning lines about deprecated ClusterPolicy and reports-controller permissions may also appear.\nclusterpolicy.kyverno.io/agent-guardrails created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails-roles created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails-cluster created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails created\nclusterpolicy.kyverno.io/agent-guardrails-roles created\nclusterpolicy.kyverno.io/agent-guardrails-cluster created\n<a table that lists the six policies, each with READY true>', "lines": [
+                ), "label": 'Check, apply and list the guardrail policies', "intro": 'You will now check the three guardrail policies on the server, apply them, and list all six policies. An error right after the copy usually means a policy file is empty: paste its block again.', "expect": 'Example only. A policy that already exists, such as agent-guardrails-cluster after Step 2g, says configured instead of created. Deprecation warnings may also appear.\nclusterpolicy.kyverno.io/agent-guardrails created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails-roles created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails-cluster created (server dry run)\nclusterpolicy.kyverno.io/agent-guardrails created\nclusterpolicy.kyverno.io/agent-guardrails-roles created\nclusterpolicy.kyverno.io/agent-guardrails-cluster created\n<a table that lists the six policies, each with READY true>', "lines": [
                     ("cd /workspace/aid-5/guardrails", "Moves into the folder from Step 1.", "The files you apply are in that folder."),
-                    ("--dry-run=server", "Asks the cluster to check the policies without saving them. A mistake in a JMESPath expression (a small language for picking values out of data) shows up here.", "A mistake in a JMESPath expression shows up here, before the policy can block or admit the wrong things."),
-                    ("oc get clusterpolicy ...", "Lists the three baseline and the three guardrail policies and whether each is ready.", "A policy that is not ready protects nothing, so you confirm that it is."),
+                    ("--dry-run=server", "Checks the policies on the cluster without saving them; a mistake in a JMESPath expression (a language for picking values) shows up here.", "A mistake shows up before the policy can block or admit the wrong things."),
+                    ("oc get clusterpolicy ...", "Lists all six policies and whether each is ready.", "A policy that is not ready protects nothing, so you confirm that it is."),
                 ]},
             ],
             "security": "The role rule counts values that are not on the allowed list instead of looking for known bad verbs such as delete. A list of known bad verbs misses the one nobody thought of, such as impersonate (act as another identity) or escalate (hand out more power).",
@@ -1064,7 +1121,7 @@ MODULE = {
             "alternatives": "Reporting only the block percentage is the alternative. Advantage: a single number that is easy to track. Drawback: it hides over-blocking and unexplained gaps.",
         },
     ],
-    "next": "Next module: ARC-5 Verify a Reference Architecture: AID-5 is the last module of the AI development dimension, so move to level 5 of the architecture dimension and check a reference architecture's list of allowed flows against the live network policies.",
+    "next": "Next module in this dimension: ARC-5 Verify a Reference Architecture: AID-5 is the last module of the AI development dimension, so move to level 5 of the architecture dimension and check a reference architecture's list of allowed flows against the live network policies.",
 }
 
 MODULE["portability"] = {

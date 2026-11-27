@@ -522,7 +522,7 @@ MODULE = {
                         "curl -s " + GRAFANA_AUTH + " \"$GRAFANA_URL/api/dashboards/uid/sdr-auth-overview\" | jq '.dashboard.panels[0].fieldConfig.defaults.thresholds.steps[1].value'"
                     ),
                     "label": 'Set the same threshold on the dashboard panel',
-                    "intro": 'You will now fetch the dashboard, move its red threshold line to the same value, and save it.',
+                    "intro": 'You will now fetch the dashboard, move its red threshold line to the same value, and save it. The picture under the output was taken from a larger test run, so its plotted counts are higher than the counts you read in Step 1; only the red line at 6 is the point.',
                     "expect": 'Example only. The version number will differ.\n{\n  "status": "success",\n  "version": <n>\n}\n6',
                     "screenshot": {"file": "SDR-3-shot-3b-grafana.png", "alt": "The Grafana panel Failed sign-ins per 5 minutes with a red threshold line at 6 (the plotted counts in this capture come from a larger test run and are higher than the counts you read in Step 3)", "width": 6.0},
                     "lines": [
@@ -598,9 +598,9 @@ MODULE = {
             "kind": "negative",
             "title": "Tune too little and too far, and watch the gate refuse both",
             "controls": [
-                {"id": 'SI-4 System Monitoring', "how": 'The control asks for monitoring that detects what it should. A threshold of 2 brings the noise back, and a threshold of 12 misses the smaller real burst. Seeing the gate fail both shows that a pass in Step 5 means something.'},
+                {"id": 'SI-4 System Monitoring', "how": 'The control asks for monitoring that detects what it should. A threshold of 2 brings the noise back, and a threshold of 12 misses the smaller real burst. Seeing the gate fail both shows that a pass in Step 4 means something.'},
             ],
-            "why": "A gate you have only seen pass is not proven, so this test makes it fail on purpose. Putting the old value 2 back brings the noise back, and setting 12 makes the rule quiet but loses the smaller real burst, so the gate must fail each time. The last value in the loop puts the work back as it was; if you chose a value other than 6 in Step 4, type yours in place of the final 6.",
+            "why": "A gate you have only seen pass is not proven, so this test makes it fail on purpose. Putting the old value 2 back brings the noise back, and setting 12 makes the rule quiet but loses the smaller real burst, so the gate must fail each time. The last value in the loop puts the work back as it was; if you chose a value other than 6 in Step 3, type yours in place of the final 6.",
             "code": (
                 "cd /workspace/sdr-3\n"
                 "RULE_UID=$(curl -s " + GRAFANA_AUTH + " \"$GRAFANA_URL/api/v1/provisioning/alert-rules\" | jq -r 'map(select(.title==\"failed-login-burst\"))[0].uid')\n"
@@ -636,7 +636,7 @@ MODULE = {
                 ("threshold 12 ... FAIL real burst 1", "At 12 the rule is quiet but misses the smaller real burst.", "Quieting the rule too far loses a real attack."),
                 ("threshold 6 ... GATE PASSED", "Your working value passes again.", "It puts the rule back as you tuned it."),
             ],
-            "checkpoint": "Threshold 2 fails on noise, threshold 12 fails on a missed burst, threshold 6 passes. This loop changes only the rule, not the panel, so the panel differs from the rule while the loop runs. At the end the rule is back at your value, which matches the panel from Step 4.",
+            "checkpoint": "Threshold 2 fails on noise, threshold 12 fails on a missed burst, threshold 6 passes. This loop changes only the rule, not the panel, so the panel differs from the rule while the loop runs. At the end the rule is back at your value, which matches the panel from Step 3.",
         },
     ],
     "glossary": [
@@ -662,7 +662,7 @@ MODULE = {
             "alternatives": "The advantage of testing against live traffic is that no recorded data has to be built. The drawback is that it covers only what happens today, so a missed attack could go unproven for a long time.",
         },
     ],
-    "next": "Next module: SDR-4 Build Detections and Pipelines: build a detection and the log pipeline behind it, and prove it fires on a recorded attack.",
+    "next": "Next module in this dimension: SDR-4 Build Detections and Pipelines: build a detection and the log pipeline behind it, and prove it fires on a recorded attack.",
 }
 
 MODULE["portability"] = {

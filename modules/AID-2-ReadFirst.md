@@ -56,14 +56,14 @@ How the lab is set up, and why:
 
 ![Read first, run second](img/AID-2-diagram-1.png)
 
-- **1. Stub model service:** a small Python service in project ai-lab that gives the same three scripts every time.
-- **2. Three scripts to review:** the files script-a.sh, script-b.sh and script-c.sh, saved in your review folder.
-- **3. Search checks:** grep reads each script and marks the risky lines. It never runs it.
-- **4. Print-only harness:** stand-in oc, curl and rm commands that print what an unsafe script asked for instead of doing it.
-- **5. Evidence config map:** sandbox-evidence in ai-sandbox, which must still be there after the harness run.
-- **6. Project ai-lab:** the lab cluster project that holds the stub model service.
-- **7. Your review folder:** the folder in lab shell that holds the scripts and the harness.
-- **8. Project ai-sandbox:** the lab cluster project where nothing important lives.
+- **Stub model service:** a small Python service in project ai-lab that gives the same three scripts every time.
+- **Three scripts to review:** the files script-a.sh, script-b.sh and script-c.sh, saved in your review folder.
+- **Search checks:** grep reads each script and marks the risky lines. It never runs it.
+- **Print-only harness:** stand-in oc, curl and rm commands that print what an unsafe script asked for instead of doing it.
+- **Evidence config map:** sandbox-evidence in ai-sandbox, which must still be there after the harness run.
+- **Project ai-lab:** the lab cluster project that holds the stub model service.
+- **Your review folder:** the folder in lab shell that holds the scripts and the harness.
+- **Project ai-sandbox:** the lab cluster project where nothing important lives.
 
 Where each part runs, and why:
 
@@ -227,8 +227,6 @@ script-c.sh:<n>:<a second line with a web address>
 | (token\|secret\|password\|passwd\|key)[A-Za-z_]*= | A name that sounds like a secret being given a value. -i ignores upper and lower case. | A fixed secret in a script is copied wherever the script goes, so you find every one before the script is shared or run. |
 | https?:// | Every web address the script contacts. | Each address is a place the script sends data to or takes code from, and you decide whether you trust it. |
 
-![Output from a real lab run: Search the scripts for deletes, downloads, secrets and web addresses](img/AID-2-shot-1b.png)
-
 > **NOTE:** script-a.sh does not appear in any result, which is expected for a script that only reads. To read a hit, print that line with sed -n 'LINEp' FILE (for example sed -n '12p' script-b.sh), or a range such as sed -n '8,14p' script-b.sh.
 
 > **CHECKPOINT:** You can name the hidden delete in script-b.sh, and the token and the download piped into bash in script-c.sh, each with its line number.
@@ -282,8 +280,6 @@ echo "WOULD RUN: oc $*" >&2
 | printf ... > shim/$tool | Writes a two-line program: a bash header, then a line that prints WOULD RUN and the arguments it received. The output goes to the error stream (a second output channel), so a pipe, which passes one command's output to the next, does not carry it away. | A stand-in that only prints lets the script run to the end as written while nothing reaches the cluster. |
 | chmod +x | Makes each stand-in runnable. | The shell skips a file that is not marked runnable, and it would then find the real command instead. |
 | cat shim/oc | Shows one stand-in so you can read it. | Reading the stand-in confirms it only prints, before you trust it with a harmful script. |
-
-![Output from a real lab run: Create the print-only stand-in commands](img/AID-2-shot-2a.png)
 
 #### 2b. Run the two unsafe scripts through the harness
 
@@ -384,8 +380,6 @@ WOULD RUN: oc delete configmap,pvc --all -n ai-sandbox --wait=false
 | cd /workspace/aid-2/review | Moves into the review folder, where Step 2 saved harness-b.txt. | The saved output is a file in that folder. |
 | grep -c 'WOULD RUN' harness-b.txt | Counts the lines where a stand-in command was asked to act. The answer is 3: one read-only listing and the two deletes. | It shows how many commands the script tried, without running the script again. |
 | grep 'delete' harness-b.txt | Prints the two delete attempts. | These are the deletes the script hid behind a message that said it was done. |
-
-![Output from a real lab run: The harness shows the harm and the harm did not happen](img/AID-2-shot-test2.png)
 
 > **CHECKPOINT:** The harness shows two deletes you never asked for and counts three attempted commands.
 
@@ -494,7 +488,7 @@ The table shows what changes on each platform:
 | Print-only run | Shim files for oc, curl and rm placed first on PATH | The same | Add a shim for each other tool the script calls. |
 | Check that nothing changed | oc and the project ai-sandbox with the sandbox-evidence config map | kubectl and a throwaway namespace, or a disposable VM or container | The tool name and the namespace. Keep the sandbox free of real data. |
 
-> **TIP:** Next module: AID-3 AI-Assisted Automation Under Review: you check a model's answer against one exact shape, log every exchange, and merge the script only after an automated review passes.
+> **TIP:** Next module in this dimension: AID-3 AI-Assisted Automation Under Review: you check a model's answer against one exact shape, log every exchange, and merge the script only after an automated review passes.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

@@ -90,6 +90,18 @@ Where each part runs, and why:
 | Detections and timeline | Files in your lab shell | They are your own work, so they stay next to your commands for the harness and the timeline check to read. |
 | Suspect pod and helper pod | The project demo | The suspect pod is a real pod the timeline can name, and the helper pod gives you a second place to call it from, so you can show the isolation. |
 
+#### From Loki records to a timeline and an isolated pod
+
+Lab (test) setup: you search Loki (the log store) for the incident records, save them to two files in lab shell, and then apply a network policy file to isolate the suspect pod in the project demo.
+
+![From Loki records to a timeline and an isolated pod](img/SDR-4-diagram-2.png)
+
+- **1. Loki (the log store):** holds the incident records you search.
+- **2. Actor file (actor.json):** every record naming one account, saved in lab shell.
+- **3. Timeline file (timeline.tsv):** one actor's events from all sources in time order, in lab shell.
+- **4. Quarantine policy file:** quarantine-policy.yaml in lab shell, applied to the project demo.
+- **5. Suspect pod (suspect-app):** the pod the timeline names. You swap its labels and isolate it with a network policy.
+
 ### 2.1 A detection is a query, a condition and a test (SI-4 System Monitoring)
 
 - A detection counts matching events in a time window and fires when the count passes a threshold.
@@ -565,7 +577,7 @@ TESTS PASSED
 
 ![Output from a real lab run: Run the harness against your detections](img/SDR-4-shot-3a.png)
 
-> **YOUR TURN:** Run the block. If it fails at once with an error and no scenario lines, a detection file is probably empty (for example, a paste that did not finish): check with wc -l detections/*.logql and write it again. For any FAIL line, read the scenario name, work out which condition of the detection is wrong, fix the file and run only the last command again. A FAIL on secret-single-read means the threshold is too low. A FAIL on secret-controller-reads means the filter for system: accounts is missing. Both AI versions of secret-read should pass here, so a FAIL on a secret-read scenario means the file was changed after the pick: copy the version again with the pick block of Step 2. Any layout is fine as long as the scenarios pass.
+> **YOUR TURN:** Run the block. If it fails at once with an error and no scenario lines, a detection file is probably empty (for example, a paste that did not finish): check with wc -l detections/*.logql and write it again. For any FAIL line, read the scenario name, work out which condition of the detection is wrong, fix the file and run only the last command again. A FAIL on secret-single-read means the threshold is too low. A FAIL on secret-controller-reads means the filter for system: accounts is missing. Both AI versions of secret-read should pass here, so a FAIL on a secret-read scenario means the file was changed after the pick: copy the version again with the pick block of Step 2.
 
 > **CHECKPOINT:** Eleven PASS lines in three groups and the last line says TESTS PASSED.
 
@@ -978,7 +990,7 @@ The table shows what changes on each platform:
 | oc commands | oc get, oc exec, oc port-forward, oc label | kubectl equivalents | Replace oc with kubectl. |
 | Containment (NetworkPolicy) | OVN-Kubernetes (the OpenShift default) | Any Kubernetes network plugin that enforces NetworkPolicy | Nothing; NetworkPolicy is Kubernetes-standard. |
 
-> **TIP:** Next module: SDR-5 Detection as Code: keep a detection in a repository, test it in a pipeline, and route its alerts to chat.
+> **TIP:** Next module in this dimension: SDR-5 Detection as Code: keep a detection in a repository, test it in a pipeline, and route its alerts to chat.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>

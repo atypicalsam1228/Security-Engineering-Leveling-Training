@@ -98,7 +98,7 @@ MODULE = {
             "font_scale": 1.55,
             "ranksep": 0.5,
             "nodesep": 0.25,
-            "max_height_in": 6.6,
+            "max_height_in": 4.8,
             "step_notes": {
                 1: "Nothing new runs yet. You read the collector script that the lab keeps in the build project.",
                 2: "You run the script from the lab shell as the cluster administrator and keep the evidence file it prints.",
@@ -124,7 +124,7 @@ MODULE = {
             ],
             "edges": [
                 {"a": "script", "b": "run1", "n": 1, "label": "Fetched", "flat": True, "s": 2},
-                {"a": "run1", "b": "facts", "n": 2, "label": "Asks", "flat": True, "beside": True, "s": 2},
+                {"a": "run1", "b": "facts", "n": 2, "label": "Asks", "flat": True, "s": 2},
                 {"a": "run1", "b": "file", "n": 3, "label": "Writes", "kind": "ok", "flat": True, "s": 2},
                 {"a": "sa", "b": "pipe", "n": 4, "label": "Runs as", "flat": True, "s": 3},
                 {"a": "script", "b": "pipe", "n": 5, "label": "Mounted", "s": 3},
@@ -162,25 +162,30 @@ MODULE = {
             "concept": "2.2",
             "title": "Each evidence field supports one NIST control",
             "caption": "Each field in the evidence file backs one control. The second line of each box says what the field proves and what it does not. This is the lab (test) evidence file; in production the same fields would sit in evidence kept in protected storage.",
-            "rankdir": "LR",
+            "rankdir": "TB",
+            "columns": [["fips", "policy", "audit", "time"], ["sc13", "cm6", "ca7"]],
+            "font_scale": 1.3,
+            "ranksep": 1.0,
+            "nodesep": 0.3,
+            "max_height_in": 4.8,
             "zones": [
-                {"id": "ev", "label": "Evidence file (facts.json)", "kind": "group"},
-                {"id": "ctl", "label": "NIST control it supports", "kind": "group"},
+                {"id": "ev", "label": "Evidence file (facts.json): each box is a field", "kind": "group"},
+                {"id": "ctl", "label": "NIST control it supports (arrows point to the control)", "kind": "group", "labelloc": "b"},
             ],
             "nodes": [
-                {"id": "fips", "title": "FIPS setting", "sub": "Field fips-configured. Proves FIPS is requested. Not that it runs", "zone": "ev"},
-                {"id": "kyv", "title": "Policy count", "sub": "Field kyverno-policies. Proves policies exist and are ready. Not what they enforce", "zone": "ev"},
-                {"id": "aud", "title": "Audit profile", "sub": "Field audit-profile. Proves a profile is set. Not that logs are stored", "zone": "ev"},
-                {"id": "time", "title": "Time and complete flag", "sub": "Proves when, and that every check answered", "zone": "ev", "kind": "ok"},
+                {"id": "fips", "title": "FIPS setting", "sub": "Field fips-configured.\nProves FIPS is requested.\nNot that it runs", "zone": "ev"},
+                {"id": "policy", "title": "Policy count", "sub": "Field kyverno-policies.\nProves policies exist and\nare ready. Not what\nthey enforce", "zone": "ev"},
+                {"id": "audit", "title": "Audit profile", "sub": "Field audit-profile.\nProves a profile is set.\nNot that logs are stored", "zone": "ev"},
+                {"id": "time", "title": "Time and complete flag", "sub": "Proves when, and that\nevery check answered", "zone": "ev", "kind": "ok"},
                 {"id": "sc13", "title": "SC-13", "sub": "Cryptographic Protection", "zone": "ctl"},
                 {"id": "cm6", "title": "CM-6", "sub": "Configuration Settings", "zone": "ctl"},
                 {"id": "ca7", "title": "CA-7", "sub": "Continuous Monitoring", "zone": "ctl"},
             ],
             "edges": [
-                {"a": "fips", "b": "sc13", "label": "Supports"},
-                {"a": "kyv", "b": "cm6", "label": "Supports"},
-                {"a": "aud", "b": "cm6", "label": "Supports"},
-                {"a": "time", "b": "ca7", "label": "Supports"},
+                {"a": "fips", "b": "sc13"},
+                {"a": "policy", "b": "cm6", },
+                {"a": "audit", "b": "cm6", },
+                {"a": "time", "b": "ca7", },
             ],
             "reading": [
                 "1. FIPS setting: the fips-configured field. It shows the cluster is set to use FIPS-validated cryptography, and Step 4 checks the node.",
@@ -204,7 +209,7 @@ MODULE = {
         {"label": "Tools", "text": "`oc` reads the cluster, `jq` picks values out of the evidence, a Python collector script asks the questions, OpenShift Pipelines (Tekton) runs it without a person, and a config map holds the script on the cluster."},
         {"label": "Security Function", "text": "Detects configuration drift. Dated evidence shows whether the FIPS setting, the Kyverno policies and the API audit profile still match the documents. A run that could not read everything is marked incomplete instead of passing."},
         {"label": "NIST CA-7 Continuous Monitoring", "text": "OpenShift Pipelines runs the collector without a person. Each run is one pass of monitoring, and its time and complete flag show how recent and how complete it was."},
-        {"label": "NIST CM-6 Configuration Settings", "text": "The collector records the settings in force, the Kyverno policies and the API audit profile. Your own check counts pods that do not require a non-root user, a setting a secure configuration baseline can require."},
+        {"label": "NIST CM-6 Configuration Settings", "text": "The collector records the settings in force, the Kyverno policies and the API audit profile. Your own check counts deployments whose pods do not require a non-root user, a setting a secure configuration baseline can require."},
         {"label": "NIST SC-13 Cryptographic Protection", "text": "The collector records whether the cluster is set to use FIPS-validated cryptography, and Step 4 compares that setting with what the node reports."},
     ],
     "requirement": (
@@ -222,7 +227,7 @@ MODULE = {
             "plain": "Keep monitoring the metrics the system team chose, on a schedule, and report what the monitoring finds.",
             "source": "NIST",
             "tool": "The collector script, run by hand and by the OpenShift Pipelines (Tekton) pipeline collect-evidence. Explained in Section 2.1.",
-            "covered": "Section 3, Steps 2 and 3: run the collector from the lab shell, then in the pipeline. Step 3 also checks that the pipeline evidence is complete and recent.",
+            "covered": "Section 3, Steps 2 and 3: run the collector from the lab shell, then in the pipeline. Step 3 also checks that the pipeline evidence is complete.",
             "cite": [
                 {"file": NIST, "quote": "Ongoing monitoring of system and organization-defined metrics in accordance with the"},
             ],
@@ -255,7 +260,7 @@ MODULE = {
             "scope": "The metrics the system team chose to monitor, collected from the components the team operates.",
             "question": "If a monitored setting changed an hour ago, is there evidence from after the change, or only from before it?",
             "evidence": "Evidence files with a time on each that say which checks ran, which succeeded, and what each one found.",
-            "sufficient": "Monitoring runs at a set frequency, covers the chosen metrics, and says when it could not collect something. NIST leaves the frequencies organization-defined. The lab treats evidence older than 24 hours as stale.",
+            "sufficient": "Monitoring runs at a set frequency, covers the chosen metrics, and says when it could not collect something. NIST leaves the frequencies organization-defined.",
             "tieoff": "Someone reads the result and acts on an incomplete run. A green pipeline is not the same as complete evidence.",
             "tool": "The collector records a time, a complete flag and an error list (Steps 2 and 3).",
         },
@@ -309,7 +314,6 @@ MODULE = {
         ("Service account", "An identity for a program instead of a person."),
         ("Least privilege", "Giving a program only the access it needs."),
         ("MachineConfig", "The OpenShift object that holds node settings, including the FIPS flag."),
-        ("Stale evidence", "Evidence older than the limit the team set, so it no longer proves anything about now."),
     ],
     "concepts": [
         {
@@ -405,7 +409,7 @@ MODULE = {
                     "lines": [
                         ("REQUIRED_NAMESPACES", "The namespaces (named workspaces in the cluster) the check expects to find.", "Shows which part of the cluster the check treats as required, so you know what missing means."),
                         ("oc_json()", "Runs one oc get command and returns its JSON answer. A failed command raises an error with the first part of the message.", "Every check goes through this one function, so reading it once explains how all four ask their questions."),
-                        ("fips_configured()", "Finds the newest rendered-master MachineConfig and reads its fips field. This is the configured flag.", "Step 4 compares it with the node, so know where it comes from."),
+                        ("fips_configured()", "Finds the newest rendered-master MachineConfig and reads its fips field. This is the configured flag.", "Step 4 compares it with the node, so you know where it comes from."),
                         ("required_namespaces()", "Lists all namespaces and reports which required ones are missing.", "Shows how a check can fail with a list of what is missing, not a bare yes or no."),
                         ("kyverno_policies()", "Counts the Kyverno policies and how many have a Ready condition set to True.", "Shows exactly what ready means in the count, which tells you what the number does and does not prove."),
                         ("audit_profile()", "Reads the API server audit profile. If none is set, the default is Default.", "Shows the fallback when no setting exists, so you can tell a default from a chosen value."),
@@ -516,7 +520,7 @@ MODULE = {
                     "code": (
                         "cd /workspace/grc-2\n"
                         "NODE=$(oc get nodes -o jsonpath='{.items[0].metadata.name}')\n"
-                        "oc debug node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled\n"
+                        "oc debug -n default node/$NODE -- chroot /host cat /proc/sys/crypto/fips_enabled\n"
                         "jq -c '.checks[] | select(.id==\"fips-configured\") | .value.fips' facts.json"
                     ),
                     "label": 'Ask the node itself and compare',
@@ -525,7 +529,7 @@ MODULE = {
                     "lines": [
                         ("cd (the module folder)", "Moves into the module folder, where facts.json is.", "The jq line at the end reads facts.json from here."),
                         ("NODE=$(oc get nodes ...)", "Names the first node. On a single-node cluster this is the only one.", "You need the node's name to ask it a question."),
-                        ("oc debug node/$NODE -- chroot /host", "Opens a short-lived shell on the node, then runs one command in the node's own file system.", "The configured flag is a claim; the node itself is the only place to check what it is doing."),
+                        ("oc debug -n default node/$NODE -- chroot /host", "Opens a short-lived shell on the node, then runs one command in the node's own file system. -n default puts the short-lived debug pod in the default project, so the command works even when your current project is gone.", "The configured flag is a claim; the node itself is the only place to check what it is doing."),
                         ("cat /proc/sys/crypto/fips_enabled", "The kernel's own answer: 1 means FIPS mode is on.", "The kernel reports its own FIPS state, which is the fact the configured flag is only evidence for."),
                         ("jq ... .value.fips", "The configured flag the collector recorded.", "Prints the configured flag so you can compare the two side by side."),
                     ],
@@ -633,7 +637,7 @@ MODULE = {
                     ),
                     "label": 'Add your check to a copy of the collector and compare with the cluster',
                     "intro": "You will now build a copy of the collector that also runs your check. You then compare its answer with the deployments' own settings. collect_facts.py is not changed. A NameError means my_check.py is probably missing: run the pick block again.",
-                    "expect": 'Example only.\n{"total":2,"without_non_root":1,"names":["legacy-batch"]}\nlegacy-batch\tunset\npayments-api\ttrue\n(the deployment shown as unset in the last two lines must be the one listed in names)',
+                    "expect": 'Example only.\n{"total":2,"without_non_root":1,"names":["legacy-batch"]}\nlegacy-batch\tunset\npayments-api\ttrue\n(the deployment shown as unset in the last lines must be the one listed in names)',
                     "lines": [
                         ("python3 - <<'EOF' ... EOF", "A short script that copies collect_facts.py to my_collect.py, with your function added and one new line in the list of checks.", "Your check runs inside the same loop as the others, so a failure of yours is recorded the same way."),
                         ("python3 my_collect.py > my-facts.json", "Runs your copy and keeps its evidence in my-facts.json.", "A separate file keeps your test run apart from the Step 2 evidence."),
@@ -773,7 +777,7 @@ MODULE = {
             "alternatives": "Advantage of trusting the configured flag alone: it needs only read access and no shell on a node. Drawback: it cannot catch a node built from the wrong image. The node check can, but it needs an administrator shell, which is acceptable only in the lab.",
         },
     ],
-    "next": "Next module: GRC-3 Automate Evidence Collection: write your own collector for three controls, add a time stamp and a hash, and pass it through an automated review before it runs on a schedule.",
+    "next": "Next module in this dimension: GRC-3 Automate Evidence Collection: read a collector for three controls with a time stamp and a hash, pass it through an automated review, and ask an AI for the job that runs it on a schedule.",
 }
 
 

@@ -207,7 +207,7 @@ MODULE = {
             "rankdir": "LR",
             "columns": [["target"], ["pl"], ["bun", "pol", "scan"], ["result", "key"], ["verifier"]],
             "font_scale": 2.3,
-            "ranksep": 0.4,
+            "ranksep": 0.9,
             "nodesep": 0.15,
             "max_height_in": 6.6,
             "step_notes": {
@@ -236,6 +236,8 @@ MODULE = {
                 {"id": "verifier", "icon": "brands/gnubash", "title": "Your verification", "sub": "Shell session:\ncosign checks\nwith the public\nkey", "zone": "shell", "kind": "ok", "s": 4},
             ],
             "edges": [
+                {"a": "bun", "b": "pol", "until": 0},
+                {"a": "pol", "b": "scan", "until": 0},
                 {"a": "scan", "b": "pol", "n": 1, "label": "Then", "s": 3, "flat": True},
                 {"a": "pol", "b": "bun", "n": 2, "label": "Then", "s": 3, "flat": True},
                 {"a": "key", "b": "bun", "label": "Signs with", "flat": True, "s": 3},
@@ -259,14 +261,14 @@ MODULE = {
                 ("Verification", "The lab shell on your laptop", "Checking with the public key outside the pipeline means a compromised pipeline cannot vouch for itself."),
             ],
             "reading": [
-                "1. Evidence signing key: a Cosign key pair stored as a secret in the build project; the bundle task signs with it.",
-                "2. Scan task: runs Trivy on the image and stops the run on any HIGH or CRITICAL finding.",
-                "3. Policy check task: sends the candidate change to the cluster as a server-side dry run and creates nothing.",
-                "4. Bundle task: runs only after both checks pass, builds one evidence bundle and signs it with the evidence key.",
-                "5. Pipeline result: the bundle and its signature, kept on the pipeline run record in the build project.",
-                "6. Kyverno policy: the rule that refuses the latest tag; it answers the dry run from the policy check task.",
-                "7. Target namespace demo: the namespace the candidate change is judged for; nothing is created in it.",
-                "8. Your verification: your lab shell copies the bundle and signature and checks them with the public key alone.",
+                "Evidence signing key: a Cosign key pair stored as a secret in the build project; the bundle task signs with it.",
+                "Scan task: runs Trivy on the image and stops the run on any HIGH or CRITICAL finding.",
+                "Policy check task: sends the candidate change to the cluster as a server-side dry run and creates nothing.",
+                "Bundle task: runs only after both checks pass, builds one evidence bundle and signs it with the evidence key.",
+                "Pipeline result: the bundle and its signature, kept on the pipeline run record in the build project.",
+                "Kyverno policy: the rule that refuses the latest tag; it answers the dry run from the policy check task.",
+                "Target namespace demo: the namespace the candidate change is judged for; nothing is created in it.",
+                "Your verification: your lab shell copies the bundle and signature and checks them with the public key alone.",
             ],
         },
     ],
@@ -958,7 +960,7 @@ MODULE = {
             "alternatives": "Advantage of reusing the release signing key: one less secret to protect and rotate. Drawback: a single leak would spoil both evidence and releases. The lab keeps the key as a plain secret, a shortcut a real system would replace with a key management service.",
         },
     ],
-    "next": "Next module: GRC-5 Continuous Control Monitoring Design: turn policy reports and cluster state into machine-readable results, detect drift against a baseline, and measure how much of a team's control set has fresh, automated evidence.",
+    "next": "Next module in this dimension: GRC-5 Continuous Control Monitoring Design: turn policy reports and cluster state into machine-readable results, detect drift against a baseline, and measure how much of a team's control set has fresh, automated evidence.",
 }
 
 MODULE["portability"] = {

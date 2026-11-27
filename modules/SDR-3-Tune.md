@@ -272,6 +272,8 @@ Example only. Times and object names differ in your lab.
 | fromjson | Turns the stored line back into fields so jq can pick them. | Audit lines are stored as text. Turning them back into fields lets you print only the few that matter. |
 | [.stageTimestamp, .verb, ...] | Prints when, what kind of request, which kind of object and which object. | Time, action and object, in that order, read as a story of what the account touched. |
 
+![Output from a real lab run: List what the taken-over account did in the audit records](img/SDR-3-shot-2a.png)
+
 #### 2b. Your turn: say what the count must include
 
 You will now write the request you would give an AI, the one part of this step you write.
@@ -426,8 +428,6 @@ Example only. The success time is yours to read.
 | jq -n --arg ... --argjson ... | Builds the findings object. --arg passes text, --argjson passes a number. | Building the file with jq puts your values into valid JSON without typing quotes by hand, so the gate can read it. |
 | > findings.json | Writes the object to a file. The gate reads this file. | The review gate in Step 4 reads this exact file name, so it has to be saved here. |
 
-![Output from a real lab run: Count the facts and write findings.json](img/SDR-3-shot-2f.png)
-
 > **SECURITY:** The findings name an account and an address, so keep the file private. Never paste secret values you might find into it.
 
 > **YOUR TURN:** Run the first block and read the order of events: what the account touched after it signed in. Write your request, read the two versions, pick one and run the check until it prints true. Then run the last block and check each value is not empty before you move on.
@@ -492,6 +492,8 @@ Example only. The time will differ.
 #### 3b. Set the same threshold on the dashboard panel
 
 You will now fetch the dashboard, move its red threshold line to the same value, and save it.
+
+- The picture under the output was taken from a larger test run, so its plotted counts are higher than the counts you read in Step 1; only the red line at 6 is the point.
 
 ```bash
 cd /workspace/sdr-3
@@ -629,7 +631,7 @@ Example only. The health value depends on the last evaluation.
 
 - A gate you have only seen pass is not proven, so this test makes it fail on purpose.
 - Putting the old value 2 back brings the noise back, and setting 12 makes the rule quiet but loses the smaller real burst, so the gate must fail each time.
-- The last value in the loop puts the work back as it was; if you chose a value other than 6 in Step 4, type yours in place of the final 6.
+- The last value in the loop puts the work back as it was; if you chose a value other than 6 in Step 3, type yours in place of the final 6.
 
 ```bash
 cd /workspace/sdr-3
@@ -673,11 +675,11 @@ GATE PASSED
 
 ![Output from a real lab run: Tune too little and too far, and watch the gate refuse both](img/SDR-3-shot-test2.png)
 
-> **CHECKPOINT:** Threshold 2 fails on noise, threshold 12 fails on a missed burst, threshold 6 passes. This loop changes only the rule, not the panel, so the panel differs from the rule while the loop runs. At the end the rule is back at your value, which matches the panel from Step 4.
+> **CHECKPOINT:** Threshold 2 fails on noise, threshold 12 fails on a missed burst, threshold 6 passes. This loop changes only the rule, not the panel, so the panel differs from the rule while the loop runs. At the end the rule is back at your value, which matches the panel from Step 3.
 
 **How this meets the control**
 
-- **SI-4:** The control asks for monitoring that detects what it should. A threshold of 2 brings the noise back, and a threshold of 12 misses the smaller real burst. Seeing the gate fail both shows that a pass in Step 5 means something.
+- **SI-4:** The control asks for monitoring that detects what it should. A threshold of 2 brings the noise back, and a threshold of 12 misses the smaller real burst. Seeing the gate fail both shows that a pass in Step 4 means something.
 
 ## Section 5. What Each Control Is For
 
@@ -743,7 +745,7 @@ The table shows what changes on each platform:
 | Dashboard panel | Dashboard sdr-auth-overview, saved at /api/dashboards/db | The same on any Grafana | The dashboard uid and the panel index. |
 | Review gate | review_gate.py replays events into Loki under a run label | Runs wherever it can reach Loki and Grafana | The URL variables. Replay only into a store you can write test events to. |
 
-> **TIP:** Next module: SDR-4 Build Detections and Pipelines: build a detection and the log pipeline behind it, and prove it fires on a recorded attack.
+> **TIP:** Next module in this dimension: SDR-4 Build Detections and Pipelines: build a detection and the log pipeline behind it, and prove it fires on a recorded attack.
 
 <details>
 <summary><strong>Section 7. Terms</strong></summary>
@@ -806,7 +808,7 @@ Each term is also explained the first time it appears. In Word, hover over an un
 | Takeover | An attacker gaining control of another person's account. |
 | Threshold | The count above which a rule fires. Here: the rule fires when the number of failures in 5 minutes is greater than the threshold. |
 | TSV | Tab-separated values: a table written as text, with a tab between columns. |
-| UID | The number that identifies the user a process runs as. |
+| UID | A unique ID. On Linux it is the number of the user a process runs as; in Grafana it is the fixed name a rule is stored under. |
 | URL | A web address, such as https://example.com/page. |
 | UTC | The world's standard time, so a time means the same on every machine. |
 | Variable | A named value you or the lab set, such as THRESHOLD. A dollar sign before the name means use its value. |
