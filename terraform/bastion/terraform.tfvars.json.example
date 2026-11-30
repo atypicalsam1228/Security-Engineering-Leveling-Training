@@ -1,0 +1,9 @@
+{
+  "region": "us-east-1",
+  "destroy_after": "YYYY-MM-DD",
+  "learners": {
+    "eng-l1": "ssh-ed25519 AAAA...replace-with-learner-1-public-key eng-l1",
+    "eng-l2": "ssh-ed25519 AAAA...replace-with-learner-2-public-key eng-l2",
+    "eng-l3": "ssh-ed25519 AAAA...replace-with-learner-3-public-key eng-l3"
+  }
+}

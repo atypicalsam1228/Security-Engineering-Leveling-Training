@@ -18,7 +18,7 @@ These are personal to you and are not in this repository. Have all of them befor
 - [ ] **Red Hat pull secret.** Sign in with a free Red Hat account, download it from the Red Hat console, and save it as a file in your lab workspace (for example `~/lab-workspace/pull-secret.json`). It is tied to you; do not share or commit it.
 - [ ] **A public Route 53 hosted zone** in the same AWS account, for a domain you own (or a subdomain delegated to Route 53). A domain costs money and DNS delegation can take time, so set this up first.
 - [ ] **Python 3.10 or newer** and **podman or docker**. On Windows, use PowerShell or Windows Terminal, not Git Bash.
-- [ ] **Terraform variables** `TF_VAR_lab_id`, `TF_VAR_region`, `TF_VAR_destroy_after`, `TF_VAR_alert_email` (see `terraform/README.md`). To use `terraform/bastion/provision-learner.ps1`, also set `LAB_ALERT_EMAIL`, `LAB_BASE_DOMAIN` and `LAB_AWS_ACCOUNT_ID`.
+- [ ] **Terraform variables** `TF_VAR_lab_id`, `TF_VAR_region`, `TF_VAR_destroy_after`, `TF_VAR_alert_email` (see `terraform/README.md`). To use `terraform/bastion/provision-learner.ps1`, also set `LAB_ALERT_EMAIL`, `LAB_BASE_DOMAIN` and `LAB_AWS_ACCOUNT_ID`. For hosted labs the lab owner supplies each learner's SSH key; see `terraform/bastion/README.md`.
 
 ## 1. Setup
 
